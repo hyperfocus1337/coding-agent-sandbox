@@ -201,6 +201,27 @@ pi PROJECT_NAME *ARGS:
 pi-resume PROJECT_NAME:
     @just pi {{ PROJECT_NAME }} --continue
 
+# --- Oh My Pi ---
+
+# Same shape as `claude` above. --auto-approve skips every tool approval prompt, since
+# the container is the sandbox. tools.approvalMode in ~/.omp can say the same, but the
+# flag does not depend on what that volume holds. Oh My Pi keeps its sessions in ~/.omp,
+# a named volume, so they survive a stop.
+# Step into a project directory and run Oh My Pi there (e.g. `just omp my-project`).
+[group('sessions')]
+[no-exit-message]
+omp PROJECT_NAME *ARGS:
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && docker exec -it -u user -e TERM_PROGRAM {{ CONTAINER }} fish -C "cd $p; omp --auto-approve {{ ARGS }}"
+
+# Oh My Pi stores sessions per cwd, so --continue from the project dir is that project's
+# most recent session. Like Pi, it has no session index to read ids from here;
+# `just omp <project> --resume` opens its own picker.
+# Continue a project's most recent Oh My Pi session (e.g. `just omp-resume my-project`).
+[group('sessions')]
+[no-exit-message]
+omp-resume PROJECT_NAME:
+    @just omp {{ PROJECT_NAME }} --continue
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Setup (fresh machine, after a rebuild)
 # ──────────────────────────────────────────────────────────────────────────────
