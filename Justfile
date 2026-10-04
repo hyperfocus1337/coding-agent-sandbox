@@ -252,6 +252,11 @@ fix-volume-permissions:
 install-extensions:
     docker exec -it -u user {{ CONTAINER }} bash -lc "cd ~/repositories/coding-agent-config && ./extensions/install.sh"
 
+# Update Pi, Oh My Pi, Claude Code, and Codex in the running devcontainer.
+[group('setup')]
+update-agents:
+    @if [ "${DEVCONTAINER:-}" = true ]; then bash scripts/agents/update.sh; else docker exec -u user {{ CONTAINER }} bash /workspaces/coding-agent-sandbox/scripts/agents/update.sh; fi
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Projects (the bind mounts under /workspaces)
 # ──────────────────────────────────────────────────────────────────────────────
