@@ -57,4 +57,5 @@ Utilities coding agents shell out to plus general dev/network/data tools, moved 
 | `jq`                |                                 | JSON processor                                    |
 | `tree`              |                                 | directory tree view                               |
 | `man-db`            | `man`                           | manual pages                                      |
+| `perl-doc`          | `perldoc`                       | `--help` for Perl scripts (git-autofixup)         |
 | `postgresql-client` | `psql`                          | Postgres CLI                                      |

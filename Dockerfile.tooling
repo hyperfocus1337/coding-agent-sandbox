@@ -53,6 +53,7 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     jq \
     tree \
     man-db \
+    perl-doc \
     postgresql-client \
     sqlite3 && \
     ln -s "$(command -v fdfind)" /usr/local/bin/fd && \
