@@ -19,7 +19,7 @@
 [tools]
 # Languages + package managers (Dockerfile.node / Dockerfile.python)
 node = "26"
-pnpm = "12.6.0"
+pnpm = "12.9.1"
 yarn = "4.18.1"
 python = "3.14"
 uv = "latest"
@@ -31,11 +31,11 @@ starship = "latest"
 # Pinned developer release binaries (Dockerfile.tooling)
 glab = "1.119.0"
 just = "1.58.0"
-terraform = "1.16.4"
+terraform = "1.16.5"
 kubectl = "1.37.1"
-k3s = "1.37.0+k3s1"
+k3s = "1.37.1+k3s1"
 "aqua:dandavison/delta" = "0.19.2"
-"github:terror/just-lsp" = "0.9.0"
+"github:terror/just-lsp" = "0.10.0"
 # Perl script (runs on the system perl); makes fixup! commits that target the
 # commits that last changed each hunk.
 "github:torbiak/git-autofixup" = "0.005000"
@@ -46,8 +46,8 @@ shfmt = "3.14.1"
 
 # Secret scanners (Dockerfile.tooling)
 gitleaks = "8.30.1"
-betterleaks = "1.8.1"
+betterleaks = "1.9.0"
 
 # Prose linter for the markdown paragraph check of the lint-all-languages
 # Claude Code hook (Dockerfile.tooling)
-vale = "3.23.0"
+vale = "3.24.0"
