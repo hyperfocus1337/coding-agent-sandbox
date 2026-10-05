@@ -21,6 +21,10 @@ RUN mise install python uv
 # from the base image). Without this, uv's default can vary by version.
 ENV UV_TOOL_BIN_DIR="/home/$USERNAME/.local/bin"
 
+# Copy instead of hardlink: the uv cache and the venvs are on different filesystems.
+# Cache: /home/user/.cache/uv on /. Projects: each one is its own virtiofs mount under /workspaces.
+ENV UV_LINK_MODE=copy
+
 # Python tooling via uv tool install — each lands in an isolated venv, entry points in UV_TOOL_BIN_DIR.
 RUN <<EOF
 set -e
