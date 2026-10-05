@@ -56,7 +56,7 @@ Run `just` with no arguments to list every recipe. The common ones:
 | `just install-extensions`      | Install Claude plugins/skills/MCP servers (run once, after `up`) |
 | `just build`                   | Build all five image layers locally                              |
 | `just pull`                    | Pull the prebuilt images from GHCR                               |
-| `just update`                  | One-shot Watchtower pull + recreate now                          |
+| `just watchtower-update`       | One-shot Watchtower pull + recreate now                          |
 
 ## What's inside
 

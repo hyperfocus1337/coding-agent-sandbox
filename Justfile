@@ -462,7 +462,7 @@ prune-build-cache:
     docker builder prune -f
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Watchtower — auto-pull private GHCR images (compose service + just update)
+# Watchtower — auto-pull private GHCR images (compose service + just watchtower-update)
 # ──────────────────────────────────────────────────────────────────────────────
 
 # --- Auth (inline config; not ~/.docker osxkeychain) ---
@@ -492,7 +492,7 @@ watchtower-auth-check:
 # --- Run ---
 # One-shot pull + recreate labeled containers (--debug: progress during pull).
 [group('watchtower')]
-update: watchtower-auth-check
+watchtower-update: watchtower-auth-check
     #!/usr/bin/env bash
     set -euo pipefail
     echo "Watchtower: checking labeled containers (GHCR HEAD, then pull if digest changed)."

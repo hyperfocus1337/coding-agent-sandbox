@@ -91,15 +91,15 @@ Watchtower comes up alongside the rest of the stack whenever you run `just up`. 
 
 ```bash
 just up                         # apply config (brings the whole stack up, watchtower included)
-just update                     # one-shot pull + recreate (uses --debug; see below)
+just watchtower-update          # one-shot pull + recreate (uses --debug; see below)
 just restart-watchtower         # reload auth after sync-watchtower-ghcr-auth
 docker logs coding-agent-sandbox-watchtower
 docker exec coding-agent-sandbox-watchtower /watchtower --run-once  # quieter (info only)
 ```
 
-**`just update` looks idle but is working.** At default log level Watchtower prints only a few lines, then stays silent while it HEADs the registry and pulls a newer image (the Playwright stack is large — several minutes is normal). It does **not** stream Docker layer progress. `just update` passes `--debug` so you see lines like `Initiating image pull` / `Fetched remote digest` / `Digest mismatch`. The summary line `scanned=0 updated=0` means **zero containers were updated** (not “zero checked”); if the pull was skipped or interrupted you still get `updated=0`. A harmless warning about restart policy on the one-shot Watchtower container itself often appears at exit (`terminated signal received` while `--rm` tears down).
+**`just watchtower-update` looks idle but is working.** At default log level Watchtower prints only a few lines, then stays silent while it HEADs the registry and pulls a newer image (the Playwright stack is large — several minutes is normal). It does **not** stream Docker layer progress. `just watchtower-update` passes `--debug` so you see lines like `Initiating image pull` / `Fetched remote digest` / `Digest mismatch`. The summary line `scanned=0 updated=0` means **zero containers were updated** (not “zero checked”); if the pull was skipped or interrupted you still get `updated=0`. A harmless warning about restart policy on the one-shot Watchtower container itself often appears at exit (`terminated signal received` while `--rm` tears down).
 
-For live pull progress, run `docker pull ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent:latest` in another terminal, then `just update` once the image is local.
+For live pull progress, run `docker pull ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent:latest` in another terminal, then `just watchtower-update` once the image is local.
 
 Caveat: `sandbox` runs `command: sleep infinity`, so when Watchtower updates it the container is recreated and any attached IDE / devcontainer session drops. If that bites, remove the enable label from `sandbox` and update by hand, or widen `WATCHTOWER_POLL_INTERVAL`.
 
