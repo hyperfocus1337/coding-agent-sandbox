@@ -54,6 +54,7 @@ Run `just` with no arguments to list every recipe. The common ones:
 | `just codex my-project`        | Start Codex inside a project directory                           |
 | `just codex-resume my-project` | Continue that project's most recent Codex session                |
 | `just install-extensions`      | Install Claude plugins/skills/MCP servers (run once, after `up`) |
+| `just update`                  | Bump the mise.toml pins and update the agents                    |
 | `just build`                   | Build all five image layers locally                              |
 | `just pull`                    | Pull the prebuilt images from GHCR                               |
 | `just watchtower-update`       | One-shot Watchtower pull + recreate now                          |

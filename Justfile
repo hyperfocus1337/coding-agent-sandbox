@@ -257,6 +257,13 @@ install-extensions:
 update-agents:
     @if [ "${DEVCONTAINER:-}" = true ]; then bash scripts/agents/update.sh; else docker exec -u user {{ CONTAINER }} bash /workspaces/coding-agent-sandbox/scripts/agents/update.sh; fi
 
+# `bump` refuses to run on the host, so from the host this re-runs itself in the
+# devcontainer. -it lets mise and `claude plugin update` prompt when they need to.
+# Bump the mise.toml pins and update the agents, in the devcontainer (rebuild afterwards).
+[group('setup')]
+update:
+    @if [ "${DEVCONTAINER:-}" = true ]; then just bump && just update-agents; else docker exec -it -u user -w /workspaces/coding-agent-sandbox {{ CONTAINER }} just update; fi
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Projects (the bind mounts under /workspaces)
 # ──────────────────────────────────────────────────────────────────────────────
