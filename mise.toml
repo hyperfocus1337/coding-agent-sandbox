@@ -25,7 +25,7 @@ python = "3.14"
 uv = "latest"
 
 # Shell/prompt + data tooling (Dockerfile.base)
-yq = "4.53.6"
+yq = "4.54.1"
 starship = "latest"
 
 # Pinned developer release binaries (Dockerfile.tooling)
