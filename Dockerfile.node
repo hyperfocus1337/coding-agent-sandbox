@@ -25,6 +25,13 @@ USER $USERNAME
 # set in the base image resolve through the mise shim.
 RUN mise install node pnpm yarn
 
+# Keep the pnpm store on /, out of the projects. Each project is its own virtiofs mount
+# under /workspaces, and pnpm cannot hardlink across filesystems, so without this it
+# creates a .pnpm-store at the root of every project. pnpm then copies into node_modules.
+# Set as ENV so the bash that the agents run gets it too. pnpm 12 ignores the
+# npm_config_store_dir form.
+ENV pnpm_config_store_dir="/home/$USERNAME/.local/share/pnpm/store"
+
 # ----- npm-global JS dev tooling -----
 
 # TypeScript (tsc compiler)
