@@ -49,11 +49,13 @@ process.stdout.write(`\x1b]777;notify;${title};${body}\x07`);
 
 That is the same kind of terminal output Claude uses, so it travels out of `docker exec` the same way and cmux renders it.
 
-Pi loads no extension unless you ask for it, so `just pi` names the file. pnpm installs Pi in a hashed directory that changes on every reinstall, so fish gets the path from pnpm when the command runs:
+`just pi` loads the notification extension by naming its file. Fish resolves the `pi` executable's symlink to find the installed package, independent of which package manager installed it:
 
 ```fish
-pi --approve --extension (pnpm ls -g --parseable @earendil-works/pi-coding-agent | string match '*/pi-coding-agent')/examples/extensions/notify.ts
+pi --approve --extension (path resolve (command -s pi) | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')
 ```
+
+Do not use `pnpm ls -g` for this lookup. If another package manager installed Pi, the lookup returns no matching path and leaves `--extension` without a value.
 
 Two differences from Claude:
 
