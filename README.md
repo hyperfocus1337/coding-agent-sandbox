@@ -53,6 +53,8 @@ Run `just` with no arguments to list every recipe. The common ones:
 | `just resume-session <id>`     | Resume one exact session by id, as `just sessions` prints it     |
 | `just codex my-project`        | Start Codex inside a project directory                           |
 | `just codex-resume my-project` | Continue that project's most recent Codex session                |
+| `just stats` / `just ps`       | Show the container's load / its processes as a tree              |
+| `just top`                     | Open htop in the container                                       |
 | `just install-extensions`      | Install Claude plugins/skills/MCP servers (run once, after `up`) |
 | `just update`                  | Bump the mise.toml pins and update the agents                    |
 | `just build`                   | Build all five image layers locally                              |

@@ -223,6 +223,32 @@ omp-resume PROJECT_NAME:
     @just omp {{ PROJECT_NAME }} --continue
 
 # ──────────────────────────────────────────────────────────────────────────────
+# Monitoring (what runs in the container, and the load it puts on it)
+# ──────────────────────────────────────────────────────────────────────────────
+
+# /proc is not namespaced, so inside the container top, htop, uptime and free show the
+# load and memory of the whole VM. This reads the container's own cgroup instead.
+# ARGS go to docker stats, e.g. `just stats --no-stream` for one snapshot.
+# Show live CPU, memory, PID and I/O totals for the devcontainer.
+[group('monitor')]
+stats *ARGS:
+    @docker stats {{ ARGS }} {{ CONTAINER }}
+
+# --forest shows which agent started which child process. ww keeps the full command
+# lines: without a terminal on stdout, ps cuts them to 80 columns.
+# List the processes in the devcontainer as a tree.
+[group('monitor')]
+ps:
+    @docker exec {{ CONTAINER }} ps -eo pid,user,%cpu,%mem,rss,etime,args --forest ww
+
+# The per-process numbers are right, but the header bars show the whole VM, for the
+# reason given at `stats` above. Use `just stats` for the container's totals.
+# Open htop in the devcontainer (F5 toggles the process tree).
+[group('monitor')]
+top:
+    @docker exec -it -u user {{ CONTAINER }} htop
+
+# ──────────────────────────────────────────────────────────────────────────────
 # Setup (fresh machine, after a rebuild)
 # ──────────────────────────────────────────────────────────────────────────────
 
