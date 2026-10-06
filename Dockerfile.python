@@ -7,8 +7,8 @@ FROM ${BASE_IMAGE}
 # Base image declares ARG USERNAME=user but does not export it as ENV, so re-declare here.
 ARG USERNAME=user
 
-# Numeric uid/gid for the npm `--mount=type=cache` in the Playwright section — must match
-# the non-root user so npm cache writes are owned correctly.
+# Numeric uid/gid for the pnpm `--mount=type=cache` in the Playwright section — must match
+# the non-root user so pnpm store writes are owned correctly.
 ARG USER_UID=1000
 ARG USER_GID=1000
 
@@ -95,9 +95,9 @@ USER ${USERNAME}
 
 # Install Microsoft Playwright agent CLI + skills bundle. Distinct from the `playwright`
 # browser package installed above — this is the agent-facing CLI from microsoft/playwright-cli.
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     cd "/home/$USERNAME" && \
-    npm install -g @playwright/cli@latest
+    pnpm add -g @playwright/cli@latest
 
 # CloakBrowser: stealth Chromium drop-in replacement for Playwright (CloakHQ/CloakBrowser).
 # Installed as a uv tool from PyPI with the [geoip] extra (geoip2 + socksio for proxy-IP

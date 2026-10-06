@@ -135,9 +135,10 @@ ENV VISUAL="nvim"
 ENV KUBE_EDITOR="nvim"
 
 # Add ~/.local/bin (downstream tooling layers install here) and the npm-global bin to PATH.
-# NPM_CONFIG_PREFIX points to a system path so global npm installs land in
+# PNPM_HOME and NPM_CONFIG_PREFIX point to a system path so global pnpm and npm installs land in
 # /usr/local/share/npm-global/bin, outside $HOME and unaffected by the devcontainer volume mount.
 ENV PATH="/home/$USERNAME/.local/bin:$PATH"
+ENV PNPM_HOME="/usr/local/share/npm-global"
 ENV NPM_CONFIG_PREFIX="/usr/local/share/npm-global"
 ENV PATH="/usr/local/share/npm-global/bin:$PATH"
 

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Node.js runtime + all npm-global packages on top of the base devcontainer image.
-# Node/pnpm/yarn move here out of the base image; every `npm install -g` (JS dev
+# Node/pnpm/yarn move here out of the base image; every `pnpm add -g` (JS dev
 # tooling and the npm-based AI CLIs) lives here so all node package installs are in
 # one layer. Script/curl-based AI installers stay in Dockerfile.agent (top layer).
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-base:latest
@@ -10,7 +10,7 @@ FROM ${BASE_IMAGE}
 ARG USERNAME=user
 
 # Numeric uid/gid for `--mount=type=cache,uid=,gid=` below — must match the non-root user
-# so npm cache writes are owned correctly.
+# so pnpm store writes are owned correctly.
 ARG USER_UID=1000
 ARG USER_GID=1000
 
@@ -20,9 +20,9 @@ ARG TARGETARCH
 USER $USERNAME
 
 # Node + package managers via mise (installed as $USERNAME into the user-owned
-# MISE_DATA_DIR). Versions come from the mise.toml baked into the base image. Node
-# brings its own npm, so the `npm install -g` steps below and the NPM_CONFIG_PREFIX
-# set in the base image resolve through the mise shim.
+# MISE_DATA_DIR). Versions come from the mise.toml baked into the base image. The
+# `pnpm add -g` steps below resolve pnpm through the mise shim and install into the
+# PNPM_HOME set in the base image.
 RUN mise install node pnpm yarn
 
 # Keep the pnpm store on /, out of the projects. Each project is its own virtiofs mount
@@ -31,76 +31,78 @@ RUN mise install node pnpm yarn
 # Set as ENV so the bash that the agents run gets it too. pnpm 12 ignores the
 # npm_config_store_dir form.
 ENV pnpm_config_store_dir="/home/$USERNAME/.local/share/pnpm/store"
+# Create the store as $USERNAME, so the build cache mounts below do not leave it root-owned.
+RUN mkdir -p "$pnpm_config_store_dir"
 
 # ----- npm-global JS dev tooling -----
 
 # TypeScript (tsc compiler)
 # https://www.typescriptlang.org/download/
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g typescript
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g typescript
 
 # typescript-language-server: the LSP server behind the typescript-lsp plugin
 # and any editor client. It ships no tsserver and resolves one from the
 # workspace, else from the global typescript package installed just above.
 # https://github.com/typescript-language-server/typescript-language-server
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g typescript-language-server
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g typescript-language-server
 
 # Prettier code formatter
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g prettier
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g prettier
 
 # Markdownlint CLI v2
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g markdownlint-cli2
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g markdownlint-cli2
 
 # ESLint (JavaScript/TypeScript linter)
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g eslint
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g eslint
 
 # Oxlint (fast Rust-based JS/TS linter)
 # https://oxc.rs/docs/guide/usage/linter.html
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g oxlint
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g oxlint
 
 # Biome (JS/TS/JSON linter + formatter)
 # https://biomejs.dev/guides/getting-started/
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g @biomejs/biome
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g @biomejs/biome
 
 # ----- dead-code and unused-dependency finders -----
 
 # Knip: finds unused files, exports and dependencies in JS/TS projects
 # https://knip.dev/overview/getting-started
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g knip
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g knip
 
 # depcheck: finds unused and missing dependencies in package.json
 # https://github.com/depcheck/depcheck
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g depcheck
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g depcheck
 
 # ts-prune: finds unused TypeScript exports from tsconfig.json (requires Node >= 22.18)
 # https://github.com/nadeesha/ts-prune
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g ts-prune
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g ts-prune
 
 # Mermaid CLI (mmdc): render .mmd diagrams to SVG/PNG/PDF via a headless browser (puppeteer).
 # PUPPETEER_SKIP_DOWNLOAD stops puppeteer's postinstall from fetching its own Chromium (which
 # grabbed an arch-wrong amd64 build on arm64 and failed to launch); instead we point it at the
 # distro chromium apt-installed in Dockerfile.tooling, which ships a SUID sandbox so mmdc runs
 # headless as the non-root user with no --no-sandbox flag. The env is also picked up by ad-hoc
-# `npx @mermaid-js/mermaid-cli` runs. /usr/bin/chromium is provided by the tooling layer above.
+# `pnpm dlx @mermaid-js/mermaid-cli` runs. /usr/bin/chromium is provided by the tooling layer above.
 # https://github.com/mermaid-js/mermaid-cli
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g @mermaid-js/mermaid-cli
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g @mermaid-js/mermaid-cli
 
 # Neon CLI (neonctl): manage Neon serverless Postgres projects/branches.
 # https://neon.com/docs/reference/neon-cli
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g neonctl
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g neonctl
 
 # ----- npm-based AI CLIs -----
 # The npm-installed agent CLIs live here with the rest of the node packages. The
@@ -116,36 +118,39 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
 USER $USERNAME
 
 # Claude Code sandbox runtime (npm). System deps installed as root just above.
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g @anthropic-ai/sandbox-runtime
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g @anthropic-ai/sandbox-runtime
 
 # Codex CLI
 # https://developers.openai.com/codex/cli
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g @openai/codex
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g @openai/codex
 
 # Gemini CLI
 # https://geminicli.com/docs/get-started/installation/
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g @google/gemini-cli
+# Allow the native builds of node-pty and keytar, which npm ran by default.
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g --allow-build=node-pty --allow-build=@github/keytar @google/gemini-cli
 
 # OpenCode
 # https://opencode.ai/docs/
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g opencode-ai
+# pnpm skips dependency build scripts unless allowed. opencode-ai needs its postinstall
+# to link the platform binary, or the `opencode` command fails.
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g --allow-build=opencode-ai opencode-ai
 
 # GitLab Duo CLI
 # https://docs.gitlab.com/user/gitlab_duo_cli/
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g @gitlab/duo-cli
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g @gitlab/duo-cli
 
 # Pi coding agent
 # https://pi.dev/docs/latest
 # --ignore-scripts is the vendor-documented flag; the package has no postinstall step.
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g --ignore-scripts @earendil-works/pi-coding-agent
 
 # Chrome DevTools MCP server/CLI
 # https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/cli.md
-RUN --mount=type=cache,target=/home/$USERNAME/.npm,uid=${USER_UID},gid=${USER_GID} \
-    npm install -g chrome-devtools-mcp@latest
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g chrome-devtools-mcp@latest

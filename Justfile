@@ -178,9 +178,10 @@ codex-resume PROJECT_NAME:
 
 # Pi has no notification of its own, but ships one as an example extension: it writes
 # an OSC 777 sequence when a run settles, which cmux renders. Extensions are opt-in, so
-# --extension loads it. The path is fixed by the NPM_CONFIG_PREFIX set in Dockerfile.base
-# and by the npm package name in Dockerfile.node. See docs/guides/cmux-notifications.md.
-PI_NOTIFY_EXTENSION := "/usr/local/share/npm-global/lib/node_modules/@earendil-works/pi-coding-agent/examples/extensions/notify.ts"
+# --extension loads it. pnpm installs each global package in a hashed directory that
+# changes on every reinstall, so fish asks pnpm for the path when the command runs.
+# See docs/guides/cmux-notifications.md.
+PI_NOTIFY_EXTENSION := "(pnpm ls -g --parseable @earendil-works/pi-coding-agent | string match '*/pi-coding-agent')/examples/extensions/notify.ts"
 
 # Same shape as `claude` above. Pi runs its tools without an approval prompt; the one
 # thing it asks about is the project-local .pi/ files (extensions, skills), and --approve
