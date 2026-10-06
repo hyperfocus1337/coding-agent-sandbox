@@ -51,6 +51,7 @@ Utilities coding agents shell out to plus general dev/network/data tools, moved 
 | `moreutils`         | `sponge`, `ts`, `chronic`, …    | extra Unix utilities                              |
 | `ncdu`              |                                 | interactive disk usage browser                    |
 | `strace`            |                                 | trace syscalls / signals                          |
+| `htop`              |                                 | interactive process viewer (`just top`)           |
 | `rsync`             |                                 | fast incremental file sync                        |
 | `wget`              |                                 | HTTP download (gh keyring fetch)                  |
 | `dnsutils`          | `dig`, `nslookup`               | DNS debugging                                     |
