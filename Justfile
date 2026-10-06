@@ -279,10 +279,16 @@ fix-volume-permissions:
 install-extensions:
     docker exec -it -u user {{ CONTAINER }} bash -lc "cd ~/repositories/coding-agent-config && ./extensions/install.sh"
 
-# Update Pi, Oh My Pi, Claude Code, and Codex in the running devcontainer.
+# Update Pi, Oh My Pi, Claude Code, and Codex locally and, from the host, in the devcontainer.
 [group('setup')]
 update-agents:
-    @if [ "${DEVCONTAINER:-}" = true ]; then bash scripts/agents/update.sh; else docker exec -u user {{ CONTAINER }} bash /workspaces/coding-agent-sandbox/scripts/agents/update.sh; fi
+    #!/usr/bin/env bash
+    status=0
+    bash scripts/agents/update.sh || status=1
+    if [[ "${DEVCONTAINER:-}" != true ]]; then
+        docker exec -u user {{ CONTAINER }} bash /workspaces/coding-agent-sandbox/scripts/agents/update.sh || status=1
+    fi
+    exit "$status"
 
 # `bump` refuses to run on the host, so from the host this re-runs itself in the
 # devcontainer. -it lets mise and `claude plugin update` prompt when they need to.

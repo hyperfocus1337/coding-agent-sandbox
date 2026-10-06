@@ -2,13 +2,13 @@
 set -euo pipefail
 
 # ── Container and package paths ───────────────────────────────────────────
-if [[ "${DEVCONTAINER:-}" != true ]]; then
-	echo 'error: run agent updates inside the devcontainer' >&2
-	exit 1
+if [[ "${DEVCONTAINER:-}" == true ]]; then
+	# Use the container's CLI bin directory; preserve the host's pnpm settings.
+	export PNPM_HOME=/usr/local/share/npm-global
+	echo 'Updating container agents...'
+else
+	echo 'Updating host agents...'
 fi
-
-# Use the existing CLI bin directory so the updated Codex command stays on PATH.
-export PNPM_HOME=/usr/local/share/npm-global
 
 # ── Agent updates ─────────────────────────────────────────────────────────
 status=0
@@ -17,7 +17,14 @@ pi update --all || status=1
 echo 'Updating OMP...'
 omp update || status=1
 echo 'Updating Codex...'
-pnpm add -g @openai/codex@latest || status=1
+if [[ "${DEVCONTAINER:-}" == true ]]; then
+	pnpm add -g @openai/codex@latest || status=1
+elif codex_bin=$(command -v codex) && pnpm_bin=$(pnpm bin -g) && [[ "$codex_bin" -ef "$pnpm_bin/codex" ]]; then
+	pnpm add -g @openai/codex@latest || status=1
+else
+	echo 'error: host Codex is not the pnpm-managed executable; update it with its installer' >&2
+	status=1
+fi
 echo 'Updating Claude...'
 claude update || status=1
 echo 'Updating Claude plugins...'
