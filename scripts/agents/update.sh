@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# ── Container and package paths ───────────────────────────────────────────
+# --- Platform and package paths ---
 if [[ "${DEVCONTAINER:-}" == true ]]; then
 	# Use the container's CLI bin directory; preserve the host's pnpm settings.
 	export PNPM_HOME=/usr/local/share/npm-global
@@ -10,6 +10,7 @@ else
 	platform=host
 fi
 
+# --- Output colors ---
 # Carry the host terminal's color choice through non-interactive docker exec.
 color=${UPDATE_AGENTS_COLOR:-auto}
 if [[ "$color" == auto ]]; then
@@ -31,6 +32,7 @@ if [[ "$color" == 1 ]]; then
 	fi
 fi
 
+# --- Progress reporting helpers ---
 report() {
 	local state=$1 label=$2 state_color=$progress
 	case "$state" in
@@ -53,7 +55,7 @@ run_step() {
 	fi
 }
 
-# ── Agent updates ─────────────────────────────────────────────────────────
+# --- Agent updates ---
 status=0
 report RUN 'Agent updates'
 run_step 'Pi / CLI + extensions' pi update --all
@@ -68,6 +70,8 @@ else
 	status=1
 fi
 run_step 'Claude / CLI' claude update
+
+# --- Claude plugin updates ---
 # The CLI has no "update all" command, so refresh the catalogs and then update each user-scope plugin.
 run_step 'Claude / plugin marketplaces' claude plugin marketplace update
 report RUN 'Claude / user plugin discovery'
@@ -81,11 +85,12 @@ else
 	status=1
 fi
 
-# ── Version check ─────────────────────────────────────────────────────────
+# --- Version checks ---
 for agent in pi omp claude codex; do
 	run_step "$agent / version check" "$agent" --version
 done
 
+# --- Final result ---
 if [[ "$status" == 0 ]]; then
 	report OK 'All updates and version checks completed'
 else
