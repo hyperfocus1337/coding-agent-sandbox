@@ -33,7 +33,8 @@ glab = "1.119.0"
 just = "1.58.0"
 terraform = "1.16.5"
 kubectl = "1.37.1"
-k3s = "1.37.1+k3s1"
+# k3s ships Linux binaries only, so a host `mise install` on macOS skips it.
+k3s = { version = "1.37.1+k3s1", os = ["linux"] }
 "aqua:dandavison/delta" = "0.19.2"
 "github:terror/just-lsp" = "0.10.0"
 # Perl script (runs on the system perl); makes fixup! commits that target the
