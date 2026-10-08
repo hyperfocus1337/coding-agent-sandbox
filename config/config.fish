@@ -1,9 +1,6 @@
 # EDITOR/VISUAL/KUBE_EDITOR come from the image env (Dockerfile.base).
 alias vim nvim
 
-# Disable MCP servers originating from claude.ai
-set -x ENABLE_CLAUDEAI_MCP_SERVERS false
-
 # Everything below is interactive-only: scripts and `fish -c` skip it.
 status is-interactive; or return
 
