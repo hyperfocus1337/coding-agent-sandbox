@@ -49,13 +49,13 @@ process.stdout.write(`\x1b]777;notify;${title};${body}\x07`);
 
 That is the same kind of terminal output Claude uses, so it travels out of `docker exec` the same way and cmux renders it.
 
-`just pi` loads the notification extension by naming its file. Fish resolves the `pi` executable's symlink to find the installed package, independent of which package manager installed it:
+`just pi` loads the notification extension by naming its file. Fish finds the installed package from the `pi` executable. pnpm writes the executable as a shell shim that names its target in a `# cmd-shim-target=` line. npm writes a symlink, so fish resolves it when the shim line is not there:
 
 ```fish
-pi --approve --extension (path resolve (command -s pi) | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')
+pi --approve --extension (begin; string replace -rf '^# cmd-shim-target=' '' < (command -s pi); or path resolve (command -s pi); end | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')
 ```
 
-Do not use `pnpm ls -g` for this lookup. If another package manager installed Pi, the lookup returns no matching path and leaves `--extension` without a value.
+Do not use only `path resolve` for this lookup. A pnpm shim is not a symlink, so `path resolve` returns the shim itself and Pi tries to load the shim as an extension. Do not use `pnpm ls -g` either. If another package manager installed Pi, it returns no matching path and leaves `--extension` without a value.
 
 Two differences from Claude:
 

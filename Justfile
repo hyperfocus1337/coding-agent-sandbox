@@ -178,10 +178,10 @@ codex-resume PROJECT_NAME:
 
 # Pi has no notification of its own, but ships one as an example extension: it writes
 # an OSC 777 sequence when a run settles, which cmux renders. Extensions are opt-in, so
-# --extension loads it. Resolve the pi executable's symlink to find its package,
-# independent of which package manager installed it.
+# --extension loads it. Find Pi's package from its executable: pnpm writes a shell shim
+# that names its target in a `# cmd-shim-target=` line, npm writes a symlink.
 # See docs/guides/cmux-notifications.md.
-PI_NOTIFY_EXTENSION := "(path resolve (command -s pi) | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')"
+PI_NOTIFY_EXTENSION := "(begin; string replace -rf '^# cmd-shim-target=' '' < (command -s pi); or path resolve (command -s pi); end | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')"
 
 # Same shape as `claude` above. Pi runs its tools without an approval prompt; the one
 # thing it asks about is the project-local .pi/ files (extensions, skills), and --approve
