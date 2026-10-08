@@ -35,7 +35,7 @@ terraform = "1.16.5"
 kubectl = "1.37.1"
 # k3s ships Linux binaries only, so a host `mise install` on macOS skips it.
 k3s = { version = "1.37.1+k3s1", os = ["linux"] }
-"aqua:dandavison/delta" = "0.19.2"
+"aqua:dandavison/delta" = "0.20.1"
 "github:terror/just-lsp" = "0.10.0"
 # Perl script (runs on the system perl); makes fixup! commits that target the
 # commits that last changed each hunk.
