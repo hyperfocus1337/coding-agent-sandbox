@@ -284,9 +284,13 @@ install-extensions:
 update-agents:
     #!/usr/bin/env bash
     status=0
+    export UPDATE_AGENTS_COLOR=0
+    if [[ -t 1 && "${TERM:-}" != dumb && -z "${NO_COLOR:-}" ]]; then
+        export UPDATE_AGENTS_COLOR=1
+    fi
     bash scripts/agents/update.sh || status=1
     if [[ "${DEVCONTAINER:-}" != true ]]; then
-        docker exec -u user {{ CONTAINER }} bash /workspaces/coding-agent-sandbox/scripts/agents/update.sh || status=1
+        docker exec -e UPDATE_AGENTS_COLOR -u user {{ CONTAINER }} bash /workspaces/coding-agent-sandbox/scripts/agents/update.sh || status=1
     fi
     exit "$status"
 
