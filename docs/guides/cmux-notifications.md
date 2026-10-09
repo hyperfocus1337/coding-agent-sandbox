@@ -20,7 +20,7 @@ That does not work for `just claude`, for three reasons:
 
 ### What this does not provide
 
-The terminal notifications below do not make cmux recognize agents running in the container. For Pi, `just pi` can notify you when a turn finishes, but cmux does not track its running state, show its tool events in the Feed, or restore its session. Installing a `cmux` binary in the container does not connect it to the host app. [cmux issue #8396](https://github.com/manaflow-ai/cmux/issues/8396) tracks a related gap for Pi hooks on remote Linux hosts; check its status before revisiting container integration.
+Terminal notifications alone do not make cmux recognize agents running in the container. `just pi` now also uses a host-side lifecycle bridge, described below. It reports running and idle state, but it does not show tool events in the Feed, register a PID for hibernation, or restore a container session. Installing a `cmux` binary in the container does not connect it to the host app.
 
 ## What we do instead for Claude
 
@@ -61,6 +61,26 @@ Two differences from Claude:
 
 - The extension does not check `TERM_PROGRAM`. It writes the sequence in every terminal. Terminals that do not know OSC 777 drop it, so there is nothing to see and nothing to clean up. `just pi` still passes `TERM_PROGRAM`, because Pi reads it to decide about images, true color and hyperlinks.
 - Do not also put a copy of `notify.ts` in `~/.pi/agent/extensions/`. Pi would load both copies and send two notifications per turn.
+
+## Pi lifecycle bridge
+
+`just pi` runs [`scripts/agents/pi-cmux.py`](../../scripts/agents/pi-cmux.py) on the host through `uv run --script`. When the host has `CMUX_WORKSPACE_ID`, `CMUX_SURFACE_ID`, and `CMUX_SOCKET_PATH` (or `CMUX_SOCKET`), the bridge creates a private temporary directory inside the container and passes only `CMUX_PI_STATE_FILE` into the Pi process. Outside cmux, it runs the original `docker exec` command without a state channel.
+
+The `cmux-state` user extension from `coding-agent-config` publishes `idle`, `running`, or `closed` into that file. The bridge checks it once per second through a separate, noninteractive `docker exec`. It accepts only these three states, validates the host pane IDs as UUIDs, and sends cmux's `set_agent_lifecycle` and `set_status` socket commands scoped to the launching workspace and surface. The status key is `pi_sandbox`, not `pi`: cmux answers `OK` to `set_status pi`, but does not store the entry, because its own Pi integration keeps that key. The container gets no host socket, socket password, or pane-routing controls.
+
+Apply `coding-agent-config` with `just chezmoi` inside the container before using this launcher. Start a new `just pi <project>` session from the host's cmux pane; an existing session has no state channel. The bridge warns after five seconds if Pi has not published state. Host prerequisites are `uv`, Docker, and a local cmux Unix socket. If cmux requires password authentication, supply `CMUX_SOCKET_PASSWORD` in the host environment; the bridge does not read macOS Keychain credentials.
+
+Normal exit, launcher `SIGTERM`, and a failed Docker process trigger cleanup: the bridge resets lifecycle to `unknown`, clears the Pi status, and removes its container directory. Ctrl+C still goes to Pi, so aborting a turn does not stop the bridge. `SIGKILL`, host shutdown, or an unreachable cmux socket can leave a stale indicator; cleanup errors are printed on the host. Sub-second transitions can be missed because the bridge samples the latest state instead of streaming every event.
+
+The bridge does not call `cmux hooks pi`: those hooks also save host session-restore data, which would refer to Pi session files and processes inside the container. Completion notifications still come from the example extension described above, so the bridge does not add a second notification.
+
+Run the bridge checks with:
+
+```bash
+python3 scripts/agents/test/pi-cmux.py
+```
+
+The checks cover the Unix socket protocol, workspace/surface routing, password authentication, state filtering, duplicate states, cleanup, and the non-cmux launch path. A live cmux test must run on the host.
 
 ## If notifications do not show up
 
