@@ -71,20 +71,6 @@ else
 fi
 run_step 'Claude / CLI' claude update
 
-# --- Claude plugin updates ---
-# The CLI has no "update all" command, so refresh the catalogs and then update each user-scope plugin.
-run_step 'Claude / plugin marketplaces' claude plugin marketplace update
-report RUN 'Claude / user plugin discovery'
-if plugins=$(claude plugin list --json | jq -r '.[] | select(.scope == "user") | .id'); then
-	report OK 'Claude / user plugin discovery'
-	for plugin in $plugins; do
-		run_step "Claude / plugin $plugin" claude plugin update --scope user "$plugin"
-	done
-else
-	report FAIL 'Claude / user plugin discovery'
-	status=1
-fi
-
 # --- Version checks ---
 for agent in pi omp claude codex; do
 	run_step "$agent / version check" "$agent" --version
