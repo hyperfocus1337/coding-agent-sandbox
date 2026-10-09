@@ -126,6 +126,11 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     pnpm add -g @openai/codex
 
+# Codex ACP adapter: runs Codex as an Agent Client Protocol agent (`codex-acp`)
+# https://github.com/agentclientprotocol/codex-acp
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g @agentclientprotocol/codex-acp
+
 # Gemini CLI
 # https://geminicli.com/docs/get-started/installation/
 # Allow the native builds of node-pty and keytar, which npm ran by default.
