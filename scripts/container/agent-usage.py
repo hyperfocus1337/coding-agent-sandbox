@@ -35,6 +35,10 @@ AGENTS = {
 
 
 def kind(comm, args):
+    # A monitor (this one, another `just agents`, and the watch that starts each) holds
+    # this script in its command line, so the patterns above would match it as claude.
+    if __doc__ in args:
+        return None
     return next((name for name, pattern in AGENTS.items() if re.search(pattern, comm) or re.search(pattern, args)), None)
 
 

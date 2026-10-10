@@ -5,7 +5,8 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("agent_usage", Path(__file__).parents[1] / "container" / "agent-usage.py")
+SCRIPT = Path(__file__).parents[1] / "container" / "agent-usage.py"
+spec = importlib.util.spec_from_file_location("agent_usage", SCRIPT)
 assert spec and spec.loader
 usage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(usage)
@@ -22,6 +23,10 @@ class AgentUsageTests(unittest.TestCase):
         self.assertEqual(usage.kind("pi", "pi"), "pi")
         self.assertIsNone(usage.kind("fish", "fish -C cd repo; pi --approve"))
         self.assertIsNone(usage.kind("pip", "pip install"))
+        # the monitor holds the script, and so the claude pattern, in its command line
+        script = SCRIPT.read_text()
+        self.assertIsNone(usage.kind("python3", f"python3 -c {script}"))
+        self.assertIsNone(usage.kind("watch", f"watch -t -n 1 -x python3 -c {script}"))
 
     def test_trees(self):
         # pid: (ppid, comm, args, ticks)
