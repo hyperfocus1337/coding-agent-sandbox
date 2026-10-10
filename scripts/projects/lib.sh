@@ -6,11 +6,11 @@
 # each under services.sandbox.volumes. These functions are the only readers and writers
 # of that line, so its format is defined in mount_line below and nowhere else.
 #
-# Callers resolve their own ROOT and PROG, then source this file next to themselves.
+# Callers set PROG, then source this file next to themselves.
 
 # The file the mounts live in. The Justfile holds the same path as its OVERRIDE
 # variable, which is what compose is pointed at.
-OVERRIDE="${ROOT}/.devcontainer/docker-compose.override.yml"
+OVERRIDE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.devcontainer/docker-compose.override.yml"
 
 # --- The mount line format ---
 

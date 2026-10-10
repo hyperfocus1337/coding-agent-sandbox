@@ -14,7 +14,6 @@
 set -euo pipefail
 
 PROG="$(basename "$0" .sh)"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source-path=SCRIPTDIR
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
