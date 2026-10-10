@@ -66,6 +66,15 @@ def publish(destination, state):
 
 
 # --- Container lifecycle ---
+def hang_up(*_):
+    # A closed terminal sends SIGHUP, which would end Python before the cleanup in run().
+    # Both the shell and uv send one, so ignore the next: it would cut that cleanup short.
+    # The terminal is gone, so a warning on stderr would raise and skip that cleanup too.
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stderr.fileno())
+    sys.exit(129)
+
+
 def run(container, command):
     docker = ["docker", "exec", "-u", "user", container]
     interactive = ["bash", EXEC, container, command]
@@ -86,6 +95,7 @@ def run(container, command):
     started = time.monotonic()
     old_int = signal.signal(signal.SIGINT, lambda *_: None)
     old_term = signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    old_hup = signal.signal(signal.SIGHUP, hang_up)
     try:
         child = subprocess.Popen(interactive + ["-e", f"CMUX_PI_STATE_FILE={directory}/state"])
         while child.poll() is None:
@@ -128,6 +138,7 @@ def run(container, command):
             print(f"[pi-cmux] Cannot remove {directory}: {error}", file=sys.stderr)
         signal.signal(signal.SIGINT, old_int)
         signal.signal(signal.SIGTERM, old_term)
+        signal.signal(signal.SIGHUP, old_hup)
 
 
 # --- Command-line entry point ---
