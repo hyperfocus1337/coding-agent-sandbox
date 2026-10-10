@@ -236,6 +236,19 @@ omp-resume PROJECT_NAME:
 stats *ARGS:
     @docker stats {{ ARGS }} {{ CONTAINER }}
 
+# Each agent counts with everything it started (MCP servers, shells, tools), so the
+# numbers are what stopping that session gives back. CPU is sampled over one second.
+# The script goes in as the -c argument, so it needs no mount of this repo inside the
+# container. watch runs in the container, since macOS has none. -x runs python3 without
+# a shell, so the script text is not parsed again. -t hides the title, which would print
+# that whole script. Ctrl-C stops it.
+# It runs as root, not as user: PSS comes from /proc/<pid>/smaps_rollup, which only the
+# owner can read, and PID 1 is root's. The monitor writes no files, so root is safe.
+# Show the agent and system processes in the devcontainer, with their CPU and memory, live.
+[group('monitor')]
+agents:
+    @docker exec -it {{ CONTAINER }} watch -t -n 1 -x python3 -c "$(cat scripts/container/agent-usage.py)"
+
 # --forest shows which agent started which child process. ww keeps the full command
 # lines: without a terminal on stdout, ps cuts them to 80 columns.
 # List the processes in the devcontainer as a tree.
