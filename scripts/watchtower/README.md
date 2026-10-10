@@ -7,7 +7,7 @@ Writes `config/.watchtower-docker/config.json` so the Watchtower container can p
 You need a **classic PAT with `read:packages`** — GHCR does not accept fine-grained tokens (see below). Create one at [github.com/settings/tokens](https://github.com/settings/tokens) → **Generate new token (classic)**:
 
 | Field          | Value                                                                                |
-|----------------|--------------------------------------------------------------------------------------|
+| -------------- | ------------------------------------------------------------------------------------ |
 | **Note**       | Something identifiable, e.g. `watchtower-coding-agent-sandbox-ghcr-pull`.            |
 | **Expiration** | A finite window (e.g. 90 days) so it rotates.                                        |
 | **Scopes**     | Tick **only `read:packages`**. Nothing else — no `repo`, `write:`/`delete:packages`. |
