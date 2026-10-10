@@ -246,7 +246,7 @@ stats *ARGS:
 # that whole script. Ctrl-C stops it.
 # It runs as root, not as user: PSS comes from /proc/<pid>/smaps_rollup, which only the
 # owner can read, and PID 1 is root's. The monitor writes no files, so root is safe.
-# Show the agent and system processes in the devcontainer, with their CPU and memory, live.
+# Show the CPU and memory of the agents, the devcontainer, and the Docker VM, live.
 [group('monitor')]
 agents:
     @docker exec -it {{ CONTAINER }} watch -t -n 1 -x python3 -c "$(cat scripts/container/agent-usage.py)"

@@ -102,6 +102,24 @@ def memory(pid):
         return 0
 
 
+# Docker does not give a container its own /proc/stat and /proc/meminfo, so these hold
+# the whole VM: the kernel, the Docker daemon, and every container. htop reads them for
+# its header meters.
+def vm_busy(stat):
+    """CPU ticks the VM has spent busy since boot, from the text of /proc/stat. guest
+    and guest_nice are left out: user and nice already hold them."""
+    user, nice, system, _idle, _iowait, irq, softirq, steal = map(int, stat.split()[1:9])
+    return user + nice + system + irq + softirq + steal
+
+
+def vm_memory(meminfo):
+    """Used memory in bytes from the text of /proc/meminfo, with the same formula as
+    htop: page cache and reclaimable kernel caches are not used, shared memory is."""
+    kib = {key: int(value.split()[0]) for key, value in (line.split(":") for line in meminfo.splitlines())}
+    free = kib["MemFree"] + kib["Buffers"] + kib["Cached"] + kib["SReclaimable"] - kib["Shmem"]
+    return (kib["MemTotal"] - free) * 1024
+
+
 def size(n):
     return f"{n / 2**30:.2f} GiB" if n >= 2**30 else f"{n / 2**20:.0f} MiB"
 
@@ -112,8 +130,10 @@ def main():
     # between two reads. A process that started in between used all of its time in it.
     interval = 1.0
     before = {pid: row[3] for pid, row in processes().items()}
+    vm_before = vm_busy(Path("/proc/stat").read_text())
     time.sleep(interval)
     table = processes()
+    vm_after = vm_busy(Path("/proc/stat").read_text())
     hz = os.sysconf("SC_CLK_TCK")
 
     # Each process is measured once, so the agents and system rows add up to the
@@ -134,6 +154,8 @@ def main():
     agents = [sum(col) for col in zip(*totals.values())] or [0, 0, 0.0, 0]
     system = [""] + usage([p for p in table if p not in in_agents])
     container = [""] + usage(list(table))
+    # The other namespaces are not visible from here, so the VM has no process count.
+    vm = ["", "", (vm_after - vm_before) / hz / interval * 100, vm_memory(Path("/proc/meminfo").read_text())]
 
     line = "{:<10}{:>9}{:>11}{:>8}{:>11}"
 
@@ -147,8 +169,10 @@ def main():
     row("agents", *agents)
     row("system", *system)
     row("container", *container)
-    print(f"\nCPU: share of one core over {interval:.0f} s ({os.cpu_count()} cores). Memory: PSS.")
+    row("vm", *vm)
+    print(f"\nCPU: share of one core over {interval:.0f} s ({os.cpu_count()} cores). Memory: PSS, vm: used as in htop.")
     print("agents: each agent with all its child processes. system: PID 1, the shells docker exec starts, this monitor.")
+    print("vm: the whole Docker VM, as in the htop header: the kernel, the Docker daemon, all containers.")
 
 if __name__ == "__main__":
     main()

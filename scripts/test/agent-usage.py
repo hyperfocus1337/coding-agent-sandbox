@@ -28,6 +28,16 @@ class AgentUsageTests(unittest.TestCase):
         self.assertIsNone(usage.kind("python3", f"python3 -c {script}"))
         self.assertIsNone(usage.kind("watch", f"watch -t -n 1 -x python3 -c {script}"))
 
+    def test_vm(self):
+        # user nice system idle iowait irq softirq steal guest guest_nice
+        stat = "cpu  100 20 30 5000 40 5 6 7 50 0\ncpu0 1 2 3 4 5 6 7 8 9 0\n"
+        self.assertEqual(usage.vm_busy(stat), 100 + 20 + 30 + 5 + 6 + 7)
+        meminfo = (
+            "MemTotal:        8000 kB\nMemFree:         5000 kB\nBuffers:          100 kB\n"
+            "Cached:           600 kB\nSReclaimable:     200 kB\nShmem:             50 kB\n"
+        )
+        self.assertEqual(usage.vm_memory(meminfo), (8000 - 5000 - 100 - 600 - 200 + 50) * 1024)
+
     def test_trees(self):
         # pid: (ppid, comm, args, ticks)
         table = {
