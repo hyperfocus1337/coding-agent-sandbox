@@ -288,7 +288,7 @@ init-volumes:
 fix-volume-permissions:
     bash scripts/container/fix-volume-permissions.sh
 
-# Runs extensions/install.sh from the coding-agent-config repo that config.sh clones at build.
+# Runs extensions/install.sh from the coding-agent-config repo cloned in ~/repositories.
 # Skipped during the image build (the ~/.claude dir is a mounted volume); run once the container is up.
 # Install agent extensions (Claude plugins/skills/MCP servers) in the running devcontainer.
 [group('setup')]

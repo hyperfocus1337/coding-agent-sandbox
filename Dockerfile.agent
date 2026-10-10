@@ -40,13 +40,3 @@ RUN curl -fsSL https://omp.sh/install | sh -s -- --binary
 
 # Personal Git identity is NOT baked in. It is injected at runtime via a
 # docker-compose.override.yml bind mount (config/.gitconfig → ~/.gitconfig); see the .example.
-
-# Agent helper scripts (config.sh applies dotfiles via chezmoi/just, both from lower layers).
-# Commented for now, the home folder is mounted as a volume thus any changes get overwritten on container start.
-# COPY --chown=$USERNAME:$USERNAME scripts/agents/ /home/$USERNAME/scripts/agents/
-
-# Install agent dependencies
-# RUN bash /home/$USERNAME/scripts/agents/config.sh
-
-# Install Gemini extensions
-# RUN bash /home/$USERNAME/scripts/agents/gemini.sh
