@@ -2,7 +2,7 @@
 # Rename a mounted project in both places at once: the directory on the host, and the
 # /workspaces name the agents see.
 #
-# Usage: rename-project.sh <old> <new>
+# Usage: rename.sh <old> <new>
 #
 # Renaming only one of the two leaves the other pointing at a name that is gone, and
 # docker recreates a mount whose source is missing as an empty dir on the host.

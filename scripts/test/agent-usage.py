@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Run with python3 scripts/container/test/agent-usage.py."""
+"""Run with python3 scripts/test/agent-usage.py."""
 
 import importlib.util
 import unittest
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("agent_usage", Path(__file__).parents[1] / "agent-usage.py")
+spec = importlib.util.spec_from_file_location("agent_usage", Path(__file__).parents[1] / "container" / "agent-usage.py")
 assert spec and spec.loader
 usage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(usage)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run with python3 scripts/agents/test/pi-cmux.py."""
+"""Run with python3 scripts/test/pi-cmux.py."""
 
 # --- Contents ---
 # Imports
@@ -23,7 +23,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 # --- Bridge and environment fixtures ---
-spec = importlib.util.spec_from_file_location("pi_cmux", Path(__file__).parents[1] / "pi-cmux.py")
+spec = importlib.util.spec_from_file_location("pi_cmux", Path(__file__).parents[1] / "agents" / "pi-cmux.py")
 bridge = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bridge)
 WORKSPACE = "11111111-1111-4111-8111-111111111111"

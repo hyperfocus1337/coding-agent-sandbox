@@ -71,12 +71,17 @@ The devcontainer is built from a layered stack of images (`base` → `node` → 
 
 ### Configuration and scripts
 
-| Path                 | Description                                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.devcontainer/`     | VS Code / Cursor Dev Container configuration (optional; this repo often gitignores this tree locally).                                                                           |
-| `config/config.fish` | Fish shell configuration (mise activation, Starship prompt, direnv hook, PATH).                                                                                                  |
-| `scripts/projects/`  | Bash behind the project recipes: the mount editors (`add-project`, `rename-project`, `project-source`) plus the listing and the name resolution the agent recipes and cas share. |
-| `Justfile`           | Convenience commands for building the images and common container tasks.                                                                                                         |
+| Path                  | Description                                                                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.devcontainer/`      | VS Code / Cursor Dev Container configuration (optional; this repo often gitignores this tree locally).                                                   |
+| `config/config.fish`  | Fish shell configuration (mise activation, Starship prompt, direnv hook, PATH).                                                                          |
+| `scripts/image/`      | Files that `Dockerfile.base` copies into the image: the entrypoint and the `$BROWSER` shim. CI rebuilds the images when these change.                    |
+| `scripts/agents/`     | Host side of the agent recipes: start an agent in the container, the Pi cmux bridge, the session list, and agent updates.                                |
+| `scripts/container/`  | Container lifecycle and inspection: restart, volume ownership, the access overview, and the resource view.                                               |
+| `scripts/projects/`   | Bash behind the project recipes: the mount editors (`add`, `rename`, `source`) plus the listing and the name resolution the agent recipes and cas share. |
+| `scripts/watchtower/` | Watchtower GHCR auth sync.                                                                                                                               |
+| `scripts/test/`       | Tests for the Python scripts and `exec.sh`. Run each one with `python3 scripts/test/<name>.py`.                                                          |
+| `Justfile`            | Convenience commands for building the images and common container tasks.                                                                                 |
 
 ## Documentation
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Print the host directory a mounted project comes from, with ${HOME} expanded.
 #
-# Usage: project-source.sh <project>
+# Usage: source.sh <project>
 #
 # <project> is a mounted project, named by its /workspaces directory the way `cas list`
 # shows it. Exits 1 when nothing is mounted under that name.

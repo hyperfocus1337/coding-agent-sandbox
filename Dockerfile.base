@@ -106,17 +106,17 @@ WORKDIR /workspaces
 # Sudo for ad-hoc root installs (`sudo apt install …`). The user we created above is
 # not in the sudo group by default. No password is baked in — nothing personal ships in the
 # image. The password is seeded at runtime by entrypoint.sh from a root-only mounted file
-# (see docker-compose + scripts/container/entrypoint.sh); this protects the container from
+# (see docker-compose + scripts/image/entrypoint.sh); this protects the container from
 # a rogue agent, since the user can neither read the plaintext nor sudo without it.
 RUN usermod -aG sudo "$USERNAME"
 
 # Runtime entrypoint (generic, no personal data). Seeds user's sudo password from a
 # root-only mount if present, then drops to user to run the compose command.
-COPY --chmod=0755 scripts/container/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --chmod=0755 scripts/image/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 # No browser runs in the container. xdg-open, glab, gh and Python's webbrowser all call
 # $BROWSER, which prints the URL as a link the host terminal opens on Cmd+click.
-COPY --chmod=0755 scripts/container/browser.sh /usr/local/bin/browser
+COPY --chmod=0755 scripts/image/browser.sh /usr/local/bin/browser
 ENV BROWSER="/usr/local/bin/browser"
 
 # Drop to non-root user for runtime

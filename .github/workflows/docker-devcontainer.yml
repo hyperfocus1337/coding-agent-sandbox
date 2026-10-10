@@ -12,7 +12,7 @@ on:
       - Dockerfile.agent
       - mise.toml
       - config/*
-      - scripts/*/*
+      - scripts/image/*
       - .github/workflows/docker-devcontainer.yml
   pull_request:
     paths:
@@ -23,7 +23,7 @@ on:
       - Dockerfile.agent
       - mise.toml
       - config/*
-      - scripts/*/*
+      - scripts/image/*
       - .github/workflows/docker-devcontainer.yml
   workflow_dispatch:
 

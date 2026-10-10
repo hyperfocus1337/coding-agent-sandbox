@@ -137,7 +137,7 @@ claude PROJECT_NAME *ARGS:
 [group('sessions')]
 [no-exit-message]
 sessions RESUME="just resume-session":
-    @out="$(bash scripts/sessions/list.sh {{ CONTAINER }} "{{ RESUME }}")" && printf '%s\n' "${out:-No Claude sessions running in {{ CONTAINER }}.}"
+    @out="$(bash scripts/agents/sessions.sh {{ CONTAINER }} "{{ RESUME }}")" && printf '%s\n' "${out:-No Claude sessions running in {{ CONTAINER }}.}"
 
 # Claude reports it itself if that project has no session yet.
 # Continue a project's most recent session (e.g. `just resume my-project`).
@@ -362,7 +362,7 @@ resolve-project PROJECT CLI="just":
 [group('projects')]
 [no-exit-message]
 add-project PROJECT CONSISTENCY="delegated":
-    @bash scripts/projects/add-project.sh "{{ PROJECT }}" "{{ CONSISTENCY }}"
+    @bash scripts/projects/add.sh "{{ PROJECT }}" "{{ CONSISTENCY }}"
 
 # PROJECT is a mounted project, named by its /workspaces directory the way `cas list`
 # shows it. Prints the host directory it is mounted from, so a caller can show what a
@@ -373,7 +373,7 @@ add-project PROJECT CONSISTENCY="delegated":
 [group('projects')]
 [no-exit-message]
 project-source PROJECT:
-    @bash scripts/projects/project-source.sh "{{ PROJECT }}"
+    @bash scripts/projects/source.sh "{{ PROJECT }}"
 
 # Renames in both places at once: the directory on the host, and the /workspaces name the
 # agents see. Renaming only one leaves the other pointing at a name that is gone, and
@@ -388,7 +388,7 @@ project-source PROJECT:
 [group('projects')]
 [no-exit-message]
 rename-project OLD NEW:
-    @bash scripts/projects/rename-project.sh "{{ OLD }}" "{{ NEW }}"
+    @bash scripts/projects/rename.sh "{{ OLD }}" "{{ NEW }}"
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Image builds

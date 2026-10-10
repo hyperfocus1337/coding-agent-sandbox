@@ -2,7 +2,7 @@
 # List the Claude sessions running in the container, one line each: where it runs, what
 # it is about, and the command that gets back into it.
 #
-# Usage: list.sh <container> <resume-command>
+# Usage: sessions.sh <container> <resume-command>
 #
 # <resume-command> is prefixed to the session id, so each line ends in a command the
 # caller's own users can paste: `just resume-session` from a recipe, `cas claude resume`
@@ -19,7 +19,7 @@
 # Run from the repository root via: just sessions
 set -euo pipefail
 
-usage="usage: list.sh <container> <resume-command>"
+usage="usage: sessions.sh <container> <resume-command>"
 container="${1?$usage}"
 resume="${2?$usage}"
 

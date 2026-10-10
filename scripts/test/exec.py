@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run with python3 scripts/agents/test/exec.py."""
+"""Run with python3 scripts/test/exec.py."""
 
 # --- Contents ---
 # Imports
@@ -17,7 +17,7 @@ import time
 import unittest
 from pathlib import Path
 
-EXEC = Path(__file__).parents[1] / "exec.sh"
+EXEC = Path(__file__).parents[1] / "agents" / "exec.sh"
 
 # --- Docker stub ---
 # Logs its arguments. The interactive client runs until a signal stops it, or exits

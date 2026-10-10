@@ -77,7 +77,7 @@ The bridge does not call `cmux hooks pi`: those hooks also save host session-res
 Run the bridge checks with:
 
 ```bash
-python3 scripts/agents/test/pi-cmux.py
+python3 scripts/test/pi-cmux.py
 ```
 
 The checks cover the Unix socket protocol, workspace/surface routing, password authentication, state filtering, duplicate states, cleanup, and the non-cmux launch path. A live cmux test must run on the host.

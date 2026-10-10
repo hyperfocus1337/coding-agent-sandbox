@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Append a project bind mount to the compose override.
 #
-# Usage: add-project.sh <project> [consistency]
+# Usage: add.sh <project> [consistency]
 #
 # <project> is a path under ~/Repositories (`agents/my-project`) or any absolute path;
 # its last segment becomes the /workspaces target. Exits 3 when that mount is already
