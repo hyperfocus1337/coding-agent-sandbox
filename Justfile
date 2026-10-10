@@ -116,16 +116,18 @@ access-overview:
 # Agent sessions
 # ──────────────────────────────────────────────────────────────────────────────
 
-# -e TERM_PROGRAM lets the containerized Claude emit its own terminal notification,
-# which cmux renders; the cmux Claude wrapper cannot reach into the container.
-# See docs/guides/cmux-notifications.md.
+# exec.sh runs the agent through docker exec, and stops it in the container when the
+# terminal closes; docker exec alone leaves it running there. Every agent recipe uses it.
+# It passes -e TERM_PROGRAM, which lets the containerized Claude emit its own terminal
+# notification, which cmux renders; the cmux Claude wrapper cannot reach into the
+# container. See docs/guides/cmux-notifications.md.
 # ARGS are forwarded to claude, which is what the resume recipes below use; the
 # transcripts they resume from live in the claude-config volume, so they survive a stop.
 # Step into a project directory and run Claude there (e.g. `just claude my-project`).
 [group('sessions')]
 [no-exit-message]
 claude PROJECT_NAME *ARGS:
-    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && docker exec -it -u user -e TERM_PROGRAM {{ CONTAINER }} fish -C "cd $p; claude --dangerously-skip-permissions {{ ARGS }}"
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && bash scripts/agents/exec.sh {{ CONTAINER }} "cd $p; claude --dangerously-skip-permissions {{ ARGS }}"
 
 # RESUME is prefixed to each session id, so cas passes its own resume command and the
 # lines it prints stay pasteable. The script prints nothing when no session is running,
@@ -161,7 +163,7 @@ resume-session SESSION_ID:
 [group('sessions')]
 [no-exit-message]
 codex PROJECT_NAME *ARGS:
-    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && docker exec -it -u user -e TERM_PROGRAM {{ CONTAINER }} fish -C "cd $p; codex --dangerously-bypass-approvals-and-sandbox {{ ARGS }}"
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && bash scripts/agents/exec.sh {{ CONTAINER }} "cd $p; codex --dangerously-bypass-approvals-and-sandbox {{ ARGS }}"
 
 # `codex resume` filters its picker by cwd, so --last from the project dir is that
 # project's most recent session. Codex reports it itself when there is none.
@@ -213,7 +215,7 @@ pi-resume PROJECT_NAME:
 [group('sessions')]
 [no-exit-message]
 omp PROJECT_NAME *ARGS:
-    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && docker exec -it -u user -e TERM_PROGRAM {{ CONTAINER }} fish -C "cd $p; omp --auto-approve {{ ARGS }}"
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && bash scripts/agents/exec.sh {{ CONTAINER }} "cd $p; omp --auto-approve {{ ARGS }}"
 
 # Oh My Pi stores sessions per cwd, so --continue from the project dir is that project's
 # most recent session. Like Pi, it has no session index to read ids from here;

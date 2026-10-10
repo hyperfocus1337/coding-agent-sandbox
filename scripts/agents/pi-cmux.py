@@ -16,12 +16,15 @@ import socket
 import subprocess
 import sys
 import time
+from pathlib import Path
 from uuid import UUID
 
 # --- Status key ---
 # cmux answers OK to set_status with the key `pi`, `omp` or `codex`, but does not store
 # the entry: its own agent integrations keep those keys. So the status needs another key.
 STATUS_KEY = "pi_sandbox"
+# Runs the docker exec client, and stops Pi in the container when the terminal closes.
+EXEC = str(Path(__file__).with_name("exec.sh"))
 
 
 # --- Target validation ---
@@ -65,10 +68,10 @@ def publish(destination, state):
 # --- Container lifecycle ---
 def run(container, command):
     docker = ["docker", "exec", "-u", "user", container]
-    interactive = ["docker", "exec", "-it", "-u", "user", "-e", "TERM_PROGRAM"]
+    interactive = ["bash", EXEC, container, command]
     destination = target()
     if destination is None:
-        return os.execvp("docker", interactive + [container, "fish", "-C", command])
+        return os.execvp("bash", interactive)
 
     # This directory lives only in the container. No host socket or credential is passed in.
     prefix = "/tmp/cmux-pi."
@@ -84,8 +87,7 @@ def run(container, command):
     old_int = signal.signal(signal.SIGINT, lambda *_: None)
     old_term = signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
-        child = subprocess.Popen(interactive + ["-e", f"CMUX_PI_STATE_FILE={directory}/state",
-                                                container, "fish", "-C", command])
+        child = subprocess.Popen(interactive + ["-e", f"CMUX_PI_STATE_FILE={directory}/state"])
         while child.poll() is None:
             try:
                 # Read at most 32 bytes. The container cannot select a socket command or target.

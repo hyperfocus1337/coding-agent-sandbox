@@ -81,9 +81,8 @@ class BridgeTests(unittest.TestCase):
     def test_outside_cmux_passthrough(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(bridge.os, "execvp", return_value=7) as call:
             self.assertEqual(bridge.run("sandbox", "pi --continue"), 7)
-        self.assertEqual(call.call_args.args[0], "docker")
-        self.assertEqual(call.call_args.args[1], ["docker", "exec", "-it", "-u", "user", "-e",
-                                                "TERM_PROGRAM", "sandbox", "fish", "-C", "pi --continue"])
+        self.assertEqual(call.call_args.args[0], "bash")
+        self.assertEqual(call.call_args.args[1], ["bash", bridge.EXEC, "sandbox", "pi --continue"])
 
     # --- Lifecycle test helper ---
     def exercise_run(self, events, fail_launch=False):
