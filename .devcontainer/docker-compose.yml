@@ -10,6 +10,9 @@ services:
     user: root
     entrypoint: ["/usr/local/bin/entrypoint.sh"]
     command: sleep infinity
+    # Runs Docker's tini as PID 1, which reaps processes whose parent exited. Without
+    # it, PID 1 is runuser, which does not, and the zombies of agent tools pile up.
+    init: true
     environment:
       # The GHCR image ships TZ=UTC; override at runtime so wall-clock output
       # (date, /usage reset times) reads Amsterdam local. See docs/guides/timezone.md.
