@@ -131,6 +131,12 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     pnpm add -g @agentclientprotocol/codex-acp
 
+# Claude Code ACP adapter: runs Claude Code as an Agent Client Protocol agent
+# (`claude-agent-acp`), for agent-shell in Emacs
+# https://github.com/agentclientprotocol/claude-agent-acp
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g @agentclientprotocol/claude-agent-acp
+
 # Gemini CLI
 # https://geminicli.com/docs/get-started/installation/
 # Allow the native builds of node-pty and keytar, which npm ran by default.
@@ -154,6 +160,12 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 # --ignore-scripts is the vendor-documented flag; the package has no postinstall step.
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     pnpm add -g --ignore-scripts @earendil-works/pi-coding-agent
+
+# Pi ACP adapter: runs pi as an Agent Client Protocol agent (`pi-acp`), for
+# agent-shell in Emacs
+# https://www.npmjs.com/package/pi-acp
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g pi-acp
 
 # Chrome DevTools MCP server/CLI
 # https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/cli.md
