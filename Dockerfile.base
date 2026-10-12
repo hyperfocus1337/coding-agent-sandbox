@@ -164,10 +164,20 @@ COPY --chown=$USERNAME:$USERNAME mise.toml /usr/local/share/mise/config.toml
 # declared here so it is already in place when that layer installs node.
 RUN mise install yq starship
 
-# Copy user configurations
-COPY --chown=$USERNAME:$USERNAME config/config.fish /home/$USERNAME/.config/fish/config.fish
+# Copy user configurations. Fish and nvim config go to system paths, not ~/.config:
+# ~/.config is a named volume (docker-compose.yml), which seeds from the image only
+# once and would then hide every later image update. Fish sources /etc/fish/conf.d/*
+# and nvim sources $XDG_CONFIG_DIRS/nvim/sysinit.vim (default /etc/xdg) before the
+# user's own config, so a file in the volume still overrides them.
 COPY --chown=$USERNAME:$USERNAME config/.profile /home/$USERNAME/.profile
-COPY --chown=$USERNAME:$USERNAME config/nvim/init.lua /home/$USERNAME/.config/nvim/init.lua
+COPY config/config.fish /etc/fish/conf.d/sandbox.fish
+COPY config/nvim/init.lua /etc/xdg/nvim/init.lua
+# nvim 0.10 reads sysinit.vim but not sysinit.lua, so a one-line shim loads the Lua.
+# hooks.fish is pre-created as $USERNAME, so the step below renders it as that user.
+USER root
+RUN echo 'luafile /etc/xdg/nvim/init.lua' > /etc/xdg/nvim/sysinit.vim && \
+    install -o $USERNAME -g $USERNAME -m 644 /dev/null /etc/fish/hooks.fish
+USER $USERNAME
 
 # Performance optimization for fish shell bootup: pre-render the direnv/mise/starship
 # shell hooks. All three are version-pinned in the
@@ -176,7 +186,7 @@ COPY --chown=$USERNAME:$USERNAME config/nvim/init.lua /home/$USERNAME/.config/nv
 # starship's plain `init fish` only prints a stub that re-execs starship, so ask for the
 # full init directly.
 RUN { direnv hook fish; mise activate fish; starship init fish --print-full-init; } \
-    > /home/$USERNAME/.config/fish/hooks.fish
+    > /etc/fish/hooks.fish
 
 # SSH bootstrap: seed known_hosts only. Your personal ~/.ssh/config and keys are
 # injected at runtime via docker-compose.override.yml bind mounts (see the .example),

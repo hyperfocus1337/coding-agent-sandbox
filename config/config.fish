@@ -9,4 +9,4 @@ set -g fish_greeting ""
 
 # direnv + mise + starship hooks, pre-rendered at image build time (Dockerfile.base)
 # so each shell sources one file instead of spawning four init processes.
-source /home/user/.config/fish/hooks.fish
+source /etc/fish/hooks.fish
