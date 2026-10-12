@@ -30,8 +30,8 @@ sessions="$(docker exec -u user "$container" claude agents --json 2>/dev/null)" 
 
 # --- One line per session ---
 
-# What `/resume` shows for a session: its first prompt, cut to 50 characters so a
-# five-session list stays one line each.
+# The first prompt of a session, the fallback for a session without a title. It is cut
+# to 50 characters so a five-session list stays one line each.
 #
 # ~/.claude/history.jsonl holds one record per submitted prompt, with the text as
 # `display` and the session it belongs to. So the first record for an id is that
@@ -44,18 +44,35 @@ first_prompt() {
         jq -r '.display | split("\n")[0] // empty' | cut -c1-50
 }
 
+# The title of a session, as the `/resume` list and the session picker of Emacs show it:
+# the last `/rename` title, else the last title Claude wrote, cut like the prompt.
+# `claude agents --json` has neither, so they come from the transcript. Its directory is
+# the encoded cwd, so a glob on the id finds it without the encoding.
+#
+# Prints nothing for a session without a title yet, or when the transcript cannot be read.
+title() {
+    docker exec -u user "$container" sh -c \
+        "grep -hE '\"type\":\"(custom-title|ai-title)\"' ~/.claude/projects/*/$1.jsonl 2>/dev/null" |
+        jq -rs '(map(.customTitle // empty) | last) // (map(.aiTitle // empty) | last) // empty' |
+        cut -c1-50
+}
+
 while IFS=$'\t' read -r id project name status; do
     # The name from Claude comes first: it is short, and it is the same string
-    # `claude agents` shows. It is only a slug of the directory unless Claude has named
-    # the session itself, so "chezmoi-5a" and "chezmoi-7c" tell two sessions in one
-    # project apart without saying what either is about. The first prompt says that, so
-    # it is added when there is one.
+    # `claude agents` shows. It is only a slug of the directory unless the session was
+    # named, so "chezmoi-01" and "chezmoi-02" tell two sessions in one project apart
+    # without saying what either is about. The title says that, else the first prompt,
+    # so one of them is added when there is one.
     about="$name, $status"
-    # The pipeline in first_prompt fails when the grep finds nothing, which is a session
-    # without a prompt, not an error
-    prompt="$(first_prompt "$id" || true)"
-    if [[ -n "$prompt" ]]; then
-        about="$about, \"$prompt\""
+    # Both pipelines fail when the grep finds nothing, which is a session without a
+    # title or a prompt, not an error
+    about_text="$(title "$id" || true)"
+    if [[ -z "$about_text" ]]; then
+        about_text="$(first_prompt "$id" || true)"
+    fi
+    # A `/rename` title can also be the name, so do not show it twice
+    if [[ -n "$about_text" && "$about_text" != "$name" ]]; then
+        about="$about, \"$about_text\""
     fi
     # Resuming by id ignores the cwd, so the printed command needs no project. It also
     # works for a session in a subdirectory, or in a cwd outside /workspaces.
