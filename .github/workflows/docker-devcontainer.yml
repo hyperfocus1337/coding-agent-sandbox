@@ -92,6 +92,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      # The node layer installs ~15 global pnpm packages for both arches (arm64 under
+      # QEMU), and pnpm copies each one from the cache-mounted store into the layer, so
+      # the build overruns ubuntu-latest's ~14GB free (ENOSPC). Reclaim disk first.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
 
@@ -157,6 +170,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      # Tooling builds on the node image for both arches, so it needs the same headroom.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
