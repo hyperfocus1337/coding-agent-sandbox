@@ -226,6 +226,22 @@ omp PROJECT_NAME *ARGS:
 omp-resume PROJECT_NAME:
     @just omp {{ PROJECT_NAME }} --continue
 
+# --- Transcripts ---
+
+# Searches the Claude, Codex, Pi and Oh My Pi transcripts on both sides, so it takes no
+# direction: a host session goes to the container, a container session to the host. It
+# lands in /tmp/copied-sessions/<agent>-<title>-<id>/, as main-session.jsonl next to the
+# session's subagents and tool output. The message that says where is also put on the
+# clipboard, to paste to the agent on the other side. quote() keeps the shell from
+# reading quotes or $ in PATTERN. It needs docker exec, so it refuses to run in the
+# container.
+# Copy a session transcript that holds PATTERN to /tmp/copied-sessions on the other side.
+[group('sessions')]
+[no-exit-message]
+transcript PATTERN:
+    @[ "${DEVCONTAINER:-}" != true ] || { echo "error: run \`just transcript\` on the host" >&2; exit 1; }
+    @python3 scripts/agents/transcript.py {{ CONTAINER }} {{ quote(PATTERN) }}
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Monitoring (what runs in the container, and the load it puts on it)
 # ──────────────────────────────────────────────────────────────────────────────

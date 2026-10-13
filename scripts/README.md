@@ -2,14 +2,14 @@
 
 The scripts behind the `Justfile` recipes and the image build. Run them through `just` from the repository root. Each script explains itself in its header comment.
 
-| Folder                       | Contents                                                       | Runs                                    |
-| ---------------------------- | -------------------------------------------------------------- | --------------------------------------- |
-| [`agents/`](agents/)         | Start agents in the container, list sessions, update agents.   | Host, and `update.sh` also in container |
-| [`container/`](container/)   | Restart, volume ownership, access overview, resource view.     | Host, or sent into the container        |
-| [`image/`](image/)           | Files that `Dockerfile.base` copies into the image.            | In the image                            |
-| [`projects/`](projects/)     | Mount, list, rename, and resolve projects under `/workspaces`. | Host                                    |
-| [`watchtower/`](watchtower/) | Watchtower GHCR credentials.                                   | Host                                    |
-| [`test/`](test/)             | Tests for the Python scripts and `agents/exec.sh`.             | Host                                    |
+| Folder                       | Contents                                                              | Runs                                    |
+| ---------------------------- | --------------------------------------------------------------------- | --------------------------------------- |
+| [`agents/`](agents/)         | Start agents in the container, list and copy sessions, update agents. | Host, and `update.sh` also in container |
+| [`container/`](container/)   | Restart, volume ownership, access overview, resource view.            | Host, or sent into the container        |
+| [`image/`](image/)           | Files that `Dockerfile.base` copies into the image.                   | In the image                            |
+| [`projects/`](projects/)     | Mount, list, rename, and resolve projects under `/workspaces`.        | Host                                    |
+| [`watchtower/`](watchtower/) | Watchtower GHCR credentials.                                          | Host                                    |
+| [`test/`](test/)             | Tests for the Python scripts and `agents/exec.sh`.                    | Host                                    |
 
 ## Where a script runs
 

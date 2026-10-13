@@ -55,6 +55,7 @@ Run `just` with no arguments to list every recipe. The common ones:
 | `just resume-session <id>`     | Resume one exact session by id, as `just sessions` prints it     |
 | `just codex my-project`        | Start Codex inside a project directory                           |
 | `just codex-resume my-project` | Continue that project's most recent Codex session                |
+| `just transcript <pattern>`    | Copy a session to /tmp/copied-sessions on the other side         |
 | `just stats` / `just ps`       | Show the container's load / its processes as a tree              |
 | `just agent-usage`             | Live CPU and memory of the agents, the container, and the VM     |
 | `just agent-sessions`          | Live list of agent sessions: name, status, CPU, memory, title    |
