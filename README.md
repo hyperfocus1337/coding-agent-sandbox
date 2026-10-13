@@ -46,6 +46,8 @@ Run `just` with no arguments to list every recipe. The common ones:
 | `just restart`                 | Bring the container back on the current compose config           |
 | `just recreate`                | Delete the container and start a fresh one                       |
 | `just projects`                | List the mounted projects (the dirs under /workspaces)           |
+| `just projects-table`          | Show the mounts as a table, with group, state and host directory |
+| `just projects-grouped`        | Show the same mounts with a heading per group (org)              |
 | `just cd my-project`           | Open a fish shell in a project directory (bare: /workspaces)     |
 | `just claude my-project`       | Start Claude Code inside a project directory                     |
 | `just sessions`                | List the Claude sessions running in the container                |

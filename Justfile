@@ -322,7 +322,7 @@ update:
 # ──────────────────────────────────────────────────────────────────────────────
 
 # A project is one bind mount: a directory on the host, mounted as one directory under
-# /workspaces in the container. The first two recipes read the mounts, the last three
+# /workspaces in the container. The first four recipes read the mounts, the last three
 # change them. See docs/guides/mounting-projects.md.
 
 # The mounted projects are the dirs under /workspaces in the container, which is what
@@ -332,6 +332,20 @@ update:
 [group('projects')]
 projects:
     @bash scripts/projects/list.sh {{ CONTAINER }}
+
+# Reads the override and compares it with the container, so it also shows the mounts
+# that `just up` has not applied yet, and host directories that are gone. `projects`
+# above stays the plain list, since resolve-project and cas read its output.
+# Show the project mounts as a table: group, project, state and host source.
+[group('projects')]
+projects-table:
+    @bash scripts/projects/table.sh {{ CONTAINER }}
+
+# The same rows as `projects-table`, with each group as a heading and its count.
+# Show the project mounts grouped by org, with state and host source.
+[group('projects')]
+projects-grouped:
+    @bash scripts/projects/table.sh {{ CONTAINER }} --group
 
 # Used by `claude`, `codex` and `cd` above, so an unmounted name is one message instead
 # of an agent running in /workspaces on the whole tree. `org/repo` and
