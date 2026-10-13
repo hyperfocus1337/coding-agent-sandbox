@@ -34,7 +34,7 @@ target="${2?$usage}"
 # shellcheck disable=SC2016
 if [[ "${3-just}" == cas ]]; then
     prog=cas
-    hint='Run `cas list` to see the mounted projects, or `cas add <path>` to mount this one.'
+    hint='Run `cas projects` to see the mounted projects, or `cas add <path>` to mount this one.'
 else
     prog=resolve-project
     hint='Run `just projects` to see the mounted projects, or `just add-project <path>` to mount this one.'

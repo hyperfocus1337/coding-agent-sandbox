@@ -387,9 +387,10 @@ resolve-project PROJECT CLI="just":
 add-project PROJECT CONSISTENCY="delegated":
     @bash scripts/projects/add.sh "{{ PROJECT }}" "{{ CONSISTENCY }}"
 
-# PROJECT is a mounted project, named by its /workspaces directory the way `cas list`
-# shows it. Prints the host directory it is mounted from, so a caller can show what a
-# rename moves before it moves it. Exits 1 when nothing is mounted under that name.
+# PROJECT is a mounted project, named by its /workspaces directory the way
+# `cas projects` shows it. Prints the host directory it is mounted from, so a caller can
+# show what a rename moves before it moves it. Exits 1 when nothing is mounted under
+# that name.
 # no-exit-message: "not mounted" is an answer, not a failed recipe. Keep the
 # description below it, just takes the last comment line as its `--list` text.
 # Print the host directory a mounted project comes from.
