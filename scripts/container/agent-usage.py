@@ -59,7 +59,8 @@ def processes():
         state, ppid, *rest = stat[stat.rindex(")") + 2 :].split()
         if state == "Z":
             continue  # a zombie holds no memory and uses no CPU
-        table[int(entry.name)] = (int(ppid), comm, args, int(rest[10]) + int(rest[11]))
+        # rest starts at field 5 of proc_pid_stat(5): utime is 14, stime 15
+        table[int(entry.name)] = (int(ppid), comm, args, int(rest[9]) + int(rest[10]))
     return table
 
 

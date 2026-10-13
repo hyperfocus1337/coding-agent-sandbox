@@ -2,6 +2,7 @@
 """Run with python3 scripts/test/agent-usage.py."""
 
 import importlib.util
+import os
 import unittest
 from pathlib import Path
 
@@ -53,6 +54,14 @@ class AgentUsageTests(unittest.TestCase):
             {root: (name, sorted(pids)) for root, (name, pids) in usage.agent_trees(table).items()},
             {11: ("claude", [11, 12, 13]), 20: ("codex", [20, 21])},
         )
+
+    def test_cpu_ticks(self):
+        # utime + stime of this process, which os.times reports in seconds
+        for _ in range(10**6):
+            pass
+        ticks = usage.processes()[os.getpid()][3]
+        times = os.times()
+        self.assertAlmostEqual(ticks / os.sysconf("SC_CLK_TCK"), times.user + times.system, delta=0.05)
 
 
 if __name__ == "__main__":
