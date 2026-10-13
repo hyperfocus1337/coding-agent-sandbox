@@ -2,11 +2,11 @@
 
 Manage and inspect the running devcontainer.
 
-| File                        | Recipe                   | Runs                        |
-| --------------------------- | ------------------------ | --------------------------- |
-| `restart.sh`                | `restart`                | Host                        |
-| `fix-volume-permissions.sh` | `fix-volume-permissions` | Host, `docker exec` as root |
-| `access-overview.sh`        | `access-overview`        | Sent into the container     |
-| `agent-usage.py`            | `agent-usage`            | Sent into the container     |
+| File                        | Recipe                          | Runs                        |
+| --------------------------- | ------------------------------- | --------------------------- |
+| `restart.sh`                | `restart`                       | Host                        |
+| `fix-volume-permissions.sh` | `fix-volume-permissions`        | Host, `docker exec` as root |
+| `access-overview.sh`        | `access-overview`               | Sent into the container     |
+| `agent-usage.py`            | `agent-usage`, `agent-sessions` | Sent into the container     |
 
 A script that is sent into the container runs as `bash -c` or `python3 -c` text. It cannot read files next to it or import local modules, so keep it in one file. Tests: [`../test/`](../test/).

@@ -251,6 +251,15 @@ stats *ARGS:
 agent-usage:
     @docker exec -it {{ CONTAINER }} watch -t -n 1 -x python3 -c "$(cat scripts/container/agent-usage.py)"
 
+# One row per running agent session, from the same script as `agent-usage` above, so it runs
+# the same way: as root, sent in as -c text, under watch. Claude sessions show their name,
+# status and title from Claude's own session index; Codex, Pi and Oh My Pi keep none, so
+# they show their project. -n 2 leaves time to read: each run samples CPU for one second.
+# Show each agent session live: name, status, uptime, CPU, memory, project and title.
+[group('monitor')]
+agent-sessions:
+    @docker exec -it {{ CONTAINER }} watch -t -n 2 -x python3 -c "$(cat scripts/container/agent-usage.py)" --sessions
+
 # --forest shows which agent started which child process. ww keeps the full command
 # lines: without a terminal on stdout, ps cuts them to 80 columns.
 # List the processes in the devcontainer as a tree.
