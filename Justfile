@@ -248,7 +248,7 @@ stats *ARGS:
 # owner can read, and PID 1 is root's. The monitor writes no files, so root is safe.
 # Show the CPU and memory of the agents, the devcontainer, and the Docker VM, live.
 [group('monitor')]
-agents:
+agent-usage:
     @docker exec -it {{ CONTAINER }} watch -t -n 1 -x python3 -c "$(cat scripts/container/agent-usage.py)"
 
 # --forest shows which agent started which child process. ww keeps the full command

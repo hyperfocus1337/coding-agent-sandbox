@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Count the agent processes in the container and the CPU and memory they use.
 
-Run from the repository root via: just agents
+Run from the repository root via: just agent-usage
 """
 
 # --- Contents ---
@@ -35,7 +35,7 @@ AGENTS = {
 
 
 def kind(comm, args):
-    # A monitor (this one, another `just agents`, and the watch that starts each) holds
+    # A monitor (this one, another `just agent-usage`, and the watch that starts each) holds
     # this script in its command line, so the patterns above would match it as claude.
     if __doc__ in args:
         return None
