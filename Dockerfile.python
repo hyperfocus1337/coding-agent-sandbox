@@ -64,6 +64,11 @@ uv tool install "markitdown[all]"
 # markitdown-mcp: MCP server exposing markitdown to agents.
 uv tool install markitdown-mcp
 
+# Hugging Face CLI (`hf`): PyPI package `hf`, the CLI-only wrapper around huggingface_hub.
+# https://huggingface.co/docs/huggingface_hub/guides/cli
+# Token: ~/.cache/huggingface/token — set with `hf auth login` (or export HF_TOKEN) before usage is enabled.
+uv tool install hf
+
 # Ansible: install ansible-core as the primary tool so uv exposes its CLIs (ansible,
 # ansible-playbook, ansible-galaxy, ansible-vault, ...). `--with ansible` injects the
 # batteries-included community collections into the same venv. Installing `ansible`
