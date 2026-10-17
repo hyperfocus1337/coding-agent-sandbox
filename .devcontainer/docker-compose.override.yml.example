@@ -24,6 +24,10 @@ services:
       # temp dir and pastes its host path, so mount that dir at the same path.
       # ${TMPDIR} follows the dir if it moves; compose fails if TMPDIR is unset.
       - ${TMPDIR:?TMPDIR is unset}:${TMPDIR}:ro
+      # Agent change logs. The track-session-changes hook of coding-agent-config
+      # writes the files each session changed here, for the host to read. Create
+      # the host dir first: mkdir -p ~/.local/state/agent-changes/containers/coding-agent-sandbox-devcontainer
+      - ${HOME}/.local/state/agent-changes/containers/coding-agent-sandbox-devcontainer:/home/user/.local/state/agent-changes
 
       # Sibling repos to edit from inside the container.
       - ${HOME}/Repositories/your-org/repo-a:/workspaces/repo-a:delegated
