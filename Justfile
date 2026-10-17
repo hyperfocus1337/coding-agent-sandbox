@@ -95,6 +95,10 @@ up-dev:
 # -u user: the container runs `user: root` so entrypoint.sh can seed the sudo
 # password, but exec sessions must land as user (docker exec defaults to root).
 #
+# -e COLORTERM copies the host value (truecolor in Ghostty and cmux). Without it the
+# container has TERM=xterm and 8 colors, so a Claude started here maps its theme to ANSI
+# colors and paints panes and message rows in the terminal's gray.
+#
 # -w takes the directory, so this needs no `cd` inside the shell, and the argument can
 # be a project or any path under one. The default `.` resolves to itself, which is
 # /workspaces, the container WORKDIR: `just cd` with no argument lands there.
@@ -102,7 +106,7 @@ up-dev:
 [group('access')]
 [no-exit-message]
 cd PROJECT_NAME=".":
-    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && docker exec -it -u user -w "/workspaces/$p" {{ CONTAINER }} fish
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && docker exec -it -u user -e COLORTERM -w "/workspaces/$p" {{ CONTAINER }} fish
 
 # The script is passed as the bash -c argument, so it needs no mount of this repo inside
 # the container and keeps stdin free for the tools it runs. The report names accounts
@@ -120,7 +124,8 @@ access-overview:
 # terminal closes; docker exec alone leaves it running there. Every agent recipe uses it.
 # It passes -e TERM_PROGRAM, which lets the containerized Claude emit its own terminal
 # notification, which cmux renders; the cmux Claude wrapper cannot reach into the
-# container. See docs/guides/cmux-notifications.md.
+# container. See docs/guides/cmux-notifications.md. It also passes -e COLORTERM, for the
+# reason given at the cd recipe.
 # ARGS are forwarded to claude, which is what the resume recipes below use; the
 # transcripts they resume from live in the claude-config volume, so they survive a stop.
 # Step into a project directory and run Claude there (e.g. `just claude my-project`).

@@ -45,6 +45,6 @@ stop() {
 
 trap 'stop 129' HUP
 trap 'stop 143' TERM
-docker exec -it -u user -e TERM_PROGRAM -e "AGENT_EXEC_ID=$id" "$@" "$container" fish -C "$command" 0<&0 &
+docker exec -it -u user -e TERM_PROGRAM -e COLORTERM -e "AGENT_EXEC_ID=$id" "$@" "$container" fish -C "$command" 0<&0 &
 client=$!
 wait "$client"

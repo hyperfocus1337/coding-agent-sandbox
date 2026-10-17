@@ -54,9 +54,9 @@ class ExecTests(unittest.TestCase):
     def test_passes_exit_status_and_options(self):
         self.assertEqual(self.start(STUB_STATUS="7").wait(timeout=10), 7)
         [call] = self.calls()
-        self.assertEqual(call[:6], ["exec", "-it", "-u", "user", "-e", "TERM_PROGRAM"])
-        self.assertRegex(call[7], r"^AGENT_EXEC_ID=[0-9A-Fa-f-]{36}$")
-        self.assertEqual(call[8:], ["-e", "EXTRA=1", "sandbox", "fish", "-C", "cd p; claude"])
+        self.assertEqual(call[:8], ["exec", "-it", "-u", "user", "-e", "TERM_PROGRAM", "-e", "COLORTERM"])
+        self.assertRegex(call[9], r"^AGENT_EXEC_ID=[0-9A-Fa-f-]{36}$")
+        self.assertEqual(call[10:], ["-e", "EXTRA=1", "sandbox", "fish", "-C", "cd p; claude"])
 
     def test_hangup_stops_the_marked_session(self):
         wrapper = self.start()
@@ -70,7 +70,7 @@ class ExecTests(unittest.TestCase):
         self.assertEqual(stop[:6], ["exec", "-d", "-u", "user", "sandbox", "sh"])
         self.assertEqual(stop[6], "-c")
         self.assertIn("kill -HUP", stop[7])
-        self.assertEqual(stop[8:], ["sh", launch[7].removeprefix("AGENT_EXEC_ID=")])
+        self.assertEqual(stop[8:], ["sh", launch[9].removeprefix("AGENT_EXEC_ID=")])
 
 
 # --- Test entry point ---
