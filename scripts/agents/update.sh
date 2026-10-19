@@ -19,7 +19,7 @@ if [[ "$color" == auto ]]; then
 		color=1
 	fi
 fi
-reset= progress= success= failure= platform_color=
+reset='' progress='' success='' failure='' platform_color=''
 if [[ "$color" == 1 ]]; then
 	reset=$'\033[0m'
 	progress=$'\033[33m'
