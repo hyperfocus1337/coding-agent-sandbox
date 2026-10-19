@@ -62,7 +62,8 @@ run_step 'Pi / CLI + extensions' pi update --all
 run_step 'OMP / CLI' omp update
 if [[ "${DEVCONTAINER:-}" == true ]]; then
 	run_step 'Codex / CLI (pnpm)' pnpm add -g @openai/codex@latest
-elif codex_bin=$(command -v codex) && pnpm_bin=$(pnpm bin -g) && [[ "$codex_bin" -ef "$pnpm_bin/codex" ]]; then
+# Skip cmux terminal shims: they wrap the next codex on PATH.
+elif codex_bin=$(type -ap codex | grep -v '/cmux-cli-shims/' | head -n 1) && pnpm_bin=$(pnpm bin -g) && [[ "$codex_bin" -ef "$pnpm_bin/codex" ]]; then
 	run_step 'Codex / CLI (pnpm)' pnpm add -g @openai/codex@latest
 else
 	echo 'error: host Codex is not the pnpm-managed executable; update it with its installer' >&2
