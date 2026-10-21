@@ -200,7 +200,7 @@ USER $USERNAME
 # aqua backend and just-lsp (not in the registry) uses the ubi GitHub-release backend,
 # which downloads + extracts the release binary. git-autofixup (also not in the registry)
 # uses the github backend, which fetches the Perl script from the release.
-RUN mise install glab just terraform kubectl k3s aqua:dandavison/delta ubi:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale
+RUN mise install glab just terraform kubectl helm kustomize k3s aqua:dandavison/delta ubi:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale
 
 # GitHub Stacked PRs (gh stack) extension: break large changes into small, stacked PRs.
 # Installs into the user-owned gh extension dir (~/.local/share/gh). Requires the gh CLI above.
