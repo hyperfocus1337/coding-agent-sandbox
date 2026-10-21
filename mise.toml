@@ -5,7 +5,7 @@
 # from here:
 #   Dockerfile.base       -> yq, starship
 #   Dockerfile.node       -> node, pnpm, yarn
-#   Dockerfile.tooling    -> glab, just, terraform, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale
+#   Dockerfile.tooling    -> glab, just, terraform, tflint, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale
 #   Dockerfile.python     -> python, uv (also installs Chromium via `uv run`, @playwright/cli via npm; not mise)
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
 #
@@ -32,6 +32,7 @@ starship = "latest"
 glab = "1.119.0"
 just = "1.58.0"
 terraform = "1.16.5"
+tflint = "0.64.0"
 kubectl = "1.37.1"
 helm = "4.3.1"
 kustomize = "5.8.3"
