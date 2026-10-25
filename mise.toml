@@ -4,7 +4,7 @@
 # each layer installs its subset with `mise install <tools>`, reading the pins
 # from here:
 #   Dockerfile.base       -> yq, starship
-#   Dockerfile.node       -> node, pnpm, yarn
+#   Dockerfile.node       -> node, pnpm, yarn, npm:oxfmt
 #   Dockerfile.tooling    -> glab, just, terraform, tflint, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale
 #   Dockerfile.python     -> python, uv (also installs Chromium via `uv run`, @playwright/cli via npm; not mise)
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
@@ -23,6 +23,9 @@ pnpm = "12.9.1"
 yarn = "4.18.1"
 python = "3.14"
 uv = "latest"
+
+# JavaScript ecosystem formatter (Dockerfile.node)
+"npm:oxfmt" = "0.74.0"
 
 # Shell/prompt + data tooling (Dockerfile.base)
 yq = "4.54.1"

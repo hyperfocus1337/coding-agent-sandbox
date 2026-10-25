@@ -23,7 +23,7 @@ USER $USERNAME
 # MISE_DATA_DIR). Versions come from the mise.toml baked into the base image. The
 # `pnpm add -g` steps below resolve pnpm through the mise shim and install into the
 # PNPM_HOME set in the base image.
-RUN mise install node pnpm yarn
+RUN mise install node pnpm yarn npm:oxfmt
 
 # Keep the pnpm store on /, out of the projects. Each project is its own virtiofs mount
 # under /workspaces, and pnpm cannot hardlink across filesystems, so without this it
@@ -64,11 +64,6 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 # https://oxc.rs/docs/guide/usage/linter.html
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     pnpm add -g oxlint
-
-# Oxfmt (JavaScript ecosystem formatter)
-# https://oxc.rs/docs/guide/usage/formatter.html
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g oxfmt
 
 # Biome (JS/TS/JSON linter + formatter)
 # https://biomejs.dev/guides/getting-started/
