@@ -124,7 +124,7 @@ access-overview:
 # terminal closes; docker exec alone leaves it running there. Every agent recipe uses it.
 # It passes -e TERM_PROGRAM, which lets the containerized Claude emit its own terminal
 # notification, which cmux renders; the cmux Claude wrapper cannot reach into the
-# container. See docs/guides/cmux-notifications.md. It also passes -e COLORTERM, for the
+# container. See docs/cmux/notifications.md. It also passes -e COLORTERM, for the
 # reason given at the cd recipe.
 # ARGS are forwarded to claude, which is what the resume recipes below use; the
 # transcripts they resume from live in the claude-config volume, so they survive a stop.
@@ -189,7 +189,7 @@ codex-resume PROJECT_NAME:
 # that names its target in a `# cmd-shim-target=` line, npm writes a symlink.
 # The host bridge reads lifecycle state from the cmux-state user extension. The
 # sandbox's explicit naming extension generates optional titles inside the container.
-# See docs/guides/cmux-notifications.md.
+# See docs/cmux/README.md.
 PI_NOTIFY_EXTENSION := "(begin; string replace -rf '^# cmd-shim-target=' '' < (command -s pi); or path resolve (command -s pi); end | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')"
 
 # Same shape as `claude` above. Pi runs its tools without an approval prompt; the one
