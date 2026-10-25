@@ -62,7 +62,9 @@ def publish(destination, state):
                 client.sendall((command + "\n").encode())
                 response = reader.readline(4096)
                 if not response.startswith(b"OK"):
-                    raise OSError(response.decode(errors="replace").strip() or "cmux disconnected")
+                    raise OSError(
+                        response.decode(errors="replace").strip() or "cmux disconnected"
+                    )
 
 
 # --- Container lifecycle ---
@@ -87,38 +89,55 @@ def run(container, command):
     directory = subprocess.check_output(
         docker + ["mktemp", "-d", f"{prefix}XXXXXXXXXX"], text=True, timeout=5
     ).strip()
-    if not directory.startswith(prefix) or not directory[len(prefix):].isascii() or not directory[len(prefix):].isalnum():
+    if (
+        not directory.startswith(prefix)
+        or not directory[len(prefix) :].isascii()
+        or not directory[len(prefix) :].isalnum()
+    ):
         raise ValueError("Invalid temporary directory from docker exec")
     child = None
     previous = None
-    warned = False
+    bridge_error = None
     started = time.monotonic()
     old_int = signal.signal(signal.SIGINT, lambda *_: None)
     old_term = signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     old_hup = signal.signal(signal.SIGHUP, hang_up)
     try:
-        child = subprocess.Popen(interactive + ["-e", f"CMUX_PI_STATE_FILE={directory}/state"])
+        child = subprocess.Popen(
+            interactive + ["-e", f"CMUX_PI_STATE_FILE={directory}/state"]
+        )
         while child.poll() is None:
             try:
                 # Read at most 32 bytes. The container cannot select a socket command or target.
-                result = subprocess.run(docker + ["head", "-c", "32", f"{directory}/state"],
-                                        capture_output=True, timeout=3, check=False)
+                result = subprocess.run(
+                    docker + ["head", "-c", "32", f"{directory}/state"],
+                    capture_output=True,
+                    timeout=3,
+                    check=False,
+                )
                 state = result.stdout.decode(errors="replace").strip()
-                if result.returncode == 0 and state in {"running", "idle", "closed"} and state != previous:
-                    publish(destination, state)
-                    previous = state
-                elif previous is None and not warned and time.monotonic() - started >= 5:
-                    print("[pi-cmux] No lifecycle state. Apply the cmux-state Pi extension in the container.",
-                          file=sys.stderr)
-                    warned = True
-            except (OSError, subprocess.TimeoutExpired) as error:
-                if not warned:
-                    print(f"[pi-cmux] State bridge failed: {error}", file=sys.stderr)
-                    warned = True
+                if result.returncode == 0 and state in {"running", "idle", "closed"}:
+                    if state != previous:
+                        publish(destination, state)
+                        previous = state
+                    bridge_error = None
+                elif time.monotonic() - started >= 5:
+                    bridge_error = "No lifecycle state. Check the cmux-state Pi extension and Docker connection."
+            except subprocess.TimeoutExpired:
+                bridge_error = "Docker state read timed out after 3 seconds."
+            except OSError as error:
+                bridge_error = str(error)
             # shortcut: sample the latest state once per second; use an event stream
             # if sub-second transitions or tool Feed events become necessary.
             time.sleep(1)
-        return child.wait()
+        exit_code = child.wait()
+        # Do not write over Pi's terminal UI. Report only an unresolved failure after exit.
+        if bridge_error is not None:
+            print(
+                f"[pi-cmux] State bridge did not recover: {bridge_error}",
+                file=sys.stderr,
+            )
+        return exit_code
     finally:
         if child is not None and child.poll() is None:
             child.terminate()
@@ -132,8 +151,12 @@ def run(container, command):
         except OSError as error:
             print(f"[pi-cmux] Cannot clear cmux state: {error}", file=sys.stderr)
         try:
-            subprocess.run(docker + ["rm", "-rf", "--", directory],
-                           capture_output=True, timeout=3, check=True)
+            subprocess.run(
+                docker + ["rm", "-rf", "--", directory],
+                capture_output=True,
+                timeout=3,
+                check=True,
+            )
         except (OSError, subprocess.SubprocessError) as error:
             print(f"[pi-cmux] Cannot remove {directory}: {error}", file=sys.stderr)
         signal.signal(signal.SIGINT, old_int)
