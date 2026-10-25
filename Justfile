@@ -187,7 +187,8 @@ codex-resume PROJECT_NAME:
 # an OSC 777 sequence when a run settles, which cmux renders. Extensions are opt-in, so
 # --extension loads it. Find Pi's package from its executable: pnpm writes a shell shim
 # that names its target in a `# cmd-shim-target=` line, npm writes a symlink.
-# The host bridge also reads lifecycle state from the cmux-state user extension.
+# The host bridge reads lifecycle state from the cmux-state user extension. The
+# sandbox's explicit naming extension generates optional titles inside the container.
 # See docs/guides/cmux-notifications.md.
 PI_NOTIFY_EXTENSION := "(begin; string replace -rf '^# cmd-shim-target=' '' < (command -s pi); or path resolve (command -s pi); end | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')"
 
@@ -199,7 +200,7 @@ PI_NOTIFY_EXTENSION := "(begin; string replace -rf '^# cmd-shim-target=' '' < (c
 [group('sessions')]
 [no-exit-message]
 pi PROJECT_NAME *ARGS:
-    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && uv run --script scripts/agents/pi-cmux.py {{ CONTAINER }} "cd $p; pi --approve --extension {{ PI_NOTIFY_EXTENSION }} {{ ARGS }}"
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && uv run --script scripts/agents/pi-cmux.py {{ CONTAINER }} "cd $p; pi --approve --extension {{ PI_NOTIFY_EXTENSION }} --extension /workspaces/coding-agent-sandbox/scripts/agents/pi-cmux-naming.ts {{ ARGS }}"
 
 # Pi stores sessions per cwd, so --continue from the project dir is that project's
 # most recent session. Pi reports it itself when there is none. Like Codex, Pi has no

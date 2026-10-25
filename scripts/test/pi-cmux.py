@@ -14,9 +14,11 @@
 # --- Imports ---
 import importlib.util
 import io
+import json
 import os
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -39,6 +41,12 @@ ENV = {
 
 
 class BridgeTests(unittest.TestCase):
+    def setUp(self):
+        # Lifecycle tests do not need the optional background naming channel.
+        worker = patch.object(bridge, "naming_worker")
+        worker.start()
+        self.addCleanup(worker.stop)
+
     # --- Target validation ---
     def test_target_and_validation(self):
         with patch.dict(os.environ, {}, clear=True):
@@ -96,6 +104,205 @@ class BridgeTests(unittest.TestCase):
                     f"set_agent_lifecycle pi unknown {scope}",
                     f"clear_status pi_sandbox {scope}",
                 ],
+            )
+
+    def test_naming_rpc_socket_protocol(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "cmux.sock")
+            received = []
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                server.bind(path)
+                server.listen()
+                server.settimeout(5)
+
+                def receive():
+                    client, _ = server.accept()
+                    with client, client.makefile("rb") as reader:
+                        received.append(reader.readline().decode().strip())
+                        client.sendall(b"OK\n")
+                        request = json.loads(reader.readline())
+                        received.append(request)
+                        client.sendall(
+                            (
+                                json.dumps(
+                                    {
+                                        "id": request["id"],
+                                        "ok": True,
+                                        "result": {"enabled": True},
+                                    }
+                                )
+                                + "\n"
+                            ).encode()
+                        )
+
+                thread = threading.Thread(target=receive)
+                thread.start()
+                with patch.dict(
+                    os.environ, {"CMUX_SOCKET_PASSWORD": "test-secret"}, clear=True
+                ):
+                    self.assertEqual(
+                        bridge.naming_rpc((path, WORKSPACE, SURFACE), {"probe": True}),
+                        {"enabled": True},
+                    )
+                thread.join(timeout=5)
+                self.assertFalse(thread.is_alive())
+            self.assertEqual(received[0], "auth test-secret")
+            self.assertEqual(received[1]["method"], "workspace.set_auto_title")
+            self.assertEqual(received[1]["params"], {"probe": True})
+
+    def test_naming_permission_routing_validation_and_deduplication(self):
+        destination = (ENV["CMUX_SOCKET_PATH"], WORKSPACE, SURFACE)
+        probe = {
+            "enabled": True,
+            "workspace_user_owned": False,
+            "summarizer_agent": None,
+        }
+        record = {"epoch": WORKSPACE, "revision": 2, "title": "Debug Pi naming"}
+        result = subprocess.CompletedProcess([], 0, json.dumps(record).encode(), b"")
+        with (
+            patch.object(
+                bridge,
+                "naming_rpc",
+                side_effect=[probe, probe, {"panel_applied": True}],
+            ) as rpc,
+            patch.object(bridge.subprocess, "run", return_value=result) as run,
+        ):
+            identity = bridge.naming_poll(
+                destination, ["docker"], "/tmp/cmux-pi.test", None
+            )
+        self.assertEqual(identity, (WORKSPACE, 2, record["title"]))
+        self.assertEqual(
+            rpc.call_args.args[1],
+            {"workspace_id": WORKSPACE, "panel_id": SURFACE, "title": record["title"]},
+        )
+        control = json.loads(run.call_args_list[0].args[0][-1])
+        self.assertTrue(control["enabled"])
+        self.assertGreater(control["expires_at"], bridge.time.time())
+        self.assertNotIn(SURFACE, json.dumps(run.call_args_list))
+        with (
+            patch.object(bridge, "naming_rpc", return_value=probe) as rpc,
+            patch.object(bridge.subprocess, "run", return_value=result),
+        ):
+            self.assertEqual(
+                bridge.naming_poll(
+                    destination, ["docker"], "/tmp/cmux-pi.test", identity
+                ),
+                identity,
+            )
+        self.assertEqual(rpc.call_count, 1, "unchanged results are not reapplied")
+
+        for change in (
+            {"enabled": False},
+            {"workspace_user_owned": True},
+            {"summarizer_agent": "claude"},
+        ):
+            with (
+                self.subTest(change=change),
+                patch.object(
+                    bridge, "naming_rpc", return_value={**probe, **change}
+                ) as rpc,
+                patch.object(bridge.subprocess, "run", return_value=result) as run,
+            ):
+                self.assertIsNone(
+                    bridge.naming_poll(
+                        destination, ["docker"], "/tmp/cmux-pi.test", None
+                    )
+                )
+                self.assertFalse(json.loads(run.call_args.args[0][-1])["enabled"])
+                self.assertEqual(rpc.call_count, 1)
+
+        for title in ("", "x" * 51, "bad\nset_status evil", "bad\x1btitle", " title"):
+            with (
+                self.subTest(title=title),
+                patch.object(bridge, "naming_rpc", return_value=probe) as rpc,
+                patch.object(
+                    bridge.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess(
+                        [], 0, json.dumps({**record, "title": title}).encode(), b""
+                    ),
+                ),
+            ):
+                self.assertIsNone(
+                    bridge.naming_poll(
+                        destination, ["docker"], "/tmp/cmux-pi.test", None
+                    )
+                )
+                self.assertEqual(rpc.call_count, 1)
+
+    def test_naming_rechecks_permission_before_apply(self):
+        probe = {"enabled": True, "workspace_user_owned": False}
+        record = {"epoch": WORKSPACE, "revision": 1, "title": "Test naming"}
+        with (
+            patch.object(
+                bridge, "naming_rpc", side_effect=[probe, {**probe, "enabled": False}]
+            ) as rpc,
+            patch.object(
+                bridge.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(
+                    [], 0, json.dumps(record).encode(), b""
+                ),
+            ),
+        ):
+            self.assertIsNone(
+                bridge.naming_poll(
+                    ("socket", WORKSPACE, SURFACE), ["docker"], "directory", None
+                )
+            )
+        self.assertEqual(rpc.call_count, 2)
+
+    def test_naming_discards_results_changed_during_the_probe(self):
+        probe = {"enabled": True, "workspace_user_owned": False}
+        record = {"epoch": WORKSPACE, "revision": 1, "title": "Old topic"}
+        old = subprocess.CompletedProcess([], 0, json.dumps(record).encode(), b"")
+        new = subprocess.CompletedProcess(
+            [], 0, json.dumps({**record, "revision": 2}).encode(), b""
+        )
+        with (
+            patch.object(bridge, "naming_rpc", return_value=probe) as rpc,
+            patch.object(bridge.subprocess, "run", side_effect=[old, new]),
+        ):
+            self.assertIsNone(
+                bridge.naming_poll(
+                    ("socket", WORKSPACE, SURFACE), ["docker"], "directory", None
+                )
+            )
+        self.assertEqual(rpc.call_count, 2, "changed results are not applied")
+
+    def test_naming_channel_is_atomic_and_bounds_container_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "naming-result").write_bytes(b"x" * 3000)
+            control = '{"enabled":false}'
+            result = subprocess.run(
+                [sys.executable, "-c", bridge.NAMING_CHANNEL, directory, control],
+                capture_output=True,
+                check=True,
+            )
+            self.assertEqual(len(result.stdout), 2049)
+            self.assertEqual((root / "naming-control").read_text(), control)
+            self.assertEqual((root / "naming-control").stat().st_mode & 0o777, 0o600)
+            self.assertFalse((root / "naming-control.tmp").exists())
+            (root / "naming-result").unlink()
+            os.mkfifo(root / "naming-result")
+            result = subprocess.run(
+                [sys.executable, "-c", bridge.NAMING_CHANNEL, directory, control],
+                capture_output=True,
+                check=True,
+                timeout=3,
+            )
+            self.assertEqual(result.stdout, b"", "FIFOs cannot block the channel")
+            (root / "naming-result").unlink()
+            (root / "naming-result").symlink_to(root / "naming-control")
+            result = subprocess.run(
+                [sys.executable, "-c", bridge.NAMING_CHANNEL, directory, control],
+                capture_output=True,
+                timeout=3,
+                check=False,
+            )
+            self.assertNotEqual(
+                result.returncode, 0, "result symlinks are not followed"
             )
 
     # --- Docker passthrough ---

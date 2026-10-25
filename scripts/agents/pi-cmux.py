@@ -6,18 +6,21 @@
 # Status key
 # Target validation
 # Socket publishing
+# AI naming channel
 # Container lifecycle
 # Command-line entry point
 
 # --- Imports ---
+import json
 import os
 import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 # --- Status key ---
 # cmux answers OK to set_status with the key `pi`, `omp` or `codex`, but does not store
@@ -40,7 +43,7 @@ def target():
 
 # --- Socket publishing ---
 def publish(destination, state):
-    path, workspace, surface = destination
+    _, workspace, surface = destination
     scope = f"--tab={workspace} --panel={surface}"
     lifecycle = "unknown" if state == "closed" else state
     commands = [f"set_agent_lifecycle pi {lifecycle} {scope}"]
@@ -49,6 +52,16 @@ def publish(destination, state):
     else:
         icon = "bolt.fill" if state == "running" else "pause.circle.fill"
         commands.append(f"set_status {STATUS_KEY} {state} --icon={icon} {scope}")
+    for response in socket_exchange(destination, commands):
+        if not response.startswith(b"OK"):
+            raise OSError(
+                response.decode(errors="replace").strip() or "cmux disconnected"
+            )
+
+
+def socket_exchange(destination, commands):
+    path, _, _ = destination
+    commands = list(commands)
     password = os.environ.get("CMUX_SOCKET_PASSWORD")
     if password:
         if "\n" in password or "\r" in password:
@@ -58,13 +71,121 @@ def publish(destination, state):
         client.settimeout(2)
         client.connect(path)
         with client.makefile("rb") as reader:
-            for command in commands:
+            responses = []
+            for index, command in enumerate(commands):
                 client.sendall((command + "\n").encode())
-                response = reader.readline(4096)
-                if not response.startswith(b"OK"):
-                    raise OSError(
-                        response.decode(errors="replace").strip() or "cmux disconnected"
-                    )
+                response = reader.readline(8192)
+                if not response.endswith(b"\n"):
+                    raise OSError("Incomplete cmux response")
+                if password and index == 0:
+                    if not response.startswith(b"OK"):
+                        raise OSError("cmux authentication failed")
+                else:
+                    responses.append(response)
+            return responses
+
+
+def naming_rpc(destination, params):
+    request_id = str(uuid4())
+    request = json.dumps(
+        {"id": request_id, "method": "workspace.set_auto_title", "params": params}
+    )
+    response = json.loads(socket_exchange(destination, [request])[0])
+    if (
+        not isinstance(response, dict)
+        or response.get("id") != request_id
+        or response.get("ok") is not True
+        or not isinstance(response.get("result"), dict)
+    ):
+        raise OSError("cmux auto-naming request rejected")
+    return response["result"]
+
+
+# --- AI naming channel ---
+# This fixed program runs only in the container. No transcript or host identity crosses it.
+NAMING_CHANNEL = """
+import os, pathlib, stat, sys
+root = pathlib.Path(sys.argv[1])
+fd = os.open(root / 'naming-control.tmp', os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+with os.fdopen(fd, 'w') as out:
+    out.write(sys.argv[2])
+os.replace(root / 'naming-control.tmp', root / 'naming-control')
+try:
+    fd = os.open(root / 'naming-result', os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(fd, 'rb') as result:
+        if stat.S_ISREG(os.fstat(result.fileno()).st_mode):
+            sys.stdout.buffer.write(result.read(2049))
+except FileNotFoundError:
+    pass
+"""
+
+
+def naming_poll(destination, docker, directory, previous):
+    _, workspace, surface = destination
+    probe = naming_rpc(destination, {"probe": True, "workspace_id": workspace})
+    # shortcut: support Automatic/Pi only; add container runners for other naming agents if needed.
+    enabled = (
+        probe.get("enabled") is True
+        and probe.get("workspace_user_owned") is False
+        and probe.get("summarizer_agent") in (None, "pi")
+    )
+    control = json.dumps({"enabled": enabled, "expires_at": time.time() + 15})
+    result = subprocess.run(
+        docker + ["python3", "-c", NAMING_CHANNEL, directory, control],
+        capture_output=True,
+        timeout=3,
+        check=True,
+    )
+    if not enabled or not result.stdout or len(result.stdout) > 2048:
+        return previous
+    record = json.loads(result.stdout)
+    if not isinstance(record, dict):
+        return previous
+    epoch, revision, title = (
+        record.get("epoch"),
+        record.get("revision"),
+        record.get("title"),
+    )
+    if not isinstance(epoch, str) or str(UUID(epoch)) != epoch:
+        return previous
+    if type(revision) is not int or revision < 0 or not isinstance(title, str):
+        return previous
+    if not 1 <= len(title) <= 50 or not title.isprintable() or title != title.strip():
+        return previous
+    identity = (epoch, revision, title)
+    if identity != previous:
+        # Recheck live settings and manual workspace ownership after the container round trip.
+        probe = naming_rpc(destination, {"probe": True, "workspace_id": workspace})
+        if (
+            probe.get("enabled") is not True
+            or probe.get("workspace_user_owned") is not False
+            or probe.get("summarizer_agent") not in (None, "pi")
+        ):
+            return previous
+        current = subprocess.run(
+            docker + ["python3", "-c", NAMING_CHANNEL, directory, control],
+            capture_output=True,
+            timeout=3,
+            check=True,
+        )
+        if current.stdout != result.stdout:
+            return previous
+        naming_rpc(
+            destination,
+            {"workspace_id": workspace, "panel_id": surface, "title": title},
+        )
+    return identity
+
+
+def naming_worker(destination, docker, directory, stop):
+    previous = None
+    while not stop.is_set():
+        try:
+            previous = naming_poll(destination, docker, directory, previous)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            # Naming is optional. Fail closed and let the container permission expire.
+            pass
+        stop.wait(5)
 
 
 # --- Container lifecycle ---
@@ -99,6 +220,12 @@ def run(container, command):
     previous = None
     bridge_error = None
     started = time.monotonic()
+    naming_stop = threading.Event()
+    naming_thread = threading.Thread(
+        target=naming_worker,
+        args=(destination, docker, directory, naming_stop),
+        daemon=True,
+    )
     old_int = signal.signal(signal.SIGINT, lambda *_: None)
     old_term = signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     old_hup = signal.signal(signal.SIGHUP, hang_up)
@@ -106,6 +233,7 @@ def run(container, command):
         child = subprocess.Popen(
             interactive + ["-e", f"CMUX_PI_STATE_FILE={directory}/state"]
         )
+        naming_thread.start()
         while child.poll() is None:
             try:
                 # Read at most 32 bytes. The container cannot select a socket command or target.
@@ -139,6 +267,7 @@ def run(container, command):
             )
         return exit_code
     finally:
+        naming_stop.set()
         if child is not None and child.poll() is None:
             child.terminate()
             try:
@@ -146,6 +275,8 @@ def run(container, command):
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait()
+        if naming_thread.ident is not None:
+            naming_thread.join()
         try:
             publish(destination, "closed")
         except OSError as error:
