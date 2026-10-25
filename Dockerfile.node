@@ -65,6 +65,11 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     pnpm add -g oxlint
 
+# Oxfmt (JavaScript ecosystem formatter)
+# https://oxc.rs/docs/guide/usage/formatter.html
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g oxfmt
+
 # Biome (JS/TS/JSON linter + formatter)
 # https://biomejs.dev/guides/getting-started/
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
