@@ -21,6 +21,7 @@ let response;
 let complete;
 let signal;
 let lastRequest;
+let sessionId = "33333333-3333-4333-8333-333333333333";
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const record = () => JSON.parse(readFileSync(join(directory, "naming-result"), "utf8"));
 const permit = (enabled = true, expires = now / 1000 + 15) =>
@@ -37,6 +38,7 @@ const ctx = {
   isIdle: () => idle,
   hasPendingMessages: () => queued,
   sessionManager: {
+    getSessionId: () => sessionId,
     getBranch: () => [
       message("user", "Fix Pi naming"),
       message("toolResult", "SECRET TOOL OUTPUT"),
@@ -78,6 +80,7 @@ try {
   naming({ on: (name, handler) => handlers.set(name, handler) });
   handlers.get("session_start")({}, ctx);
   assert.equal(record().title, undefined);
+  assert.equal(record().session_id, sessionId, "identity is published without naming permission");
 
   await tick();
   await flush();
@@ -103,7 +106,7 @@ try {
   assert.equal(calls, 1);
   assert.equal(record().title, "Debug Pi naming");
   assert(!lastRequest.messages[0].content.includes("SECRET TOOL OUTPUT"));
-  assert(!JSON.stringify(record()).includes("Fix Pi naming"), "only the title crosses the channel");
+  assert(!JSON.stringify(record()).includes("Fix Pi naming"), "no transcript crosses the channel");
   assert.equal(readFileSync(join(directory, "naming-result"), "utf8").length < 2048, true);
   await tick();
   await flush();
@@ -150,9 +153,12 @@ try {
   complete({ stopReason: "stop", content: [{ type: "text", text: "Old session title" }] });
   await flush();
   assert.equal(record().title, undefined);
+  assert.equal(record().session_id, undefined, "shutdown clears the session mapping");
   const oldEpoch = record().epoch;
+  sessionId = "44444444-4444-4444-8444-444444444444";
   handlers.get("session_start")({}, ctx);
   assert.notEqual(record().epoch, oldEpoch, "session replacement has a fresh identity");
+  assert.equal(record().session_id, sessionId, "replacement publishes the new Pi session ID");
   handlers.get("session_shutdown")();
   handlers.get("session_shutdown")();
   console.log(

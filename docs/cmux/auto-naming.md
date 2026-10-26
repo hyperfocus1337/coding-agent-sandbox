@@ -10,7 +10,7 @@ Enable **Settings > Automation > Workspace Auto-Naming** in cmux and select **Au
 
 ## Permission channel and privacy
 
-A host worker probes `workspace.set_auto_title` every five seconds and writes a naming permission file with a 15-second expiry in the bridge's private container directory. It accepts only a generated title, a random session identity, and a revision from the result file. The container receives no workspace ID, surface ID, host socket, or credential. Missing permissions, an unsupported cmux API, and connection failures disable naming without terminal warnings.
+A host worker probes `workspace.set_auto_title` every five seconds and writes a naming permission file with a 15-second expiry in the bridge's private container directory. The result file contains a generated title, a random naming identity, a revision, and the Pi session UUID. The host uses the UUID separately for the [session-to-surface mapping](pi-lifecycle.md#session-to-surface-mapping), including when AI naming is disabled. The container receives no workspace ID, surface ID, host socket, or credential. Missing permissions, an unsupported cmux API, and connection failures disable naming without terminal warnings.
 
 After Pi settles, the extension uses the first two user messages and the last four user/assistant messages on the active branch, with each excerpt limited to 240 characters. It sends these excerpts through Pi's authenticated model API using the current model, with no tools or agent loop. It does not load another agent, execute project instructions, or export prompts, tool results, or transcript paths to the host. The model request uses the session's provider account and is separate from the main conversation.
 

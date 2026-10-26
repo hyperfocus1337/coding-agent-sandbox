@@ -19,6 +19,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -177,15 +178,59 @@ def naming_poll(destination, docker, directory, previous):
     return identity
 
 
+def mapping_poll(destination, docker, directory, mapping):
+    result = subprocess.run(
+        docker + ["head", "-c", "2049", f"{directory}/naming-result"],
+        capture_output=True,
+        timeout=3,
+        check=True,
+    )
+    if len(result.stdout) > 2048:
+        raise ValueError("Oversized session mapping")
+    record = json.loads(result.stdout)
+    session_id = record.get("session_id") if isinstance(record, dict) else None
+    if not isinstance(session_id, str) or str(UUID(session_id)) != session_id:
+        raise ValueError("Invalid Pi session ID")
+    # The host selects the source and surface. The container supplies only a session ID.
+    mapping.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = mapping.with_suffix(".tmp")
+    temporary.write_text(
+        json.dumps(
+            {
+                "session_id": session_id,
+                "source": docker[-1],
+                "surface_id": destination[2],
+                "expires_at": time.time() + 60,
+            }
+        )
+    )
+    temporary.chmod(0o600)
+    temporary.replace(mapping)
+
+
 def naming_worker(destination, docker, directory, stop):
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    mapping = state / "agent-cmux" / f"{Path(directory).name}.json"
     previous = None
-    while not stop.is_set():
-        try:
-            previous = naming_poll(destination, docker, directory, previous)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            # Naming is optional. Fail closed and let the container permission expire.
-            pass
-        stop.wait(5)
+    try:
+        while not stop.is_set():
+            try:
+                mapping_poll(destination, docker, directory, mapping)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                # A missing or invalid identity must not keep a previous session mapped.
+                with suppress(OSError):
+                    mapping.unlink(missing_ok=True)
+            try:
+                previous = naming_poll(destination, docker, directory, previous)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                # Naming is optional. Fail closed and let the container permission expire.
+                pass
+            stop.wait(5)
+    finally:
+        # If cleanup fails or the host stops, readers reject the mapping after its expiry.
+        with suppress(OSError):
+            mapping.unlink(missing_ok=True)
+            mapping.with_suffix(".tmp").unlink(missing_ok=True)
 
 
 # --- Container lifecycle ---

@@ -43,6 +43,7 @@ ENV = {
 class BridgeTests(unittest.TestCase):
     def setUp(self):
         # Lifecycle tests do not need the optional background naming channel.
+        self.naming_worker = bridge.naming_worker
         worker = patch.object(bridge, "naming_worker")
         worker.start()
         self.addCleanup(worker.stop)
@@ -149,6 +150,95 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(received[0], "auth test-secret")
             self.assertEqual(received[1]["method"], "workspace.set_auto_title")
             self.assertEqual(received[1]["params"], {"probe": True})
+
+    def test_session_mapping_validation_and_host_scope(self):
+        destination = (ENV["CMUX_SOCKET_PATH"], WORKSPACE, SURFACE)
+        docker = ["docker", "exec", "-u", "user", "sandbox"]
+        with tempfile.TemporaryDirectory() as root:
+            mapping = Path(root) / "agent-cmux" / "bridge.json"
+            record = {
+                "session_id": WORKSPACE,
+                "source": "untrusted",
+                "surface_id": WORKSPACE,
+            }
+            result = subprocess.CompletedProcess(
+                [], 0, json.dumps(record).encode(), b""
+            )
+            with (
+                patch.object(bridge.subprocess, "run", return_value=result),
+                patch.object(bridge.time, "time", return_value=100),
+            ):
+                bridge.mapping_poll(destination, docker, "/tmp/cmux-pi.test", mapping)
+            self.assertEqual(
+                json.loads(mapping.read_text()),
+                {
+                    "session_id": WORKSPACE,
+                    "source": "sandbox",
+                    "surface_id": SURFACE,
+                    "expires_at": 160,
+                },
+            )
+            self.assertEqual(mapping.stat().st_mode & 0o777, 0o600)
+            for raw in (b"x" * 2049, b"[]", b"{}", b'{"session_id":"invalid"}'):
+                with (
+                    self.subTest(raw=raw[:40]),
+                    patch.object(
+                        bridge.subprocess,
+                        "run",
+                        return_value=subprocess.CompletedProcess([], 0, raw, b""),
+                    ),
+                    self.assertRaises(ValueError),
+                ):
+                    bridge.mapping_poll(
+                        destination, docker, "/tmp/cmux-pi.test", mapping
+                    )
+
+    def test_mapping_without_naming_and_worker_cleanup(self):
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(os.environ, {"XDG_STATE_HOME": root}),
+        ):
+            mapping = Path(root) / "agent-cmux" / "cmux-pi.test.json"
+            stop = Mock()
+            stop.is_set.side_effect = [False, False, True]
+            seen = []
+            stop.wait.side_effect = lambda _: seen.append(mapping.exists())
+            results = [
+                subprocess.CompletedProcess(
+                    [], 0, json.dumps({"session_id": WORKSPACE}).encode(), b""
+                ),
+                subprocess.CompletedProcess([], 0, b"{}", b""),
+            ]
+            with (
+                patch.object(bridge.subprocess, "run", side_effect=results),
+                patch.object(
+                    bridge, "naming_poll", side_effect=OSError("naming unavailable")
+                ),
+            ):
+                self.naming_worker(
+                    (ENV["CMUX_SOCKET_PATH"], WORKSPACE, SURFACE),
+                    ["docker", "exec", "sandbox"],
+                    "/tmp/cmux-pi.test",
+                    stop,
+                )
+            self.assertEqual(seen, [True, False])
+            self.assertFalse(mapping.exists())
+            stop.is_set.side_effect = [False, True]
+            with (
+                patch.object(bridge.subprocess, "run", return_value=results[0]),
+                patch.object(
+                    bridge, "naming_poll", side_effect=OSError("naming unavailable")
+                ),
+            ):
+                self.naming_worker(
+                    (ENV["CMUX_SOCKET_PATH"], WORKSPACE, SURFACE),
+                    ["docker", "exec", "sandbox"],
+                    "/tmp/cmux-pi.test",
+                    stop,
+                )
+            self.assertEqual(seen, [True, False, True])
+            self.assertFalse(mapping.exists(), "normal exit removes a valid mapping")
+            self.assertFalse(mapping.with_suffix(".tmp").exists())
 
     def test_naming_permission_routing_validation_and_deduplication(self):
         destination = (ENV["CMUX_SOCKET_PATH"], WORKSPACE, SURFACE)

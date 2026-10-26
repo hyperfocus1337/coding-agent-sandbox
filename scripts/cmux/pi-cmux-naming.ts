@@ -1,4 +1,4 @@
-/** Generate optional cmux titles inside the container. Only titles leave this process. */
+/** Publish the Pi session ID and generate optional cmux titles. No transcript leaves this process. */
 import { randomUUID } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -19,7 +19,16 @@ export default function cmuxNaming(pi: ExtensionAPI) {
 
   const publish = (title?: string) => {
     const file = join(directory, "naming-result");
-    writeFileSync(`${file}.tmp`, JSON.stringify({ epoch, revision, title }), { mode: 0o600 });
+    writeFileSync(
+      `${file}.tmp`,
+      JSON.stringify({
+        epoch,
+        revision,
+        title,
+        session_id: context?.sessionManager.getSessionId(),
+      }),
+      { mode: 0o600 },
+    );
     renameSync(`${file}.tmp`, file);
   };
   const allowed = () => {

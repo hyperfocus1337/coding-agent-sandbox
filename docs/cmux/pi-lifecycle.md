@@ -8,6 +8,14 @@
 
 The `cmux-state` user extension from `coding-agent-config` publishes `idle`, `running`, or `closed` into that file. The bridge checks it once per second through a separate, noninteractive `docker exec`. It accepts only these three states, validates the host pane IDs as UUIDs, and sends cmux's `set_agent_lifecycle` and `set_status` socket commands scoped to the launching workspace and surface. The status key is `pi_sandbox`, not `pi`: cmux answers `OK` to `set_status pi`, but does not store the entry, because its own Pi integration keeps that key. The container gets no host socket, socket password, or pane-routing controls.
 
+## Session-to-surface mapping
+
+The explicitly loaded naming extension publishes the Pi session UUID in its result file, even when AI naming is disabled. The host worker reads this identity every five seconds and writes a private mapping under `${XDG_STATE_HOME:-~/.local/state}/agent-cmux/`. The host supplies the container name and cmux surface UUID; the container cannot select either value. No transcript or title is stored in the mapping.
+
+With **Titles = cmux**, Emacs `agent-changed-files` uses this mapping for a live Pi session in the matching container when cmux's native session registry has no matching title. It reads the current surface title from cmux, so manual title changes also appear after a scan. With **Titles = log**, the mapping is not used and the Pi session log is not changed.
+
+Session replacement updates the identity. Missing or invalid identity data removes the previous mapping. Launcher exit removes the host file; a file left by a forced stop expires after 60 seconds. This mapping does not register a native cmux agent session. Existing launchers must be restarted to load the mapping code.
+
 ## Setup and authentication
 
 Apply `coding-agent-config` with `just chezmoi` inside the container before using this launcher. Start a new `just pi <project>` session from the host's cmux pane; an existing session has no state channel.
@@ -30,4 +38,4 @@ Run from the sandbox repository root:
 python3 scripts/test/pi-cmux.py
 ```
 
-The checks cover the Unix socket protocol, workspace/surface routing, password authentication, state filtering, duplicate states, timeout recovery, deferred warnings, cleanup, naming permissions, title validation, and the non-cmux launch path. A live cmux test must run on the host. See [maintenance and removal](maintenance.md) for the replacement checklist.
+The checks cover the Unix socket protocol, workspace/surface routing, password authentication, state filtering, duplicate states, timeout recovery, deferred warnings, cleanup, session mapping validation and expiry records, naming permissions, title validation, and the non-cmux launch path. A live cmux test must run on the host. See [maintenance and removal](maintenance.md) for the replacement checklist.
