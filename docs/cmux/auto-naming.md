@@ -4,7 +4,7 @@
 
 ## Enable naming
 
-`just pi` explicitly loads [`scripts/agents/pi-cmux-naming.ts`](../../scripts/agents/pi-cmux-naming.ts) from `/workspaces/coding-agent-sandbox`, the sandbox repository's container mount. No additional user extension or chezmoi apply is needed. Outside the cmux bridge, the naming extension registers no handlers.
+`just pi` explicitly loads [`scripts/cmux/pi-cmux-naming.ts`](../../scripts/cmux/pi-cmux-naming.ts) from `/workspaces/coding-agent-sandbox`, the sandbox repository's container mount. No additional user extension or chezmoi apply is needed. Outside the cmux bridge, the naming extension registers no handlers.
 
 Enable **Settings > Automation > Workspace Auto-Naming** in cmux and select **Automatic** or **Pi** as the naming agent. Other naming agents are not implemented for this container channel, so selecting one disables its title generation. A manually named workspace also disables generation; clear its custom name to allow AI naming again. cmux separately protects manually named surface tabs from automatic writes.
 

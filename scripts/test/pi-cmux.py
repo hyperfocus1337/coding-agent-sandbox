@@ -27,7 +27,7 @@ from unittest.mock import Mock, patch
 
 # --- Bridge and environment fixtures ---
 spec = importlib.util.spec_from_file_location(
-    "pi_cmux", Path(__file__).parents[1] / "agents" / "pi-cmux.py"
+    "pi_cmux", Path(__file__).parents[1] / "cmux" / "pi-cmux.py"
 )
 bridge = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bridge)

@@ -4,7 +4,7 @@
 
 ## State channel
 
-`just pi` runs [`scripts/agents/pi-cmux.py`](../../scripts/agents/pi-cmux.py) on the host through `uv run --script`. When the host has `CMUX_WORKSPACE_ID`, `CMUX_SURFACE_ID`, and `CMUX_SOCKET_PATH` (or `CMUX_SOCKET`), the bridge creates a private temporary directory inside the container and passes only `CMUX_PI_STATE_FILE` into the Pi process. Both cases start Pi through [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh), as `just claude` does. Outside cmux, there is no state channel.
+`just pi` runs [`scripts/cmux/pi-cmux.py`](../../scripts/cmux/pi-cmux.py) on the host through `uv run --script`. When the host has `CMUX_WORKSPACE_ID`, `CMUX_SURFACE_ID`, and `CMUX_SOCKET_PATH` (or `CMUX_SOCKET`), the bridge creates a private temporary directory inside the container and passes only `CMUX_PI_STATE_FILE` into the Pi process. Both cases start Pi through [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh), as `just claude` does. Outside cmux, there is no state channel.
 
 The `cmux-state` user extension from `coding-agent-config` publishes `idle`, `running`, or `closed` into that file. The bridge checks it once per second through a separate, noninteractive `docker exec`. It accepts only these three states, validates the host pane IDs as UUIDs, and sends cmux's `set_agent_lifecycle` and `set_status` socket commands scoped to the launching workspace and surface. The status key is `pi_sandbox`, not `pi`: cmux answers `OK` to `set_status pi`, but does not store the entry, because its own Pi integration keeps that key. The container gets no host socket, socket password, or pane-routing controls.
 

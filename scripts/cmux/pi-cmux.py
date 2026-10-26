@@ -27,7 +27,7 @@ from uuid import UUID, uuid4
 # the entry: its own agent integrations keep those keys. So the status needs another key.
 STATUS_KEY = "pi_sandbox"
 # Runs the docker exec client, and stops Pi in the container when the terminal closes.
-EXEC = str(Path(__file__).with_name("exec.sh"))
+EXEC = str(Path(__file__).parents[1] / "agents" / "exec.sh")
 
 
 # --- Target validation ---

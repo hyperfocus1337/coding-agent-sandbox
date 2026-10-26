@@ -25,7 +25,7 @@ On the host, disable this bridge and test the upstream replacement with the same
 
 When these checks pass:
 
-1. Remove `scripts/agents/pi-cmux.py`, `scripts/agents/pi-cmux-naming.ts`, and their test files from this repository.
+1. Remove `scripts/cmux/pi-cmux.py`, `scripts/cmux/pi-cmux-naming.ts`, and their test files from this repository.
 2. Remove the `cmux-state` extension and its tests from `coding-agent-config`.
 3. Change `just pi` to use the replacement while retaining `scripts/agents/exec.sh` for process cleanup.
 4. Remove `CMUX_PI_STATE_FILE` handling and update both repositories' documentation.

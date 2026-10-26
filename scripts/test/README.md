@@ -14,6 +14,6 @@ python3 scripts/test/transcript.py
 | -------------------- | ----------------------------- |
 | `agent-usage.py`     | `../container/agent-usage.py` |
 | `exec.py`            | `../agents/exec.sh`           |
-| `pi-cmux.py`         | `../agents/pi-cmux.py`        |
-| `pi-cmux-naming.mjs` | `../agents/pi-cmux-naming.ts` |
+| `pi-cmux.py`         | `../cmux/pi-cmux.py`          |
+| `pi-cmux-naming.mjs` | `../cmux/pi-cmux-naming.ts`   |
 | `transcript.py`      | `../agents/transcript.py`     |

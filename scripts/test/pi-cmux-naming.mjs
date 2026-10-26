@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import naming from "../agents/pi-cmux-naming.ts";
+import naming from "../cmux/pi-cmux-naming.ts";
 
 const directory = mkdtempSync(join(tmpdir(), "pi-cmux-naming-test-"));
 const original = process.env.CMUX_PI_STATE_FILE;

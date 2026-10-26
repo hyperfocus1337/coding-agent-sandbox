@@ -200,7 +200,7 @@ PI_NOTIFY_EXTENSION := "(begin; string replace -rf '^# cmd-shim-target=' '' < (c
 [group('sessions')]
 [no-exit-message]
 pi PROJECT_NAME *ARGS:
-    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && uv run --script scripts/agents/pi-cmux.py {{ CONTAINER }} "cd $p; pi --approve --extension {{ PI_NOTIFY_EXTENSION }} --extension /workspaces/coding-agent-sandbox/scripts/agents/pi-cmux-naming.ts {{ ARGS }}"
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && uv run --script scripts/cmux/pi-cmux.py {{ CONTAINER }} "cd $p; pi --approve --extension {{ PI_NOTIFY_EXTENSION }} --extension /workspaces/coding-agent-sandbox/scripts/cmux/pi-cmux-naming.ts {{ ARGS }}"
 
 # Pi stores sessions per cwd, so --continue from the project dir is that project's
 # most recent session. Pi reports it itself when there is none. Like Codex, Pi has no
