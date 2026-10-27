@@ -55,11 +55,12 @@ shfmt = "3.14.1"
 gitleaks = "8.30.1"
 betterleaks = "1.9.0"
 
-# Destructive command guard: the PreToolUse hook in the Claude Code settings.json
-# runs `dcg` from PATH to block destructive shell commands (Dockerfile.tooling).
-# That settings.json also sets DCG_NO_SELF_HEAL=1: without it, dcg rewrites the
-# hook to its versioned install path, which a version bump here then breaks.
-"github:Dicklesworthstone/destructive_command_guard" = "0.15.3"
+# Destructive command guard (Dockerfile.tooling): the agent hooks from
+# coding-agent-config run ~/.local/bin/dcg to block destructive shell commands.
+# postinstall links that path to this version; a mise shim would fail in a project
+# with an untrusted mise config. Keep the version equal to the host and cloud pins
+# listed in that repo's block-destructive-commands README.
+"github:Dicklesworthstone/destructive_command_guard" = { version = "0.15.3", postinstall = 'mkdir -p "$HOME/.local/bin" && ln -sf "$MISE_TOOL_INSTALL_PATH/dcg" "$HOME/.local/bin/dcg"' }
 
 # Prose linter for the markdown paragraph check of the lint-all-languages
 # Claude Code hook (Dockerfile.tooling)
