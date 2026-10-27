@@ -283,7 +283,6 @@ class BridgeTests(unittest.TestCase):
 
         for change in (
             {"enabled": False},
-            {"workspace_user_owned": True},
             {"summarizer_agent": "claude"},
         ):
             with (
@@ -319,6 +318,42 @@ class BridgeTests(unittest.TestCase):
                     )
                 )
                 self.assertEqual(rpc.call_count, 1)
+
+    def test_manual_workspace_name_does_not_block_panel_naming(self):
+        record = {"epoch": WORKSPACE, "revision": 1, "title": "Name Pi tab"}
+        result = subprocess.CompletedProcess([], 0, json.dumps(record).encode(), b"")
+        # Also cover a workspace renamed while the title is being generated.
+        for initially_owned in (False, True):
+            with (
+                self.subTest(initially_owned=initially_owned),
+                patch.object(
+                    bridge,
+                    "naming_rpc",
+                    side_effect=[
+                        {"enabled": True, "workspace_user_owned": initially_owned},
+                        {"enabled": True, "workspace_user_owned": True},
+                        {"workspace_applied": False, "panel_applied": True},
+                    ],
+                ) as rpc,
+                patch.object(bridge.subprocess, "run", return_value=result) as run,
+            ):
+                self.assertEqual(
+                    bridge.naming_poll(
+                        ("socket", WORKSPACE, SURFACE), ["docker"], "directory", None
+                    ),
+                    (WORKSPACE, 1, record["title"]),
+                )
+                self.assertTrue(
+                    json.loads(run.call_args_list[0].args[0][-1])["enabled"]
+                )
+                self.assertEqual(
+                    rpc.call_args.args[1],
+                    {
+                        "workspace_id": WORKSPACE,
+                        "panel_id": SURFACE,
+                        "title": record["title"],
+                    },
+                )
 
     def test_naming_rechecks_permission_before_apply(self):
         probe = {"enabled": True, "workspace_user_owned": False}

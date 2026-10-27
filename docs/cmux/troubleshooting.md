@@ -26,7 +26,7 @@ Temporary Docker read and socket failures retry silently. An unresolved state er
 ## Missing AI titles
 
 - Enable **Workspace Auto-Naming** and select **Automatic** or **Pi** in cmux settings.
-- Clear a manually assigned workspace name if you want AI naming. Manual surface names are protected separately.
+- A manually assigned workspace name stays unchanged but does not block AI tab titles. Clear a manually assigned tab name if you want AI naming for that tab.
 - Start a new host-launched session so `just pi` loads the naming extension.
 - Allow Pi to settle. A naming request can take up to 60 seconds; subsequent attempts have a 180-second cooldown.
 - During host API tests, use the ID of the surface you renamed. The shell's `CMUX_SURFACE_ID` points to its own tab, which can differ from the renamed tab.

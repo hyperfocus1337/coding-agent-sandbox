@@ -125,10 +125,11 @@ def naming_poll(destination, docker, directory, previous):
     _, workspace, surface = destination
     probe = naming_rpc(destination, {"probe": True, "workspace_id": workspace})
     # shortcut: support Automatic/Pi only; add container runners for other naming agents if needed.
-    enabled = (
-        probe.get("enabled") is True
-        and probe.get("workspace_user_owned") is False
-        and probe.get("summarizer_agent") in (None, "pi")
+    # cmux protects workspace and panel names separately. A manual workspace
+    # name must not prevent an unnamed panel from getting an AI title.
+    enabled = probe.get("enabled") is True and probe.get("summarizer_agent") in (
+        None,
+        "pi",
     )
     control = json.dumps({"enabled": enabled, "expires_at": time.time() + 15})
     result = subprocess.run(
@@ -155,12 +156,12 @@ def naming_poll(destination, docker, directory, previous):
         return previous
     identity = (epoch, revision, title)
     if identity != previous:
-        # Recheck live settings and manual workspace ownership after the container round trip.
+        # Recheck live settings after the container round trip. cmux preserves
+        # manual names when it applies the title.
         probe = naming_rpc(destination, {"probe": True, "workspace_id": workspace})
-        if (
-            probe.get("enabled") is not True
-            or probe.get("workspace_user_owned") is not False
-            or probe.get("summarizer_agent") not in (None, "pi")
+        if probe.get("enabled") is not True or probe.get("summarizer_agent") not in (
+            None,
+            "pi",
         ):
             return previous
         current = subprocess.run(
