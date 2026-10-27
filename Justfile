@@ -234,9 +234,10 @@ omp-resume PROJECT_NAME:
 
 # --- Transcripts ---
 
-# Searches the Claude, Codex, Pi and Oh My Pi transcripts on both sides, so it takes no
-# direction: a host session goes to the container, a container session to the host. It
-# lands in /tmp/copied-sessions/<agent>-<title>-<id>/, as main-session.jsonl next to the
+# Searches transcript contents and mapped live cmux titles for Claude, Codex, Pi and
+# Oh My Pi on both sides, so it takes no direction: a host session goes to the container,
+# a container session to the host. It lands in /tmp/copied-sessions/<agent>-<title>-<id>/,
+# as main-session.jsonl next to the
 # session's subagents and tool output. The message that says where is also put on the
 # clipboard, to paste to the agent on the other side. quote() keeps the shell from
 # reading quotes or $ in PATTERN. It needs docker exec, so it refuses to run in the

@@ -14,6 +14,10 @@ The explicitly loaded naming extension publishes the Pi session UUID in its resu
 
 With **Titles = cmux**, Emacs `agent-changed-files` uses this mapping for a live Pi session in the matching container when cmux's native session registry has no matching title. It reads the current surface title from cmux, so manual title changes also appear after a scan. With **Titles = log**, the mapping is not used and the Pi session log is not changed.
 
+`cas transcript '<title>'` also uses this mapping to find a live container Pi session by its current cmux surface or workspace title. It searches native cmux hook mappings for host agents and keeps the existing transcript-content search on both sides. Matching is a case-sensitive substring search. Multiple matches use the existing `fzf` picker.
+
+No title history is saved, so closed sessions must be found through transcript contents or session IDs. If cmux is unavailable, transcript-content search still works.
+
 Session replacement updates the identity. Missing or invalid identity data removes the previous mapping. Launcher exit removes the host file; a file left by a forced stop expires after 60 seconds. This mapping does not register a native cmux agent session. Existing launchers must be restarted to load the mapping code.
 
 ## Setup and authentication

@@ -2,10 +2,12 @@
 """Copy an agent session transcript between the host and the container, through /tmp.
 
 Usage: transcript.py <container> <pattern>
-       transcript.py --list <pattern>
+       transcript.py --list <pattern> [titles-json]
 
 Searches the Claude, Codex, Pi and Oh My Pi transcripts on the host and in the container
-for <pattern>, a fixed string such as a session id or a commit hash. You pick one match
+for <pattern>, a fixed string such as a session id or a commit hash. Live cmux surface
+and workspace titles are also searched through native host hooks and the Pi sandbox
+bridge. Closed sessions have no title history. You pick one match
 with fzf, and it is copied to /tmp/copied-sessions/<name>/ on the other side, so an
 agent there can read it. The transcript is main-session.jsonl in that folder, next to the
 subagent transcripts and tool output the session keeps. The message that says where it
@@ -26,6 +28,7 @@ Run from the repository root via: just transcript <pattern>
 
 # --- Imports ---
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -106,9 +109,18 @@ def describe(agent, path):
             # The last one wins, and Pi clears its name with an empty one
             titles[kind] = r.get(TITLES[kind]) or ""
         message = r.get("message")
-        if prompt is None and kind == "message" and isinstance(message, dict) and message.get("role") == "user":
+        if (
+            prompt is None
+            and kind == "message"
+            and isinstance(message, dict)
+            and message.get("role") == "user"
+        ):
             content = message.get("content")
-            texts = [c.get("text", "") for c in content if isinstance(c, dict)] if isinstance(content, list) else [content]
+            texts = (
+                [c.get("text", "") for c in content if isinstance(c, dict)]
+                if isinstance(content, list)
+                else [content]
+            )
             prompt = next((t for t in texts if isinstance(t, str) and t.strip()), None)
     title = next((titles[t] for t in TITLES if titles.get(t)), None)
     return cwd, title, prompt
@@ -138,7 +150,11 @@ def codex_titles(home):
     """Codex keeps thread names in an index next to its sessions, the last one wins."""
     found = {}
     try:
-        lines = (home / ".codex/session_index.jsonl").read_text(errors="replace").splitlines()
+        lines = (
+            (home / ".codex/session_index.jsonl")
+            .read_text(errors="replace")
+            .splitlines()
+        )
     except OSError:
         return {}
     for line in lines:
@@ -156,7 +172,9 @@ def one_line(text, width):
 
 
 def slug(text):
-    return re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-")[:50].strip("-")
+    return (
+        re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-")[:50].strip("-")
+    )
 
 
 def companions(agent, path):
@@ -183,7 +201,11 @@ def companions(agent, path):
     for entry in sorted(folder.iterdir()):
         if entry.is_file():
             contents.append((entry.name, 0))
-        elif count := sum(1 for f in entry.rglob("*.jsonl" if entry.name == "subagents" else "*") if f.is_file()):
+        elif count := sum(
+            1
+            for f in entry.rglob("*.jsonl" if entry.name == "subagents" else "*")
+            if f.is_file()
+        ):
             contents.append((f"{entry.name}/", count))
     renames = []
     for meta in sorted((folder / "subagents").glob("*.meta.json")):
@@ -191,7 +213,11 @@ def companions(agent, path):
             about = json.loads(meta.read_text())
         except (OSError, ValueError):
             continue
-        label = slug(f"{about.get('agentType', '')} {about.get('description', '')}") if isinstance(about, dict) else ""
+        label = (
+            slug(f"{about.get('agentType', '')} {about.get('description', '')}")
+            if isinstance(about, dict)
+            else ""
+        )
         stem = meta.name.removesuffix(".meta.json")
         for suffix in (".jsonl", ".meta.json"):
             if label and (meta.parent / f"{stem}{suffix}").is_file():
@@ -199,15 +225,33 @@ def companions(agent, path):
     return contents, renames
 
 
-def matches(home, pattern):
-    """One dict per session whose transcript, or a subagent transcript, holds pattern."""
+def matches(home, pattern, titles=None):
+    """Sessions matching transcript contents or a live cmux title."""
+    titles = titles or {}
     sessions = {}
     for agent, root in ROOTS:
         if not (home / root).is_dir():
             continue
+        # cmux titles are not written into the transcript. Resolve them by exact ID.
+        named = titles.get(agent, {})
+        if named:
+            for path in (home / root).rglob("*.jsonl"):
+                sid = (UUID.findall(path.name) or [path.stem])[-1]
+                if sid in named:
+                    sessions[path] = agent
         # --no-ignore: an ignore file above $HOME must not hide transcripts
         out = subprocess.run(
-            ["rg", "-l", "-F", "--no-ignore", "--glob", "*.jsonl", "--", pattern, str(home / root)],
+            [
+                "rg",
+                "-l",
+                "-F",
+                "--no-ignore",
+                "--glob",
+                "*.jsonl",
+                "--",
+                pattern,
+                str(home / root),
+            ],
             capture_output=True,
             text=True,
             check=False,
@@ -215,7 +259,10 @@ def matches(home, pattern):
         for line in out.splitlines():
             path = Path(line)
             # A hit in a subagent transcript is a hit in the session that started it
-            parent = next((p for p in path.parents if (p.parent / f"{p.name}.jsonl").is_file()), None)
+            parent = next(
+                (p for p in path.parents if (p.parent / f"{p.name}.jsonl").is_file()),
+                None,
+            )
             if parent is not None and (home / root) in parent.parents:
                 path = parent.parent / f"{parent.name}.jsonl"
             sessions[path] = agent
@@ -224,13 +271,17 @@ def matches(home, pattern):
     codex = codex_titles(home) if "codex" in sessions.values() else {}
     prompts = {}
     for agent in HISTORY:
-        prompts.update(first_prompts(home, agent, {ids[p] for p, a in sessions.items() if a == agent}))
+        prompts.update(
+            first_prompts(
+                home, agent, {ids[p] for p, a in sessions.items() if a == agent}
+            )
+        )
 
     rows = []
     for path, agent in sessions.items():
         sid = ids[path]
         cwd, title, prompt = describe(agent, path)
-        title = title or codex.get(sid)
+        title = titles.get(agent, {}).get(sid) or title or codex.get(sid)
         prompt = prompts.get(sid) or prompt
         project = Path(cwd).name if isinstance(cwd, str) else ""
         about = title or prompt or project
@@ -262,7 +313,15 @@ def on(side, container, script, *args, stdin=None, stdout=None):
     if side == "container":
         # -i only with a pipe to read: docker exec -i also reads the terminal, and would
         # take the answer meant for the overwrite question
-        argv = ["docker", "exec", *(["-i"] if stdin else []), "-u", "user", container, *argv]
+        argv = [
+            "docker",
+            "exec",
+            *(["-i"] if stdin else []),
+            "-u",
+            "user",
+            container,
+            *argv,
+        ]
     return subprocess.Popen(argv, stdin=stdin or subprocess.DEVNULL, stdout=stdout)
 
 
@@ -270,7 +329,9 @@ def run(side, container, script, *args):
     return on(side, container, script, *args).wait()
 
 
-def stream(src_side, dest_side, container, src_script, src_args, dest_script, dest_args):
+def stream(
+    src_side, dest_side, container, src_script, src_args, dest_script, dest_args
+):
     """Pipe the output of src_script on one side into dest_script on the other."""
     src = on(src_side, container, src_script, *src_args, stdout=subprocess.PIPE)
     dest = on(dest_side, container, dest_script, *dest_args, stdin=src.stdout)
@@ -330,7 +391,15 @@ def copy(row, container):
             sys.exit("transcript: not copied")
         run(dest_side, container, 'rm -rf "$1"', dest)
 
-    stream(src_side, dest_side, container, 'cat "$1"', [src], 'mkdir -p "$1" && cat > "$1/main-session.jsonl"', [dest])
+    stream(
+        src_side,
+        dest_side,
+        container,
+        'cat "$1"',
+        [src],
+        'mkdir -p "$1" && cat > "$1/main-session.jsonl"',
+        [dest],
+    )
     if row["contents"]:
         # COPYFILE_DISABLE and --no-xattrs keep the macOS metadata out of the archive,
         # which GNU tar in the container warns about
@@ -344,25 +413,141 @@ def copy(row, container):
             [f"{dest}/tool-output" if row["agent"] == "omp" else dest],
         )
     if row["renames"]:
-        run(dest_side, container, 'cd "$1" && shift && while [ $# -gt 1 ]; do mv -- "$1" "$2"; shift 2; done', f"{dest}/subagents", *row["renames"])
-    listing = ", ".join(["main-session.jsonl"] + [f"{name} ({count})" if count else name for name, count in row["contents"]])
+        run(
+            dest_side,
+            container,
+            'cd "$1" && shift && while [ $# -gt 1 ]; do mv -- "$1" "$2"; shift 2; done',
+            f"{dest}/subagents",
+            *row["renames"],
+        )
+    listing = ", ".join(
+        ["main-session.jsonl"]
+        + [f"{name} ({count})" if count else name for name, count in row["contents"]]
+    )
     return f"copied to {dest_side}:{dest}/\n  {listing}"
 
 
+def cmux_titles(home, container, pattern):
+    """Matching live titles, joined to session IDs without copying transcript paths."""
+    found = {"host": {}, "container": {}}
+    try:
+        tree = json.loads(
+            subprocess.run(
+                ["cmux", "--json", "--id-format", "uuids", "tree", "--all"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=5,
+            ).stdout
+        )
+        surfaces = {}
+        for window in tree["windows"]:
+            for workspace in window["workspaces"]:
+                for pane in workspace["panes"]:
+                    for surface in pane["surfaces"]:
+                        names = [surface.get("title"), workspace.get("title")]
+                        title = next(
+                            (t for t in names if isinstance(t, str) and pattern in t),
+                            None,
+                        )
+                        if title:
+                            surfaces[str(surface["id"]).lower()] = title
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        subprocess.SubprocessError,
+    ):
+        # cmux is optional; content search must also work outside cmux.
+        return found
+
+    def load(path):
+        try:
+            value = json.loads(path.read_text())
+            return value if isinstance(value, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def add(side, agent, sid, surface):
+        if not isinstance(sid, str) or not UUID.fullmatch(sid):
+            return
+        title = surfaces.get(str(surface).lower())
+        if title:
+            found[side].setdefault(agent, {})[sid] = title
+
+    # Native cmux hooks map host agents to their current surfaces.
+    registry = Path(
+        os.environ.get("CMUX_AGENT_HOOK_STATE_DIR") or home / ".cmuxterm"
+    ).expanduser()
+    for agent in ("claude", "codex", "pi", "omp"):
+        file = registry / f"{agent}-hook-sessions.json"
+        if agent == "claude" and os.environ.get("CMUX_CLAUDE_HOOK_STATE_PATH"):
+            file = Path(os.environ["CMUX_CLAUDE_HOOK_STATE_PATH"]).expanduser()
+        store = load(file)
+        sessions = store.get("sessions", {})
+        active = store.get("activeSessionsBySurface", {})
+        if isinstance(sessions, dict) and isinstance(active, dict):
+            for surface, owner in active.items():
+                sid = owner.get("sessionId") if isinstance(owner, dict) else None
+                record = sessions.get(sid) if isinstance(sid, str) else None
+                if (
+                    isinstance(record, dict)
+                    and str(record.get("surfaceId")).lower() == surface.lower()
+                ):
+                    add("host", agent, sid, surface)
+
+    # The sandbox bridge supplies container identity and expires records after 60s.
+    state = Path(os.environ.get("XDG_STATE_HOME") or home / ".local/state")
+    now = time.time()
+    for file in (state / "agent-cmux").glob("*.json"):
+        record = load(file)
+        expires = record.get("expires_at")
+        if (
+            record.get("source") == container
+            and type(expires) in (int, float)
+            and now < expires <= now + 60
+        ):
+            add("container", "pi", record.get("session_id"), record.get("surface_id"))
+    return found
+
+
 def main(container, pattern):
-    rows = [dict(r, side="host") for r in matches(Path.home(), pattern)]
+    titles = cmux_titles(Path.home(), container, pattern)
+    rows = [dict(r, side="host") for r in matches(Path.home(), pattern, titles["host"])]
     listed = subprocess.run(
-        ["docker", "exec", "-u", "user", container, "python3", "-c", Path(__file__).read_text(), "--list", pattern],
+        [
+            "docker",
+            "exec",
+            "-u",
+            "user",
+            container,
+            "python3",
+            "-c",
+            Path(__file__).read_text(),
+            "--list",
+            pattern,
+            json.dumps(titles["container"]),
+        ],
         capture_output=True,
         text=True,
         check=False,
     )
     if listed.returncode:
-        print(f"transcript: could not search {container}, showing host sessions only", file=sys.stderr)
+        print(
+            f"transcript: could not search {container}, showing host sessions only",
+            file=sys.stderr,
+        )
     else:
-        rows += [dict(json.loads(line), side="container") for line in listed.stdout.splitlines()]
+        rows += [
+            dict(json.loads(line), side="container")
+            for line in listed.stdout.splitlines()
+        ]
     if not rows:
-        sys.exit(f"transcript: no session on the host or in {container} holds {pattern!r}")
+        sys.exit(
+            f"transcript: no session on the host or in {container} holds {pattern!r}"
+        )
     rows.sort(key=lambda r: r["mtime"], reverse=True)
     row = pick(rows)
     if row is None:
@@ -370,18 +555,25 @@ def main(container, pattern):
     message = copy(row, container)
     print(message)
     # shortcut: pbcopy is macOS only; on a Linux host the message is only printed
-    if shutil.which("pbcopy") and subprocess.run(["pbcopy"], input=message, text=True, check=False).returncode == 0:
+    if (
+        shutil.which("pbcopy")
+        and subprocess.run(["pbcopy"], input=message, text=True, check=False).returncode
+        == 0
+    ):
         print("Copied this message to the clipboard.")
 
 
 # --- Command-line entry point ---
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: transcript.py <container> <pattern> | transcript.py --list <pattern>")
+    if len(sys.argv) != 3 and not (len(sys.argv) == 4 and sys.argv[1] == "--list"):
+        sys.exit(
+            "usage: transcript.py <container> <pattern> | transcript.py --list <pattern> [titles-json]"
+        )
     if not sys.argv[2]:
         sys.exit("transcript: the pattern is empty, and would match every session")
     if sys.argv[1] == "--list":
-        for row in matches(Path.home(), sys.argv[2]):
+        titles = json.loads(sys.argv[3]) if len(sys.argv) == 4 else {}
+        for row in matches(Path.home(), sys.argv[2], titles):
             print(json.dumps(row))
     else:
         main(*sys.argv[1:])
