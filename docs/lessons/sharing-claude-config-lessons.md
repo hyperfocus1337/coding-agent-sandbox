@@ -40,7 +40,7 @@ Bind-mounting the entire directory imports the environment-specific parts wholes
 ## Recommended Approach
 
 | Concern            | Strategy                                                                                                                      |
-|--------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | API key            | Pass via `ANTHROPIC_API_KEY` env var (devcontainer `containerEnv`)                                                            |
 | MCP server config  | Maintain a separate `~/.claude/claude_desktop_config.json` (or equivalent) inside the container, with container-correct paths |
 | Plugins            | Re-install inside the container using container-local paths; do not bind-mount from host                                      |
