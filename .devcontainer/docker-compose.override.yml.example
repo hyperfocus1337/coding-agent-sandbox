@@ -24,6 +24,10 @@ services:
       # temp dir and pastes its host path, so mount that dir at the same path.
       # ${TMPDIR} follows the dir if it moves; compose fails if TMPDIR is unset.
       - ${TMPDIR:?TMPDIR is unset}:${TMPDIR}:ro
+      # An image pasted from Raycast clipboard history is a file reference, so the
+      # terminal pastes the path of Raycast's own copy instead of saving to TMPDIR.
+      # Quoted because the path holds a space. Remove it if you do not use Raycast.
+      - "${HOME}/Library/Application Support/com.raycast.macos/clipboard:${HOME}/Library/Application Support/com.raycast.macos/clipboard:ro"
       # Agent change logs. The track-session-changes hook of coding-agent-config
       # writes the files each session changed here, for the host to read. Create
       # the host dir first: mkdir -p ~/.local/state/agent-changes/containers/coding-agent-sandbox-devcontainer
