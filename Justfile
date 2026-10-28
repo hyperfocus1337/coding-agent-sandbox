@@ -146,12 +146,12 @@ claude PROJECT_NAME *ARGS:
 # RESUME is prefixed to each session id, so cas passes its own resume command and the
 # lines it prints stay pasteable. The script prints nothing when no session is running,
 # which is how cas tells that from a probe it could not make, so the message for that
-# case is added here.
+# case is added here. It goes to stderr, so cas still reads empty output.
 # List the Claude sessions running in the container, with how to resume each.
 [group('sessions')]
 [no-exit-message]
 sessions RESUME="just resume-session":
-    @out="$(bash scripts/agents/sessions.sh {{ CONTAINER }} "{{ RESUME }}")" && printf '%s\n' "${out:-No Claude sessions running in {{ CONTAINER }}.}"
+    @out="$(bash scripts/agents/sessions.sh {{ CONTAINER }} "{{ RESUME }}")" && if [ -n "$out" ]; then printf '%s\n' "$out"; else echo "No Claude sessions running in {{ CONTAINER }}." >&2; fi
 
 # Claude reports it itself if that project has no session yet.
 # Continue a project's most recent session (e.g. `just resume my-project`).
