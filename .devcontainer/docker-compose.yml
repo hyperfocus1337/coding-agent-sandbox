@@ -19,7 +19,7 @@ services:
       TZ: "Europe/Amsterdam"
       NODE_OPTIONS: "--max-old-space-size=4096"
       CLAUDE_CONFIG_DIR: /home/user/.claude
-      WORKSPACE_FOLDER: /workspaces/coding-agent-sandbox
+      WORKSPACE_FOLDER: /workspaces/groups/agents/coding-agent-sandbox
       # pi binds its OAuth callback server to 127.0.0.1 by default, which the
       # published ports below cannot reach: Docker forwards to eth0, so the
       # connection is refused. Binding 0.0.0.0 lets the host browser complete
@@ -41,7 +41,9 @@ services:
       # Opt this container in to Watchtower auto-updates.
       - "com.centurylinklabs.watchtower.enable=true"
     volumes:
-      - ..:/workspaces/coding-agent-sandbox:cached
+      # The same path as in the agents group mount of the override, so this file also
+      # works on its own. The override mounts the group around it.
+      - ..:/workspaces/groups/agents/coding-agent-sandbox:cached
       - coding-agent-sandbox-claude-config:/home/user/.claude
       - coding-agent-sandbox-gitlab-duo-config:/home/user/.gitlab
       - coding-agent-sandbox-gitlab-cli-config:/home/user/.config/glab-cli

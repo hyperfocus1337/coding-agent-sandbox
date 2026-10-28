@@ -6,6 +6,10 @@
 # Agent sessions, Setup and Projects.
 CONTAINER := "coding-agent-sandbox-devcontainer"
 
+# This repo inside the container: in the agents group mount, where
+# .devcontainer/docker-compose.yml also mounts it. Used by Agent sessions and Setup.
+SANDBOX_DIR := "/workspaces/groups/agents/coding-agent-sandbox"
+
 # Both compose files, in override-last order. Used by Container lifecycle and Watchtower.
 # The override is also read and written by scripts/projects/lib.sh, which has the path.
 COMPOSE_FILES := "-f .devcontainer/docker-compose.yml -f .devcontainer/docker-compose.override.yml"
@@ -216,7 +220,7 @@ PI_NOTIFY_EXTENSION := "(begin; string replace -rf '^# cmd-shim-target=' '' < (c
 [group('sessions')]
 [no-exit-message]
 pi PROJECT_NAME *ARGS:
-    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && uv run --script scripts/cmux/pi-cmux.py {{ CONTAINER }} "cd $p; pi --approve --extension {{ PI_NOTIFY_EXTENSION }} --extension /workspaces/coding-agent-sandbox/scripts/cmux/pi-cmux-naming.ts {{ ARGS }}"
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && uv run --script scripts/cmux/pi-cmux.py {{ CONTAINER }} "cd $p; pi --approve --extension {{ PI_NOTIFY_EXTENSION }} --extension {{ SANDBOX_DIR }}/scripts/cmux/pi-cmux-naming.ts {{ ARGS }}"
 
 # Pi stores sessions per cwd, so --continue from the project dir is that project's
 # most recent session. Pi reports it itself when there is none. Like Codex, Pi has no
@@ -354,7 +358,7 @@ update-agents:
     fi
     bash scripts/agents/update.sh || status=1
     if [[ "${DEVCONTAINER:-}" != true ]]; then
-        docker exec -e UPDATE_AGENTS_COLOR -u user {{ CONTAINER }} bash /workspaces/coding-agent-sandbox/scripts/agents/update.sh || status=1
+        docker exec -e UPDATE_AGENTS_COLOR -u user {{ CONTAINER }} bash {{ SANDBOX_DIR }}/scripts/agents/update.sh || status=1
     fi
     exit "$status"
 
@@ -363,7 +367,7 @@ update-agents:
 # Bump the mise.toml pins and update the agents, in the devcontainer (rebuild afterwards).
 [group('setup')]
 update:
-    @if [ "${DEVCONTAINER:-}" = true ]; then just bump && just update-agents; else docker exec -it -u user -w /workspaces/coding-agent-sandbox {{ CONTAINER }} just update; fi
+    @if [ "${DEVCONTAINER:-}" = true ]; then just bump && just update-agents; else docker exec -it -u user -w {{ SANDBOX_DIR }} {{ CONTAINER }} just update; fi
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Projects (the bind mounts under /workspaces)
