@@ -370,6 +370,40 @@ update:
     @if [ "${DEVCONTAINER:-}" = true ]; then just bump && just update-agents; else docker exec -it -u user -w {{ SANDBOX_DIR }} {{ CONTAINER }} just update; fi
 
 # ──────────────────────────────────────────────────────────────────────────────
+# Backup (the named config volumes)
+# ──────────────────────────────────────────────────────────────────────────────
+
+# restic writes encrypted snapshots to ~/Backups/coding-agent-sandbox (or
+# SANDBOX_BACKUP_REPO). The first backup creates config/.restic-password; keep a copy
+# of it elsewhere. The cursor-state and vscode-state volumes and the project bind
+# mounts are not backed up. See scripts/container/backup.sh.
+
+# The volume list comes from the compose file, so a new volume is backed up without a
+# change here. Only the base file: it declares every named volume.
+# Back up the config volumes, then keep 7 daily, 4 weekly and 6 monthly snapshots.
+[group('backup')]
+backup:
+    @bash scripts/container/backup.sh backup $(docker compose -f .devcontainer/docker-compose.yml config --volumes)
+
+# List the backup snapshots.
+[group('backup')]
+backups:
+    @bash scripts/container/backup.sh snapshots
+
+# VOLUME is a name without the coding-agent-sandbox- prefix (claude-config), or `all`.
+# Asks before it stops the container, and starts it again when the restore is done.
+# Restore a config volume, or all of them, from a backup snapshot.
+[group('backup')]
+[no-exit-message]
+restore VOLUME SNAPSHOT="latest":
+    @bash scripts/container/backup.sh restore {{ CONTAINER }} {{ VOLUME }} {{ SNAPSHOT }}
+
+# Verify the backup repository.
+[group('backup')]
+backup-check:
+    @bash scripts/container/backup.sh check
+
+# ──────────────────────────────────────────────────────────────────────────────
 # Projects (the bind mounts under /workspaces)
 # ──────────────────────────────────────────────────────────────────────────────
 

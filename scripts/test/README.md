@@ -4,6 +4,7 @@ The Python files use standard library `unittest`. The naming extension check use
 
 ```sh
 python3 scripts/test/agent-usage.py
+python3 scripts/test/backup.py
 python3 scripts/test/confirm-kill.py
 python3 scripts/test/exec.py
 python3 scripts/test/pi-cmux.py
@@ -15,6 +16,7 @@ python3 scripts/test/transcript.py
 | File                 | Tests                          |
 | -------------------- | ------------------------------ |
 | `agent-usage.py`     | `../container/agent-usage.py`  |
+| `backup.py`          | `../container/backup.sh`       |
 | `confirm-kill.py`    | `../container/confirm-kill.sh` |
 | `exec.py`            | `../agents/exec.sh`            |
 | `pi-cmux.py`         | `../cmux/pi-cmux.py`           |
