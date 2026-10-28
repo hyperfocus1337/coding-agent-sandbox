@@ -369,9 +369,11 @@ update:
 # Projects (the bind mounts under /workspaces)
 # ──────────────────────────────────────────────────────────────────────────────
 
-# A project is one bind mount: a directory on the host, mounted as one directory under
-# /workspaces in the container. The first four recipes read the mounts, the last three
-# change them. See docs/guides/mounting-projects.md.
+# A group mount puts an org dir under ~/Repositories at /workspaces/groups/<org>, so a
+# repo cloned there later shows up without a restart. A project mount puts one dir from
+# outside that tree at /workspaces/projects/<name>. A project is a git repo in a group,
+# at any depth, or a project mount. The first four recipes read the mounts, the last
+# three change them. See docs/guides/mounting-projects.md.
 
 # The projects are the git repos in the group mounts, at any depth, and the project
 # mounts, read from the container, which is what the agents see. Each line is a key:
@@ -385,13 +387,13 @@ projects:
 # Reads the override and compares it with the container, so it also shows the mounts
 # that `just up` has not applied yet, and host directories that are gone. `projects`
 # above stays the plain list, since resolve-project and cas read its output.
-# Show the project mounts as a table: group, project, state and host source.
+# Show the group and project mounts as a table: kind, name, state, repos and host source.
 [group('projects')]
 projects-table:
     @bash scripts/projects/table.sh {{ CONTAINER }}
 
-# The same rows as `projects-table`, with each group as a heading and its count.
-# Show the project mounts grouped by org, with state and host source.
+# The same mounts as `projects-table`, each as a heading with its project keys below.
+# Show each group and project mount with the projects in it.
 [group('projects')]
 projects-grouped:
     @bash scripts/projects/table.sh {{ CONTAINER }} --group
@@ -417,39 +419,47 @@ resolve-project PROJECT CLI="just":
 # with `@`: `cas` calls them and shows what they print, so the echoed command line would
 # be noise in its output.
 
-# PROJECT is a path under ~/Repositories (`agents/my-project`) or any absolute
-# path; its last segment becomes the /workspaces target. Exits 3 when that mount
-# is already there. See docs/guides/mounting-projects.md.
-# no-exit-message: that exit 3 is a normal outcome, not a failed recipe. Keep the
+# ARGS are `[--dry-run] <path> [consistency]`. A path under ~/Repositories (`mesa`,
+# `mesa/renovate`) mounts its org as /workspaces/groups/<org>; any other absolute path
+# mounts as /workspaces/projects/<name>. Exits 3 when a mount already holds the path.
+# --dry-run prints what it would mount and changes nothing, so cas can skip its restart
+# question on that exit 3. See docs/guides/mounting-projects.md.
+# positional-arguments: passes each argument as one word, so a path with a space stays
+# whole. no-exit-message: that exit 3 is a normal outcome, not a failed recipe. Keep the
 # description below it, just takes the last comment line as its `--list` text.
-# Append a project bind mount to the compose override (apply it with `just up`).
+# Append a group or project bind mount to the compose override (apply it with `just up`).
 [group('projects')]
 [no-exit-message]
-add-project PROJECT CONSISTENCY="delegated":
-    @bash scripts/projects/add.sh "{{ PROJECT }}" "{{ CONSISTENCY }}"
+[positional-arguments]
+add-project +ARGS:
+    @bash scripts/projects/add.sh "$@"
 
-# PROJECT is a mounted project, named by its /workspaces directory the way
-# `cas projects` shows it. Prints the host directory it is mounted from, so a caller can
-# show what a rename moves before it moves it. Exits 1 when nothing is mounted under
-# that name.
+# PATH is below /workspaces, the way `resolve-project` prints it: a mount such as
+# groups/mesa, or a path inside one such as groups/mesa/renovate. Prints the host
+# directory it comes from, so a caller can show what a rename moves before it moves it.
+# Exits 1 when no mount holds the path.
 # no-exit-message: "not mounted" is an answer, not a failed recipe. Keep the
 # description below it, just takes the last comment line as its `--list` text.
-# Print the host directory a mounted project comes from.
+# Print the host directory a path in a mount comes from.
 [group('projects')]
 [no-exit-message]
-project-source PROJECT:
-    @bash scripts/projects/source.sh "{{ PROJECT }}"
+project-source PATH:
+    @bash scripts/projects/source.sh "{{ PATH }}"
 
-# Renames in both places at once: the directory on the host, and the /workspaces name the
-# agents see. Renaming only one leaves the other pointing at a name that is gone, and
-# docker recreates a mount whose source is missing as an empty dir on the host.
+# OLD is below /workspaces, the way `resolve-project` prints it. A mount (groups/mesa,
+# projects/chezmoi) is renamed in both places at once: the directory on the host, and
+# the mount line. Renaming only one leaves the other pointing at a name that is gone,
+# and docker recreates a mount whose source is missing as an empty dir on the host.
+# Applying it is the caller's job, with `just up`. A path inside a mount
+# (groups/mesa/renovate) is moved on the host only, and exits 4: the mount shows the new
+# name at once, so no restart is needed.
 #
 # NEW is one directory name, not a path: the directory keeps its parent. Exits 2 on a bad
-# name, and 1 when OLD is not mounted, NEW already is, or the directories are not in the
-# state a rename needs. Applying it is the caller's job, with `just up`.
-# no-exit-message: those refusals are answers, not failed recipes. Keep the description
-# below it, just takes the last comment line as its `--list` text.
-# Rename a mounted project on the host and in /workspaces.
+# name, and 1 when OLD is not in a mount, the new mount name is taken, or the
+# directories are not in the state a rename needs.
+# no-exit-message: those refusals and the exit 4 are answers, not failed recipes. Keep
+# the description below it, just takes the last comment line as its `--list` text.
+# Rename a mount, or a repo in a group, on the host and in /workspaces.
 [group('projects')]
 [no-exit-message]
 rename-project OLD NEW:

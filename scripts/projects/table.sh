@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
-# The project mounts as a table, sorted by the group each one is mounted from, with the
-# state of each mount.
+# The group and project mounts as a table, with the state of each mount and the number
+# of repos the container sees in it.
 #
 # Usage: table.sh <container> [--group]
 #
-# --group prints each group as a heading with its project count, and the projects of
-# that group indented below it, instead of a GROUP column.
+# --group prints each mount as a heading, with the project keys in it indented below,
+# instead of one row per mount.
 #
 # list.sh reads the container, which is what the agents see. This reads the override,
-# which is what the next `just up` applies, and compares the two. The group is the
-# directory under ~/Repositories (the org), or the parent dir for a mount from outside it.
-# The states:
-#   mounted   in the override and under /workspaces
-#   pending   in the override, not under /workspaces yet: `just up` mounts it
+# which is what the next `just up` applies, and compares the two. The states:
+#   mounted   in the override and in the container
+#   pending   in the override, not in the container yet: `just up` mounts it
 #   missing   the host directory is gone, so compose would mount an empty dir
-#   unlisted  under /workspaces, not in the override: a removed mount or a plain dir
-# With the container down, every mount whose directory exists shows as pending.
+#   unlisted  in the container, not in the override: a removed mount
+# With the container down, every mount whose directory exists shows as pending, and
+# REPOS shows `-`.
 #
 # Run from the repository root via: just projects-table, or just projects-grouped
 set -euo pipefail
@@ -26,8 +25,8 @@ PROG="$(basename "$0" .sh)"
 
 container="${1?usage: $PROG <container> [--group]}"
 case "${2-}" in
-'' | --group) mode="${2-}" ;;
-*)
+  '' | --group) mode="${2-}" ;;
+  *)
     echo "$PROG: unknown flag '$2', expected --group" >&2
     exit 2
     ;;
@@ -36,62 +35,52 @@ esac
 # Shown in place of ${HOME}. Quoted, since a bare ~ in a substitution expands to $HOME
 tilde="~"
 
-# Empty when the container is down
-in_container="$(docker exec -u user "$container" ls /workspaces 2>/dev/null || true)"
+# Both empty when the container is down. find prints the mounts that exist, and fails
+# on a missing groups or projects dir, which is not an error here.
+in_container="$(docker exec -u user -w /workspaces "$container" \
+  find groups projects -mindepth 1 -maxdepth 1 2>/dev/null || true)"
+paths="$(bash "$(dirname "${BASH_SOURCE[0]}")/list.sh" "$container" --paths 2>/dev/null || true)"
 
 rows="$(
-    awk -F: '$2 ~ "^/workspaces/"' "$OVERRIDE" | while IFS= read -r line; do
-        src="$(line_source "$line")"
-        name="$(cut -d: -f2 <<<"$line")"
-        name="${name#/workspaces/}"
-        # shellcheck disable=SC2016  # matches the literal ${HOME} the override stores
-        case "$src" in
-        '${HOME}/Repositories/'*/*)
-            group="${src#'${HOME}/Repositories/'}"
-            group="${group%/*}"
-            ;;
-        *) group="$(dirname "$src")" ;;
-        esac
-        if [[ ! -d "$(from_compose_path "$src")" ]]; then
-            state=missing
-        elif grep -qxF "$name" <<<"$in_container"; then
-            state=mounted
-        else
-            state=pending
-        fi
-        printf '%s\t%s\t%s\t%s\n' "${group/#\$\{HOME\}/$tilde}" "$name" "$state" "${src/#\$\{HOME\}/$tilde}"
-    done
+  all_mounts | while IFS= read -r line; do
+    src="$(line_source "$line")"
+    dest="$(line_dest "$line")"
+    repos=-
+    if [[ ! -d "$(from_compose_path "$src")" ]]; then
+      state=missing
+    elif grep -qxF "$dest" <<<"$in_container"; then
+      state=mounted
+      repos="$(awk -v d="$dest" '$0 == d || index($0, d "/") == 1 { n++ } END { print n + 0 }' <<<"$paths")"
+    else
+      state=pending
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "${dest%%/*}" "${dest#*/}" "$state" "$repos" "${src/#\$\{HOME\}/$tilde}"
+  done
 )"
 
-# Dirs under /workspaces that no override line mounts
-while IFS= read -r name; do
-    [[ -z "$name" ]] && continue
-    cut -f2 <<<"$rows" | grep -qxF "$name" || rows+=$'\n'"(not in override)"$'\t'"$name"$'\t'"unlisted"$'\t'"-"
+# Mounts in the container that no override line has
+while IFS= read -r dest; do
+  [[ -z "$dest" ]] && continue
+  [[ -n "$(mount_lines "$dest")" ]] || rows+=$'\n'"${dest%%/*}"$'\t'"${dest#*/}"$'\t'unlisted$'\t'-$'\t'-
 done <<<"$in_container"
 
-rows="$(LC_ALL=C sort -t$'\t' -k1,1 -k2,2 <<<"$rows")"
+# Sorted on the dir names groups and projects, then shown as the kinds group and project
+rows="$(LC_ALL=C sort -t$'\t' -k1,1 -k2,2 <<<"$rows" | awk -F'\t' -v OFS='\t' 'NF { sub(/s$/, "", $1); print }')"
+[[ -n "$rows" ]] || exit 0
 
 if [[ -z "$mode" ]]; then
-    printf 'GROUP\tPROJECT\tSTATE\tSOURCE\n%s\n' "$rows" | column -t -s$'\t'
-    exit 0
+  printf 'KIND\tNAME\tSTATE\tREPOS\tSOURCE\n%s\n' "$rows" | column -t -s$'\t'
+  exit 0
 fi
 
-# Two passes: the first finds the column widths and the count per group, so every
-# group lines up with the others. The format is built with sprintf, since the BSD awk
-# on macOS has no `*` width.
-awk -F'\t' '
-{ row[NR] = $0; count[$1]++
-  if (length($2) > w2) w2 = length($2)
-  if (length($3) > w3) w3 = length($3) }
-END {
-  fmt = sprintf("  %%-%ds  %%-%ds  %%s\n", w2, w3)
-  for (n = 1; n <= NR; n++) {
-    split(row[n], f, "\t")
-    if (f[1] != prev) {
-      if (n > 1) print ""
-      printf "%s (%d)\n", f[1], count[f[1]]
-      prev = f[1]
-    }
-    printf fmt, f[2], f[3], f[4]
-  }
-}' <<<"$rows"
+first=true
+while IFS=$'\t' read -r kind name state repos src; do
+  [[ "$first" == true ]] || echo
+  first=false
+  if [[ "$repos" == - ]]; then
+    echo "$name ($kind, $state)  $src"
+  else
+    echo "$name ($kind, $state, repos: $repos)  $src"
+  fi
+  awk -v d="${kind}s/$name" 'index($0, d "/") == 1 || $0 == d { print "  " substr($0, index($0, "/") + 1) }' <<<"$paths"
+done <<<"$rows"
