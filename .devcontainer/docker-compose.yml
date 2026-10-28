@@ -20,6 +20,10 @@ services:
       NODE_OPTIONS: "--max-old-space-size=4096"
       CLAUDE_CONFIG_DIR: /home/user/.claude
       WORKSPACE_FOLDER: /workspaces/groups/agents/coding-agent-sandbox
+      # mise keeps its trust list in ~/.local/state, which a recreate wipes, so every
+      # mise.toml under /workspaces turned untrusted. The agents run any code in these
+      # repos anyway, so trusting them all protects nothing that was protected before.
+      MISE_TRUSTED_CONFIG_PATHS: /workspaces
       # pi binds its OAuth callback server to 127.0.0.1 by default, which the
       # published ports below cannot reach: Docker forwards to eth0, so the
       # connection is refused. Binding 0.0.0.0 lets the host browser complete
