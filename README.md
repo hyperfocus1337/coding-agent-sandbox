@@ -66,6 +66,8 @@ Run `just` with no arguments to list every recipe. The common ones:
 | `just pull`                    | Pull the prebuilt images from GHCR                               |
 | `just watchtower-update`       | One-shot Watchtower pull + recreate now                          |
 
+`stop`, `rm`, `restart`, `recreate` and `up` list the agent sessions running in the container and ask before they kill them. They ask nothing when no session runs, and `up` asks only when compose will recreate the container.
+
 ## What's inside
 
 The devcontainer is built from a layered stack of images (`base` → `node` → `tooling` → `python` → `agent`); the top `devcontainer-agent` image is the one that runs and ships the agent CLIs plus the developer tooling they shell out to.

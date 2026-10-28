@@ -37,6 +37,10 @@ default:
 # Container lifecycle
 # ──────────────────────────────────────────────────────────────────────────────
 
+# Each recipe that can kill the container runs confirm-kill.sh first, which lists the
+# agent sessions in it and asks. It stays silent when nothing runs, and `up` asks only
+# when compose will recreate. SANDBOX_CONFIRMED=1 skips it, for a caller that asked.
+
 # Start using docker compose by default.
 [group('lifecycle')]
 up: up-compose
@@ -48,24 +52,27 @@ up: up-compose
 # Restart the devcontainer so it comes back with the current compose config.
 [group('lifecycle')]
 restart:
-    @bash scripts/container/restart.sh {{ CONTAINER }}
+    @bash scripts/container/confirm-kill.sh {{ CONTAINER }} && SANDBOX_CONFIRMED=1 bash scripts/container/restart.sh {{ CONTAINER }}
 
 # `restart` above is enough when the compose config changed. This is the way to recycle
 # a container whose config did not, so compose would leave it alone.
 # Delete the container and start a fresh one, even when the compose config is unchanged.
 [group('lifecycle')]
 recreate:
+    @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     @docker rm -f {{ CONTAINER }} 2>/dev/null || true
     @just up
 
 # Stop the devcontainer.
 [group('lifecycle')]
 stop:
+    @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     docker stop {{ CONTAINER }}
 
 # Remove the devcontainer (stop and delete).
 [group('lifecycle')]
 rm:
+    @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     docker stop {{ CONTAINER }}
     docker rm {{ CONTAINER }}
 
@@ -74,6 +81,7 @@ rm:
 # Start the devcontainer with docker compose (what `up` calls).
 [group('lifecycle')]
 up-compose:
+    @bash scripts/container/confirm-kill.sh {{ CONTAINER }} {{ COMPOSE_FILES }}
     docker compose {{ COMPOSE_FILES }} up -d
 
 # Reuses the existing container, so it cannot apply a new mount. Use `restart` above
@@ -81,6 +89,7 @@ up-compose:
 # Restart the devcontainer with raw `docker compose restart` (no recreate).
 [group('lifecycle')]
 restart-compose:
+    @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     docker compose {{ COMPOSE_FILES }} restart
 
 # Start the devcontainer with the devcontainer CLI instead of compose.
