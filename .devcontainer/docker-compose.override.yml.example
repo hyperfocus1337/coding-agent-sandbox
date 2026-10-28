@@ -4,8 +4,10 @@
 # Compose merges this file with docker-compose.yml automatically when both sit in
 # the same directory. devcontainer.json also references both via dockerComposeFile.
 #
-# Each entry binds a host directory into /workspaces/<name> inside the container,
-# so the container can edit those sibling repos directly.
+# A group entry binds an org dir under ~/Repositories to /workspaces/groups/<org>, so
+# the container can edit every repo in it, also one cloned later. A project entry binds
+# one dir from outside that tree to /workspaces/projects/<name>. Add both kinds with
+# `just add-project`. See docs/guides/mounting-projects.md.
 
 services:
   sandbox:
@@ -33,6 +35,6 @@ services:
       # the host dir first: mkdir -p ~/.local/state/agent-changes/containers/coding-agent-sandbox-devcontainer
       - ${HOME}/.local/state/agent-changes/containers/coding-agent-sandbox-devcontainer:/home/user/.local/state/agent-changes
 
-      # Sibling repos to edit from inside the container.
-      - ${HOME}/Repositories/your-org/repo-a:/workspaces/repo-a:delegated
-      - ${HOME}/Repositories/your-org/repo-b:/workspaces/repo-b:delegated
+      # Groups and projects to edit from inside the container.
+      - ${HOME}/Repositories/your-org:/workspaces/groups/your-org:delegated
+      - ${HOME}/.local/share/chezmoi:/workspaces/projects/chezmoi:delegated

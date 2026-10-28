@@ -1,77 +1,110 @@
 # Mounting host projects into the devcontainer
 
-The devcontainer mounts your host repositories into `/workspaces` through bind mounts declared in [`.devcontainer/docker-compose.override.yml`](../../.devcontainer/docker-compose.override.yml). Each project is one line under `services.sandbox.volumes`:
+The devcontainer mounts your host repositories into `/workspaces` through bind mounts declared in [`.devcontainer/docker-compose.override.yml`](../../.devcontainer/docker-compose.override.yml). There are two kinds of mount, one line each under `services.sandbox.volumes`:
 
 ```yaml
-- ${HOME}/Repositories/agents/my-project:/workspaces/my-project:delegated
+# A group: an org dir under ~/Repositories, with every repo in it
+- ${HOME}/Repositories/mesa:/workspaces/groups/mesa:delegated
+# A project: one dir from outside ~/Repositories
+- ${HOME}/.local/share/chezmoi:/workspaces/projects/chezmoi:delegated
 ```
 
-The `:delegated` consistency flag lets the container's writes flush asynchronously instead of blocking on every fsync, a big win for node_modules-heavy or git-heavy repos on macOS/Windows (on Linux it is a no-op). See the header comment in the override file for the other modes.
+A new mount needs `just up`, which recreates the container and kills whatever runs inside it. A repo that you clone or create in a mounted group shows up in the container at once, with no restart. So mount the group, not each repo.
 
-## Adding a project
+The `:delegated` consistency flag lets the container's writes flush asynchronously instead of blocking on every fsync. This makes node_modules-heavy or git-heavy repos faster on macOS and Windows. On Linux it has no effect. See [Consistency flag](#consistency-flag) for the other modes.
+
+## Projects and keys
+
+A project is a git repo in a group mount, at any depth, or a project mount (a git repo or not). Each project has a key: its path below `groups/` or `projects/`.
+
+| Container path                                                             | Key                                                     |
+| -------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `/workspaces/groups/mesa/renovate`                                         | `mesa/renovate`                                         |
+| `/workspaces/groups/example/appsec-training/juice-shop/juice-shop-secured` | `example/appsec-training/juice-shop/juice-shop-secured` |
+| `/workspaces/projects/chezmoi`                                             | `chezmoi`                                               |
+
+`just projects` and `cas projects` list the keys. They read the container, which is what the agents see, so a mount that `just up` has not applied yet is not in the list. The search stops at a dir that has `.git`, so a submodule or a repo inside another repo is not a separate project. It skips `node_modules`, `.venv` and hidden dirs, and goes at most 4 levels below the group dir.
+
+## Naming a project
+
+`just claude`, `just codex`, `just cd` and the other agent recipes take a project name. `resolve-project` turns the name into the path below `/workspaces`. The name matches a key when, after some leading segments are dropped, the name starts with the end of the key. Anything after the key is kept as a subdir:
+
+| Name                           | Path                       |
+| ------------------------------ | -------------------------- |
+| `renovate`                     | `groups/mesa/renovate`     |
+| `mesa/renovate/src`            | `groups/mesa/renovate/src` |
+| `~/Repositories/mesa/renovate` | `groups/mesa/renovate`     |
+| `~/.local/share/chezmoi`       | `projects/chezmoi`         |
+
+The match that drops the fewest segments wins, then the match with the longest key end. So `gitlab/components/python` resolves to that repo, not to the repo `gitlab/gitlab` with `components/python` as subdir. When two repos still match equally, for example `dup` with the keys `a/dup` and `b/dup`, the recipe stops and lists both keys. Type more of the path, such as `a/dup`.
+
+A name that matches no key stops the recipe with one message. Without this check, the agent would start in `/workspaces`, on the whole tree.
+
+## Adding a mount
 
 Use the `add-project` recipe instead of editing the file by hand:
 
 ```bash
-just add-project agents/my-project
+just add-project mesa
 ```
 
-It appends the bind mount and prints how to apply it: `just up` recreates the container with the new path mounted, killing whatever runs inside it. `cas add` does the same but asks first, listing the Claude sessions the recreate would kill. The last path segment (`my-project`) becomes the `/workspaces` target.
+A relative path is under `~/Repositories`. A path under `~/Repositories` mounts its org dir as a group, so `mesa`, `mesa/renovate` and `~/Repositories/mesa/renovate` all add the same line. Any other absolute path mounts as a project, from where it lives, so `just add-project ~/.local/share/chezmoi` adds `/workspaces/projects/chezmoi`. Paths inside your home directory are written as `${HOME}/...`, which compose expands at `up` time, so the override works on other machines too.
 
-The `PROJECT` argument is a path under `~/Repositories`. All three forms normalize to the same entry, so you can tab-complete a full path and it still works:
+The recipe prints how to apply the mount: `just up`. `cas add` does the same, but asks first and lists the agent sessions that the restart kills.
+
+The recipe settles `.`, `..` and a trailing slash before it writes anything, and refuses a directory that does not exist. Both matter, because docker does not report them at `up` time: it creates a missing bind source as an empty directory on the host. The recipe also refuses `~/Repositories` itself.
+
+The recipe resolves a relative path against `~/Repositories`, not against your shell, so `just add-project .` names the tree and is refused. `cas add .` mounts the directory you are in: it resolves the path in your shell first.
+
+### Already visible
+
+When a mount in the override already holds the path, the recipe prints `already visible through /workspaces/<mount>`, writes nothing and exits 3. This is the usual result for a repo in a group that is already mounted. `cas add` reads exit 3 as "nothing to apply".
+
+`--dry-run` prints the mount that the recipe would add and writes nothing. It exits 3 in the same cases, so `cas add` can skip its restart question when there is nothing to add:
 
 ```bash
-just add-project agents/my-project
-just add-project ~/Repositories/agents/my-project
-just add-project /Users/you/Repositories/agents/my-project
+just add-project --dry-run mesa/renovate
 ```
 
-A relative path is taken as a repo under `~/Repositories`; an absolute path is mounted from where it lives, so `just add-project ~/.local/share/chezmoi` works too. Paths inside your home directory are written back as `${HOME}/...`, which compose expands at `up` time, so the override stays portable.
+Two project dirs with the same name from different places would share one `/workspaces/projects/<name>`. The recipe refuses the second one.
 
-The path is resolved and checked before anything is written, so `.`, `..` and a trailing slash all settle to one form, and a directory that does not exist is refused with `no such directory`. Both matter, because neither is an error at `up` time: docker creates a missing bind source as an empty directory on the host. `~/Repositories` itself is refused too, since mounting the whole tree over `/workspaces` makes docker create one empty directory there per sibling mount.
+## Renaming
 
-The recipe resolves a relative path against `~/Repositories`, not against your shell, so `just add-project .` names the tree and is refused. `cas add .` mounts the directory you are in: it resolves the path in your shell first, where the working directory is known.
+Renaming a dir on the host without its mount leaves the mount pointing at a path that is gone, and docker recreates it as an empty directory. `rename-project` takes the path below `/workspaces`, as `just resolve-project` prints it, and handles two cases:
 
-## Renaming a project
-
-Renaming a repo on the host without the mount leaves the mount pointing at a path that is gone, and docker recreates it as an empty directory. `rename-project` does both at once:
+- **A mount** (`groups/mesa`, `projects/chezmoi`): it moves the host dir and rewrites the mount line, with its indent and consistency flag. Apply it with `just up`.
+- **A repo inside a group** (`groups/mesa/renovate`): it moves the host dir only, and exits 4. The group mount shows the new name at once, so no restart is needed. An agent session that runs in the old dir loses its working dir.
 
 ```bash
-just rename-project my-project my-project-v2
+just rename-project groups/mesa/renovate renovate-v2
 ```
 
-`OLD` is the `/workspaces` name. `NEW` is one directory name, not a path: the directory keeps its parent, so `~/Repositories/agents/my-project` becomes `~/Repositories/agents/my-project-v2`. The mount line keeps its indent and its consistency flag. Apply it with `just up`, or use `cas rename`, which previews both paths, asks, and lists the Claude sessions the restart would kill.
-
-It refuses to act when `OLD` is not mounted, when `NEW` is already mounted, when the source is not a directory, or when the target name is taken on disk. Nothing is moved or rewritten in those cases.
+`NEW` is one directory name, not a path: the directory keeps its parent. The recipe refuses to act when no mount holds `OLD`, when the new mount name is already mounted, when the source is not a directory, or when the new name is taken on disk. Nothing is moved or rewritten in those cases. `cas rename` resolves the name, shows both paths and asks first.
 
 `project-source` answers the read-only half of the same question:
 
 ```bash
-just project-source my-project
+just project-source groups/mesa/renovate
 ```
 
-It prints the host directory the mount comes from, with `${HOME}` expanded. The source is not always named after the project: `chezmoi` is mounted from `~/.local/share/chezmoi`, so renaming that project moves chezmoi's own source directory.
+It prints the host directory, with `${HOME}` expanded. The source is not always named after the mount: `projects/chezmoi` comes from `~/.local/share/chezmoi`.
 
 ## Consistency flag
 
-`:delegated` is the default. Override it with a second argument when a project needs stricter host/container consistency:
+`:delegated` is the default. Give a second argument when a mount needs stricter host and container consistency:
 
 ```bash
-just add-project folder-path/project-path cached
+just add-project mesa cached
 ```
 
 Modes: `consistent` (default docker behavior, slow), `cached` (host authoritative), `delegated` (container authoritative).
 
-## Dedup
-
-Re-running `add-project` for a path that is already mounted with the same consistency flag prints `already mounted: <project>`, skips the append and exits 3, which is how `cas add` knows there is nothing to apply. The check keys on the full line, so re-adding the same project with a different consistency flag will append a second entry (change the existing line by hand if that is not what you want). `rename-project` refuses a project in that state, since it cannot tell which of the two lines to rewrite.
-
 ## Where the logic lives
 
-The recipes are one line each in the [`Justfile`](../../Justfile). They run the scripts in [`scripts/projects/`](../../scripts/projects), which are also runnable on their own. `lib.sh` there holds the override path and the mount line format, so a change to the line shape is one edit that the three mount editors follow.
+The recipes are one line each in the [`Justfile`](../../Justfile). They run the scripts in [`scripts/projects/`](../../scripts/projects), which you can also run on their own. `lib.sh` there holds the override path and the mount line format, so a change to the line is one edit that the mount editors follow. [`scripts/test/projects.py`](../../scripts/test/projects.py) tests all of them without Docker.
 
-Two more scripts in that folder answer questions about the mounts instead of changing them, and both `just` and `cas` call them:
+Three scripts read the mounts instead of changing them, and both `just` and `cas` call them:
 
-- `list.sh`, behind `just projects` and `cas projects`, lists the directories under `/workspaces` in the container. That is what the agents see, so a mount added since the container was created is in the override and not in the listing.
-- `table.sh`, behind `just projects-table`, shows each mount in the override as a table row: its group (the org directory under `~/Repositories`), its name, its state, and its host directory. The state compares the override with the container: `mounted`, `pending` (`just up` applies it), `missing` (the host directory is gone), or `unlisted` (a directory under `/workspaces` that no override line mounts). Behind `just projects-grouped`, it gets `--group` and prints each group as a heading with its project count, and the projects of that group below it.
-- `resolve.sh`, behind `just resolve-project`, turns a project name into its path under `/workspaces` and refuses a name that is not mounted. `just claude`, `just codex` and `just cd` resolve their argument through it, so an unmounted name is one message instead of an agent running in `/workspaces` on the whole tree. `cas` passes `cas` as the second argument, which is what makes the refusal name `cas projects` instead of `just projects`.
+- `list.sh`, behind `just projects` and `cas projects`, lists the project keys in the container. `--paths` prints the paths below `/workspaces` instead.
+- `table.sh`, behind `just projects-table`, shows each mount in the override as a row: its kind (group or project), name, state, repo count and host directory. The state compares the override with the container: `mounted`, `pending` (`just up` applies it), `missing` (the host directory is gone), or `unlisted` (in the container, but no override line mounts it). Behind `just projects-grouped`, it prints each mount as a heading, with its project keys below it.
+- `resolve.sh`, behind `just resolve-project`, applies the rules in [Naming a project](#naming-a-project). `cas` passes `cas` as the second argument, so the refusal names `cas projects` instead of `just projects`.
