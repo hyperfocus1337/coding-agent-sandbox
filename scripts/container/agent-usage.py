@@ -45,7 +45,14 @@ def kind(comm, args):
     # this script in its command line, so the patterns above would match it as claude.
     if __doc__ in args:
         return None
-    return next((name for name, pattern in AGENTS.items() if re.search(pattern, comm) or re.search(pattern, args)), None)
+    return next(
+        (
+            name
+            for name, pattern in AGENTS.items()
+            if re.search(pattern, comm) or re.search(pattern, args)
+        ),
+        None,
+    )
 
 
 # --- Process table ---
@@ -57,7 +64,13 @@ def processes():
             continue
         try:
             stat = (entry / "stat").read_text()
-            args = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+            args = (
+                (entry / "cmdline")
+                .read_bytes()
+                .replace(b"\0", b" ")
+                .decode(errors="replace")
+                .strip()
+            )
         except OSError:
             continue  # exited while we read it
         # comm is in parentheses and can hold spaces or parentheses itself
@@ -66,7 +79,13 @@ def processes():
         if state == "Z":
             continue  # a zombie holds no memory and uses no CPU
         # rest starts at field 5 of proc_pid_stat(5): utime is 14, stime 15, starttime 22
-        table[int(entry.name)] = (int(ppid), comm, args, int(rest[9]) + int(rest[10]), int(rest[17]))
+        table[int(entry.name)] = (
+            int(ppid),
+            comm,
+            args,
+            int(rest[9]) + int(rest[10]),
+            int(rest[17]),
+        )
     return table
 
 
@@ -104,7 +123,9 @@ def memory(pid):
     except OSError:
         pass
     try:
-        return int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+        return int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf(
+            "SC_PAGE_SIZE"
+        )
     except OSError:
         return 0
 
@@ -115,15 +136,26 @@ def memory(pid):
 def vm_busy(stat):
     """CPU ticks the VM has spent busy since boot, from the text of /proc/stat. guest
     and guest_nice are left out: user and nice already hold them."""
-    user, nice, system, _idle, _iowait, irq, softirq, steal = map(int, stat.split()[1:9])
+    user, nice, system, _idle, _iowait, irq, softirq, steal = map(
+        int, stat.split()[1:9]
+    )
     return user + nice + system + irq + softirq + steal
 
 
 def vm_memory(meminfo):
     """Used memory in bytes from the text of /proc/meminfo, with the same formula as
     htop: page cache and reclaimable kernel caches are not used, shared memory is."""
-    kib = {key: int(value.split()[0]) for key, value in (line.split(":") for line in meminfo.splitlines())}
-    free = kib["MemFree"] + kib["Buffers"] + kib["Cached"] + kib["SReclaimable"] - kib["Shmem"]
+    kib = {
+        key: int(value.split()[0])
+        for key, value in (line.split(":") for line in meminfo.splitlines())
+    }
+    free = (
+        kib["MemFree"]
+        + kib["Buffers"]
+        + kib["Cached"]
+        + kib["SReclaimable"]
+        - kib["Shmem"]
+    )
     return (kib["MemTotal"] - free) * 1024
 
 
@@ -175,7 +207,9 @@ def first_prompts(session_ids):
     for line in lines:
         if any(session_id in line for session_id in session_ids - prompts.keys()):
             record = json.loads(line)
-            prompts.setdefault(record.get("sessionId"), record.get("display", "").split("\n")[0])
+            prompts.setdefault(
+                record.get("sessionId"), record.get("display", "").split("\n")[0]
+            )
     return prompts
 
 
@@ -205,7 +239,10 @@ def sample(interval):
     table = processes()
     vm_after = vm_busy(Path("/proc/stat").read_text())
     hz = os.sysconf("SC_CLK_TCK")
-    cpu = {p: max(row[3] - before.get(p, 0), 0) / hz / interval * 100 for p, row in table.items()}
+    cpu = {
+        p: max(row[3] - before.get(p, 0), 0) / hz / interval * 100
+        for p, row in table.items()
+    }
     mem = {p: memory(p) for p in table}
     return table, cpu, mem, (vm_after - vm_before) / hz / interval * 100
 
@@ -223,7 +260,9 @@ def totals_view(interval):
     in_agents = set()
     for name, pids in agent_trees(table).values():
         in_agents.update(pids)
-        totals[name] = [totals[name][0] + 1] + [a + b for a, b in zip(totals[name][1:], usage(pids))]
+        totals[name] = [totals[name][0] + 1] + [
+            a + b for a, b in zip(totals[name][1:], usage(pids))
+        ]
     agents = [sum(col) for col in zip(*totals.values())] or [0, 0, 0.0, 0]
     system = [""] + usage([p for p in table if p not in in_agents])
     container = [""] + usage(list(table))
@@ -243,9 +282,15 @@ def totals_view(interval):
     row("system", *system)
     row("container", *container)
     row("vm", *vm)
-    print(f"\nCPU: share of one core over {interval:.0f} s ({os.cpu_count()} cores). Memory: PSS, vm: used as in htop.")
-    print("agents: each agent with all its child processes. system: PID 1, the shells docker exec starts, this monitor.")
-    print("vm: the whole Docker VM, as in the htop header: the kernel, the Docker daemon, all containers.")
+    print(
+        f"\nCPU: share of one core over {interval:.0f} s ({os.cpu_count()} cores). Memory: PSS, vm: used as in htop."
+    )
+    print(
+        "agents: each agent with all its child processes. system: PID 1, the shells docker exec starts, this monitor."
+    )
+    print(
+        "vm: the whole Docker VM, as in the htop header: the kernel, the Docker daemon, all containers."
+    )
 
 
 def session_rows(table, cpu, mem, now, uptime, hz):
@@ -262,19 +307,25 @@ def session_rows(table, cpu, mem, now, uptime, hz):
         status = session.get("status", "")
         if status and "statusUpdatedAt" in session:
             status += " " + age(now - session["statusUpdatedAt"] / 1000)
-        rows.append([
-            name,
-            root,
-            cwd.removeprefix("/workspaces/"),
-            session.get("name", ""),
-            status,
-            # The VM clock stops while the host sleeps, so /proc ages run short. Claude
-            # records its start in wall-clock time, which is what the user counts in.
-            now - session["startedAt"] / 1000 if "startedAt" in session else uptime - start / hz,
-            sum(cpu[p] for p in pids),
-            sum(mem[p] for p in pids),
-            session.get("sessionId", ""),
-        ])
+        rows.append(
+            [
+                name,
+                root,
+                cwd.removeprefix("/workspaces/groups/").removeprefix(
+                    "/workspaces/projects/"
+                ),
+                session.get("name", ""),
+                status,
+                # The VM clock stops while the host sleeps, so /proc ages run short. Claude
+                # records its start in wall-clock time, which is what the user counts in.
+                now - session["startedAt"] / 1000
+                if "startedAt" in session
+                else uptime - start / hz,
+                sum(cpu[p] for p in pids),
+                sum(mem[p] for p in pids),
+                session.get("sessionId", ""),
+            ]
+        )
     rows.sort(key=lambda r: (r[2], -r[5]))
     ids = {r[8] for r in rows if r[8]}
     titles = {i: title(i) for i in ids}
@@ -292,10 +343,30 @@ def sessions_view(interval):
     # after it stay in place. An agent without a session index has no name, so its
     # project stands in for one.
     cells = [
-        [clip(about, 40) or "-", name or project, agent, status or "-", age(up), f"{c:.1f}%", size(m), str(pid), project]
+        [
+            clip(about, 40) or "-",
+            name or project,
+            agent,
+            status or "-",
+            age(up),
+            f"{c:.1f}%",
+            size(m),
+            str(pid),
+            project,
+        ]
         for agent, pid, project, name, status, up, c, m, about in rows
     ]
-    header = ["ABOUT", "NAME", "AGENT", "STATUS", "UP", "CPU", "MEMORY", "PID", "PROJECT"]
+    header = [
+        "ABOUT",
+        "NAME",
+        "AGENT",
+        "STATUS",
+        "UP",
+        "CPU",
+        "MEMORY",
+        "PID",
+        "PROJECT",
+    ]
     right = {"PID", "UP", "CPU", "MEMORY"}
     widths = [max(len(c[i]) for c in [header, *cells]) for i in range(len(header))]
     # watch sets COLUMNS, so the last column is cut to the terminal instead of wrapping
@@ -303,7 +374,8 @@ def sessions_view(interval):
 
     def line(values):
         text = "  ".join(
-            v.rjust(w) if h in right else v.ljust(w) for h, v, w in zip(header, values, widths)
+            v.rjust(w) if h in right else v.ljust(w)
+            for h, v, w in zip(header, values, widths)
         )
         return text.rstrip()[:columns]
 
@@ -311,8 +383,12 @@ def sessions_view(interval):
     for c in cells:
         print(line(c))
     busy = sum(r[4].startswith("busy") for r in rows)
-    print(f"\n{len(rows)} sessions, {busy} busy. CPU: share of one core over {interval:.0f} s. Memory: PSS.")
-    print("Each row counts the agent with all its child processes. Session ids to resume: just sessions")
+    print(
+        f"\n{len(rows)} sessions, {busy} busy. CPU: share of one core over {interval:.0f} s. Memory: PSS."
+    )
+    print(
+        "Each row counts the agent with all its child processes. Session ids to resume: just sessions"
+    )
 
 
 # --- Command-line entry point ---

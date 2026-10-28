@@ -14,13 +14,17 @@ assert spec and spec.loader
 usage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(usage)
 
-GEMINI = "node /usr/local/share/npm-global/node_modules/@google/gemini-cli/bundle/gemini.js"
+GEMINI = (
+    "node /usr/local/share/npm-global/node_modules/@google/gemini-cli/bundle/gemini.js"
+)
 CODEX = "node /usr/local/share/npm-global/node_modules/@openai/codex/bin/codex.js"
 
 
 class AgentUsageTests(unittest.TestCase):
     def test_kind(self):
-        self.assertEqual(usage.kind("claude", "claude --dangerously-skip-permissions"), "claude")
+        self.assertEqual(
+            usage.kind("claude", "claude --dangerously-skip-permissions"), "claude"
+        )
         self.assertEqual(usage.kind("node-MainThread", GEMINI), "gemini")
         self.assertEqual(usage.kind("opencode.exe", "/x/opencode.exe"), "opencode")
         self.assertEqual(usage.kind("pi", "pi"), "pi")
@@ -39,7 +43,9 @@ class AgentUsageTests(unittest.TestCase):
             "MemTotal:        8000 kB\nMemFree:         5000 kB\nBuffers:          100 kB\n"
             "Cached:           600 kB\nSReclaimable:     200 kB\nShmem:             50 kB\n"
         )
-        self.assertEqual(usage.vm_memory(meminfo), (8000 - 5000 - 100 - 600 - 200 + 50) * 1024)
+        self.assertEqual(
+            usage.vm_memory(meminfo), (8000 - 5000 - 100 - 600 - 200 + 50) * 1024
+        )
 
     def test_trees(self):
         # pid: (ppid, comm, args, ticks)
@@ -53,7 +59,10 @@ class AgentUsageTests(unittest.TestCase):
             21: (20, "codex", "codex", 0),
         }
         self.assertEqual(
-            {root: (name, sorted(pids)) for root, (name, pids) in usage.agent_trees(table).items()},
+            {
+                root: (name, sorted(pids))
+                for root, (name, pids) in usage.agent_trees(table).items()
+            },
             {11: ("claude", [11, 12, 13]), 20: ("codex", [20, 21])},
         )
 
@@ -63,10 +72,15 @@ class AgentUsageTests(unittest.TestCase):
             pass
         ticks = usage.processes()[os.getpid()][3]
         times = os.times()
-        self.assertAlmostEqual(ticks / os.sysconf("SC_CLK_TCK"), times.user + times.system, delta=0.05)
+        self.assertAlmostEqual(
+            ticks / os.sysconf("SC_CLK_TCK"), times.user + times.system, delta=0.05
+        )
 
     def test_age(self):
-        self.assertEqual([usage.age(s) for s in (-1, 59, 60, 3599, 3660, 90000)], ["0s", "59s", "1m", "59m", "1h01m", "1d01h"])
+        self.assertEqual(
+            [usage.age(s) for s in (-1, 59, 60, 3599, 3660, 90000)],
+            ["0s", "59s", "1m", "59m", "1h01m", "1d01h"],
+        )
 
     def test_clip(self):
         self.assertEqual(usage.clip("abc", 3), "abc")
@@ -76,16 +90,38 @@ class AgentUsageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             usage.CLAUDE_DIR = Path(tmp)
             (usage.CLAUDE_DIR / "sessions").mkdir()
-            (usage.CLAUDE_DIR / "projects" / "-workspaces-a").mkdir(parents=True)
+            (usage.CLAUDE_DIR / "projects" / "-workspaces-groups-org-a").mkdir(
+                parents=True
+            )
 
             def session(pid, start, sid, **rest):
                 record = {"pid": pid, "procStart": str(start), "sessionId": sid, **rest}
-                (usage.CLAUDE_DIR / "sessions" / f"{pid}.json").write_text(json.dumps(record))
+                (usage.CLAUDE_DIR / "sessions" / f"{pid}.json").write_text(
+                    json.dumps(record)
+                )
 
-            session(11, 500, "s1", cwd="/workspaces/a", name="a-01", status="idle", statusUpdatedAt=40_000, startedAt=10_000)
-            session(21, 700, "s2", cwd="/workspaces/a/src", name="a-02", status="busy")
+            session(
+                11,
+                500,
+                "s1",
+                cwd="/workspaces/groups/org/a",
+                name="a-01",
+                status="idle",
+                statusUpdatedAt=40_000,
+                startedAt=10_000,
+            )
+            session(
+                21,
+                700,
+                "s2",
+                cwd="/workspaces/projects/notes/src",
+                name="a-02",
+                status="busy",
+            )
             session(31, 1, "stale", name="old")  # a reused pid: the start time differs
-            (usage.CLAUDE_DIR / "projects" / "-workspaces-a" / "s1.jsonl").write_text(
+            (
+                usage.CLAUDE_DIR / "projects" / "-workspaces-groups-org-a" / "s1.jsonl"
+            ).write_text(
                 '{"type":"ai-title","aiTitle":"First"}\n{"type":"user"}\n'
                 '{"type":"custom-title","customTitle":"Renamed"}\n{"type":"ai-title","aiTitle":"Later"}\n'
             )
@@ -104,11 +140,19 @@ class AgentUsageTests(unittest.TestCase):
             rows = usage.session_rows(table, cpu, mem, now=100.0, uptime=20.0, hz=100)
         by_pid = {r[1]: r for r in rows}
         # startedAt is wall-clock, so it wins over the /proc age (20 - 500 / 100 = 15)
-        self.assertEqual(by_pid[11], ["claude", 11, "a", "a-01", "idle 1m", 90.0, 3.0, 150, "Renamed"])
-        self.assertEqual(by_pid[21], ["claude", 21, "a/src", "a-02", "busy", 13.0, 0.5, 10, "hello"])
-        self.assertEqual(by_pid[31][3:5], ["", ""])  # no session index, so no name or status
+        self.assertEqual(
+            by_pid[11],
+            ["claude", 11, "org/a", "a-01", "idle 1m", 90.0, 3.0, 150, "Renamed"],
+        )
+        self.assertEqual(
+            by_pid[21],
+            ["claude", 21, "notes/src", "a-02", "busy", 13.0, 0.5, 10, "hello"],
+        )
+        self.assertEqual(
+            by_pid[31][3:5], ["", ""]
+        )  # no session index, so no name or status
         claude = [r[1] for r in rows if r[0] == "claude"]
-        self.assertEqual(claude, [11, 21])  # by project, oldest first
+        self.assertEqual(claude, [21, 11])  # by project key, oldest first
 
 
 if __name__ == "__main__":
