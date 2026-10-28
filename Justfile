@@ -92,6 +92,13 @@ restart-compose:
     @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     docker compose {{ COMPOSE_FILES }} restart
 
+# cas runs this when its own check finds no Claude session, so a pi, Codex or Oh My Pi
+# session still gets a question before cas passes SANDBOX_CONFIRMED=1 to a recipe.
+[private]
+[no-exit-message]
+confirm-kill:
+    @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
+
 # Start the devcontainer with the devcontainer CLI instead of compose.
 [group('lifecycle')]
 up-dev:
