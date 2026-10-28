@@ -2,3 +2,6 @@
 docs/host
 .ruff_cache
 __pycache__
+
+# Git worktrees of this repo, kept out of the folder cas runs from
+.claude/worktrees/
