@@ -87,6 +87,14 @@ class GuardTests(unittest.TestCase):
     def test_no_terminal_answer_stops(self):
         self.assertEqual(self.run_guard().returncode, 1)
 
+    def test_list_prints_without_asking(self):
+        result = self.run_guard("--list")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(
+            result.stdout, "  coding-agent-config: pi\n  chezmoi: claude\n"
+        )
+        self.assertEqual(self.run_guard("--list", STUB_PS="").stdout, "")
+
     def test_silent_without_sessions(self):
         result = self.run_guard(STUB_PS="")
         self.assertEqual((result.returncode, result.stderr), (0, ""))
