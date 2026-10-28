@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Resolve a project name to the path it names under /workspaces, and stop it there when
-# nothing under it is mounted.
+# no mounted project matches.
 #
 # Usage: resolve.sh <container> <target> [<cli>]
 #
-# The agent recipes do `cd <project>` inside the container. A name that is not mounted
+# The agent recipes do `cd <path>` inside the container. A name that is not mounted
 # fails that cd, and the agent then runs in /workspaces, on the whole tree instead of
 # the project. Checking first turns that into one message.
 #
@@ -12,17 +12,17 @@
 # two have different names for the same two commands, so this is the one place that
 # knows both.
 #
-# add-project mounts the last path segment, so `org/repo` is mounted as
-# /workspaces/repo. The same forms are taken here, by dropping leading segments until
-# one is a mount: the org dir in `org/repo`, and the whole ~/Repositories prefix in an
-# absolute path. So a path that add-project accepts is a path the agents accept.
-# Anything after the mount is kept, so `org/repo/src` resolves to `repo/src`.
+# A project key is the path below groups/ or projects/, such as mesa/renovate. The
+# target matches a key when, after some leading segments are dropped, it starts with the
+# end of that key. So `renovate`, `mesa/renovate/src` and ~/Repositories/mesa/renovate
+# all match mesa/renovate, and anything after the key is kept: `renovate/src` resolves
+# to groups/mesa/renovate/src. The fewest dropped segments win, then the longest
+# matched end: gitlab/components/python matches the key of that name, not the key
+# gitlab/gitlab with components/python as subdir. Two keys that are still level are an
+# error that lists both, so the user can type more of the path.
 #
-# The leftmost mount wins, so a project named like an org dir still resolves to the path
-# that was typed.
-#
-# Prints the resolved path. Exits 1 when no segment is mounted, or when the listing
-# could not be read.
+# Prints the resolved path, relative to /workspaces. Exits 1 when no key matches, when
+# the match is ambiguous, or when the listing could not be read.
 #
 # Run from the repository root via: just resolve-project <target>
 set -euo pipefail
@@ -33,33 +33,62 @@ target="${2?$usage}"
 # The backticks quote a command for the reader, so the hints stay single-quoted
 # shellcheck disable=SC2016
 if [[ "${3-just}" == cas ]]; then
-    prog=cas
-    hint='Run `cas projects` to see the mounted projects, or `cas add <path>` to mount this one.'
+  prog=cas
+  hint='Run `cas projects` to see the projects, or `cas add <path>` to mount it.'
 else
-    prog=resolve-project
-    hint='Run `just projects` to see the mounted projects, or `just add-project <path>` to mount this one.'
+  prog=resolve-project
+  hint='Run `just projects` to see the projects, or `just add-project <path>` to mount it.'
 fi
 
 # `.` is /workspaces itself, which is the container WORKDIR. `just resume-session` lands
 # there on purpose: resuming by id ignores the cwd.
 if [[ "$target" == "." ]]; then
-    echo .
-    exit
+  echo .
+  exit
 fi
 
-projects="$(bash "$(dirname "${BASH_SOURCE[0]}")/list.sh" "$container")"
+paths="$(bash "$(dirname "${BASH_SOURCE[0]}")/list.sh" "$container" --paths)"
 # Leading and trailing slashes carry no segment
 rest="${target#/}"
 rest="${rest%/}"
 while [[ -n "$rest" ]]; do
-    # Compared whole against a line of the listing, so a name that contains a regex
-    # character still matches itself and nothing else
-    if printf '%s\n' "$projects" | grep -qxF -- "${rest%%/*}"; then
-        printf '%s\n' "$rest"
-        exit
-    fi
-    [[ "$rest" == */* ]] || break
-    rest="${rest#*/}"
+  keys=()
+  resolved=()
+  longest=0
+  while IFS= read -r path; do
+    [[ -n "$path" ]] || continue
+    key="${path#*/}"
+    # Try the key, then each shorter end of it. The quotes make the end a literal string,
+    # so a name with a glob character still matches only itself.
+    end="$key"
+    while true; do
+      if [[ "$rest" == "$end" || "$rest" == "$end"/* ]]; then
+        if ((${#end} > longest)); then
+          keys=()
+          resolved=()
+          longest=${#end}
+        fi
+        if ((${#end} == longest)); then
+          keys+=("$key")
+          resolved+=("${path%"$end"}$rest")
+        fi
+        break
+      fi
+      [[ "$end" == */* ]] || break
+      end="${end#*/}"
+    done
+  done <<<"$paths"
+  if ((${#keys[@]} == 1)); then
+    printf '%s\n' "${resolved[0]}"
+    exit
+  elif ((${#keys[@]} > 1)); then
+    echo "$prog: '$target' matches more than one project:" >&2
+    printf '  %s\n' "${keys[@]}" >&2
+    echo "Type more of the path, for example '${keys[0]}'." >&2
+    exit 1
+  fi
+  [[ "$rest" == */* ]] || break
+  rest="${rest#*/}"
 done
 
 echo "$prog: '$target' is not mounted in the container" >&2

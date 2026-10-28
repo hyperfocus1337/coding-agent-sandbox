@@ -373,9 +373,10 @@ update:
 # /workspaces in the container. The first four recipes read the mounts, the last three
 # change them. See docs/guides/mounting-projects.md.
 
-# The mounted projects are the dirs under /workspaces in the container, which is what
-# the agents see. A mount added since the container was created is in the override and
-# not there yet.
+# The projects are the git repos in the group mounts, at any depth, and the project
+# mounts, read from the container, which is what the agents see. Each line is a key:
+# the path below groups/ or projects/, such as mesa/renovate. A mount added since the
+# container was created is in the override and not there yet.
 # List the mounted projects.
 [group('projects')]
 projects:
@@ -396,9 +397,10 @@ projects-grouped:
     @bash scripts/projects/table.sh {{ CONTAINER }} --group
 
 # Used by `claude`, `codex` and `cd` above, so an unmounted name is one message instead
-# of an agent running in /workspaces on the whole tree. `org/repo` and
-# ~/Repositories/org/repo both resolve to the mount `repo`, and anything after it is
-# kept, so `org/repo/src` resolves to `repo/src`.
+# of an agent running in /workspaces on the whole tree. `repo`, `org/repo` and
+# ~/Repositories/org/repo all resolve to groups/org/repo, and anything after the repo is
+# kept, so `repo/src` resolves to groups/org/repo/src. A name that two repos share is an
+# error that lists both keys.
 #
 # CLI names the front end the refusal points at, since cas has its own names for the
 # listing and the mount command. cas passes `cas`.

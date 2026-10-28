@@ -8,14 +8,16 @@ python3 scripts/test/confirm-kill.py
 python3 scripts/test/exec.py
 python3 scripts/test/pi-cmux.py
 node scripts/test/pi-cmux-naming.mjs
+python3 scripts/test/resolve.py
 python3 scripts/test/transcript.py
 ```
 
-| File                 | Tests                          |
-| -------------------- | ------------------------------ |
-| `agent-usage.py`     | `../container/agent-usage.py`  |
-| `confirm-kill.py`    | `../container/confirm-kill.sh` |
-| `exec.py`            | `../agents/exec.sh`            |
-| `pi-cmux.py`         | `../cmux/pi-cmux.py`           |
-| `pi-cmux-naming.mjs` | `../cmux/pi-cmux-naming.ts`    |
-| `transcript.py`      | `../agents/transcript.py`      |
+| File                 | Tests                                           |
+| -------------------- | ----------------------------------------------- |
+| `agent-usage.py`     | `../container/agent-usage.py`                   |
+| `confirm-kill.py`    | `../container/confirm-kill.sh`                  |
+| `exec.py`            | `../agents/exec.sh`                             |
+| `pi-cmux.py`         | `../cmux/pi-cmux.py`                            |
+| `pi-cmux-naming.mjs` | `../cmux/pi-cmux-naming.ts`                     |
+| `resolve.py`         | `../projects/resolve.sh`, `../projects/list.sh` |
+| `transcript.py`      | `../agents/transcript.py`                       |
