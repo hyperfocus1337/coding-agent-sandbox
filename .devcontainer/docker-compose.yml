@@ -68,6 +68,7 @@ services:
       # ~/.agents/skills is the cross-agent skills dir pi reads, not pi's own config.
       - coding-agent-sandbox-agents-config:/home/user/.agents
       - coding-agent-sandbox-ccstatusline-config:/home/user/.config/ccstatusline
+      - coding-agent-sandbox-backups:/home/user/backups
       # Everything else under ~/.config (opencode, mimeapps.list, ...). The nested
       # glab-cli and ccstatusline volumes above still mount over their subdirs.
       # The image keeps no config of its own here (fish and nvim load from /etc),
@@ -132,6 +133,8 @@ volumes:
   coding-agent-sandbox-ccstatusline-config:
     external: true
   coding-agent-sandbox-xdg-config:
+    external: true
+  coding-agent-sandbox-backups:
     external: true
 
 networks:
