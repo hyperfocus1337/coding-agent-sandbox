@@ -8,6 +8,12 @@
 
 The `cmux-state` user extension from `coding-agent-config` publishes `idle`, `running`, or `closed` into that file. The bridge checks it once per second through a separate, noninteractive `docker exec`. It accepts only these three states, validates the host pane IDs as UUIDs, and sends cmux's `set_agent_lifecycle` and `set_status` socket commands scoped to the launching workspace and surface. The status key is `pi_sandbox`, not `pi`: cmux answers `OK` to `set_status pi`, but does not store the entry, because its own Pi integration keeps that key. The container gets no host socket, socket password, or pane-routing controls.
 
+## Sleep prevention
+
+On a macOS host, the bridge keeps the Mac awake while Pi works. When it reads `running`, it starts `/usr/bin/caffeinate -i -w <bridge PID>` on the host. When it reads `idle` or `closed`, and during cleanup, it stops that process. The `-w` flag also ends `caffeinate` when the bridge exits without cleanup, for example after `SIGKILL`. Pi inside the container cannot do this itself: a Linux container cannot hold a macOS sleep assertion.
+
+The `-i` flag prevents idle system sleep only. The display can turn off, and lid-close sleep still occurs. The hold starts up to one second after the task starts, because the bridge samples the state once per second. Retries and queued work keep the hold, because `cmux-state` writes `idle` only after Pi settles. Outside cmux there is no state channel, so there is no sleep prevention. See `docs/runtime/macos-sleep.md` in `coding-agent-config` for manual `caffeinate` use.
+
 ## Session-to-surface mapping
 
 The explicitly loaded naming extension publishes the Pi session UUID in its result file, even when AI naming is disabled. The host worker reads this identity every five seconds and writes a private mapping under `${XDG_STATE_HOME:-~/.local/state}/agent-cmux/`. The host supplies the container name and cmux surface UUID; the container cannot select either value. No transcript or title is stored in the mapping.
@@ -42,4 +48,4 @@ Run from the sandbox repository root:
 python3 scripts/test/pi-cmux.py
 ```
 
-The checks cover the Unix socket protocol, workspace/surface routing, password authentication, state filtering, duplicate states, timeout recovery, deferred warnings, cleanup, session mapping validation and expiry records, naming permissions, title validation, and the non-cmux launch path. A live cmux test must run on the host. See [maintenance and removal](maintenance.md) for the replacement checklist.
+The checks cover the Unix socket protocol, workspace/surface routing, password authentication, state filtering, duplicate states, timeout recovery, deferred warnings, cleanup, session mapping validation and expiry records, naming permissions, title validation, the sleep hold for each state, and the non-cmux launch path. On macOS, one check also starts a real `caffeinate` and reads its assertion from `pmset -g assertions`. A live cmux test must run on the host. See [maintenance and removal](maintenance.md) for the replacement checklist.

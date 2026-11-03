@@ -7,6 +7,7 @@
 # Target validation
 # Socket publishing
 # AI naming channel
+# Sleep prevention
 # Container lifecycle
 # Command-line entry point
 
@@ -234,6 +235,20 @@ def naming_worker(destination, docker, directory, stop):
             mapping.with_suffix(".tmp").unlink(missing_ok=True)
 
 
+# --- Sleep prevention ---
+def hold_awake(hold, state):
+    """Hold a host idle-sleep assertion while Pi runs. Returns the caffeinate process."""
+    if state == "running" and sys.platform == "darwin":
+        if hold is not None and hold.poll() is None:
+            return hold
+        # -w ends caffeinate with this bridge, also when a SIGKILL skips the cleanup.
+        return subprocess.Popen(["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())])
+    if hold is not None:
+        hold.terminate()
+        hold.wait()
+    return None
+
+
 # --- Container lifecycle ---
 def hang_up(*_):
     # A closed terminal sends SIGHUP, which would end Python before the cleanup in run().
@@ -263,6 +278,7 @@ def run(container, command):
     ):
         raise ValueError("Invalid temporary directory from docker exec")
     child = None
+    hold = None
     previous = None
     bridge_error = None
     started = time.monotonic()
@@ -291,6 +307,8 @@ def run(container, command):
                 )
                 state = result.stdout.decode(errors="replace").strip()
                 if result.returncode == 0 and state in {"running", "idle", "closed"}:
+                    # Before publish: sleep prevention must not depend on the cmux socket.
+                    hold = hold_awake(hold, state)
                     if state != previous:
                         publish(destination, state)
                         previous = state
@@ -314,6 +332,7 @@ def run(container, command):
         return exit_code
     finally:
         naming_stop.set()
+        hold_awake(hold, "closed")
         if child is not None and child.poll() is None:
             child.terminate()
             try:

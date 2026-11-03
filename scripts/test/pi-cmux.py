@@ -9,6 +9,7 @@
 # Docker passthrough
 # Lifecycle test helper
 # Lifecycle and cleanup tests
+# Sleep prevention tests
 # Test entry point
 
 # --- Imports ---
@@ -21,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -47,6 +49,11 @@ class BridgeTests(unittest.TestCase):
         worker = patch.object(bridge, "naming_worker")
         worker.start()
         self.addCleanup(worker.stop)
+        # Lifecycle tests share one Popen mock with Pi, so they must not start caffeinate.
+        self.hold_awake = bridge.hold_awake
+        hold = patch.object(bridge, "hold_awake")
+        self.hold = hold.start()
+        self.addCleanup(hold.stop)
 
     # --- Target validation ---
     def test_target_and_validation(self):
@@ -490,6 +497,11 @@ class BridgeTests(unittest.TestCase):
             ),
             ["idle", "running", "idle", "closed", "closed"],
         )
+        # Every valid read updates the hold, the unknown state does not, and cleanup releases it.
+        self.assertEqual(
+            [call.args[1] for call in self.hold.call_args_list],
+            ["idle", "running", "running", "idle", "closed", "closed"],
+        )
 
     def test_cleanup_after_launch_failure(self):
         self.assertEqual(self.exercise_run([], fail_launch=True), ["closed"])
@@ -613,6 +625,57 @@ class BridgeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bridge.run("sandbox", "pi")
             launch.assert_not_called()
+
+    # --- Sleep prevention tests ---
+    def test_hold_follows_running_state(self):
+        command = ["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())]
+        with (
+            patch.object(bridge.sys, "platform", "darwin"),
+            patch.object(bridge.subprocess, "Popen") as launch,
+        ):
+            self.assertIsNone(self.hold_awake(None, "idle"))
+            launch.assert_not_called()
+            hold = self.hold_awake(None, "running")
+            launch.assert_called_once_with(command)
+            hold.poll.return_value = None
+            self.assertIs(self.hold_awake(hold, "running"), hold)
+            launch.assert_called_once()
+            # A caffeinate that exited is started again.
+            hold.poll.return_value = 0
+            self.hold_awake(hold, "running")
+            self.assertEqual(launch.call_count, 2)
+            for state in ("idle", "closed"):
+                hold = Mock()
+                self.assertIsNone(self.hold_awake(hold, state))
+                hold.terminate.assert_called_once()
+                hold.wait.assert_called_once()
+        with (
+            patch.object(bridge.sys, "platform", "linux"),
+            patch.object(bridge.subprocess, "Popen") as launch,
+        ):
+            self.assertIsNone(self.hold_awake(None, "running"))
+            launch.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "darwin", "caffeinate runs only on macOS")
+    def test_real_caffeinate_hold(self):
+        hold = self.hold_awake(None, "running")
+        assertions = ""
+        try:
+            # caffeinate creates the assertion after it starts, so poll for up to 2 s.
+            for _ in range(20):
+                assertions = subprocess.run(
+                    ["pmset", "-g", "assertions"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout
+                if f"pid {hold.pid}(caffeinate)" in assertions:
+                    break
+                time.sleep(0.1)
+            self.assertIn(f"pid {hold.pid}(caffeinate)", assertions)
+        finally:
+            self.assertIsNone(self.hold_awake(hold, "idle"))
+        self.assertIsNotNone(hold.returncode)
 
 
 # --- Test entry point ---
