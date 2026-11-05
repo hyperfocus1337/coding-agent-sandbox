@@ -2,6 +2,8 @@
 
 if [ "$BASH" ]; then
   if [ -f ~/.bashrc ]; then
+    # ~/.bashrc comes from /etc/skel in the image, not from this repo, so shellcheck cannot read it.
+    # shellcheck source=/dev/null
     . ~/.bashrc
   fi
 fi
