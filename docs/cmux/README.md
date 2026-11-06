@@ -7,6 +7,7 @@ The sandbox connects agents inside the devcontainer to the host [cmux](https://c
 | [Notifications](notifications.md)         | Claude's built-in notifications, Pi's OSC extension, and package lookup   |
 | [Pi lifecycle](pi-lifecycle.md)           | Host bridge, state polling, authentication, cleanup, and checks           |
 | [AI naming](auto-naming.md)               | Settings, container-side generation, privacy, limits, and host validation |
+| [Resume after a cmux quit](resume.md)     | The resume command of a surface, when it stays, and the one approval      |
 | [Troubleshooting](troubleshooting.md)     | Missing notifications, state indicators, and titles                       |
 | [Maintenance and removal](maintenance.md) | Upstream review triggers, replacement checks, and adapter removal         |
 
@@ -24,6 +25,6 @@ See upstream's [remote relay documentation](https://github.com/manaflow-ai/cmux/
 
 ## Scope and limits
 
-Terminal notifications alone do not make cmux recognize agents running in the container. `just pi` also uses a [host-side lifecycle bridge](pi-lifecycle.md) and a separate [naming extension](auto-naming.md). The bridge reports running and idle state, but it does not show tool events in the Feed, register a PID for hibernation, or restore a container session.
+Terminal notifications alone do not make cmux recognize agents running in the container. `just pi` also uses a [host-side lifecycle bridge](pi-lifecycle.md) and a separate [naming extension](auto-naming.md). The bridge reports running and idle state, but it does not show tool events in the Feed, or register a PID for hibernation. [`exec.sh`](resume.md) restores the session of a surface after a cmux quit.
 
 The bridge does not call `cmux hooks pi`: those hooks also save host session-restore data, which would refer to Pi session files and processes inside the container. Installing a `cmux` binary in the container does not connect it to the host app. Completion notifications remain independent of the bridge.
