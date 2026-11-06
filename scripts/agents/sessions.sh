@@ -5,7 +5,7 @@
 # Usage: sessions.sh <container> <resume-command>
 #
 # <resume-command> is prefixed to the session id, so each line ends in a command the
-# caller's own users can paste: `just resume-session` from a recipe, `cas claude resume`
+# caller's own users can paste: `just resume-session` from a recipe, `cas resume claude`
 # from cas.
 #
 # No session running prints nothing: a caller that asks before it kills the container
