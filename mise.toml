@@ -5,12 +5,12 @@
 # from here:
 #   Dockerfile.base       -> yq, starship
 #   Dockerfile.node       -> node, pnpm, yarn, npm:oxfmt
-#   Dockerfile.tooling    -> glab, just, terraform, tflint, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale, dcg
+#   Dockerfile.tooling    -> glab, just, terraform, tflint, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale, dcg, emacs (conda:emacs)
 #   Dockerfile.python     -> python, uv (also installs Chromium via `uv run`, @playwright/cli via npm; not mise)
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
 #
 # `mise registry` lists the short names; tools not in the registry use an
-# explicit backend (aqua:/ubi:/github:/gitlab:).
+# explicit backend (aqua:/ubi:/github:/gitlab:/conda:).
 #
 # git is NOT here: it ships no release binaries for any mise backend to fetch, so
 # Dockerfile.tooling builds it from the official source tarball (version + hashes pinned
@@ -65,3 +65,10 @@ betterleaks = "1.9.0"
 # Prose linter for the markdown paragraph check of the lint-all-languages
 # Claude Code hook (Dockerfile.tooling)
 vale = "3.24.0"
+
+# Emacs, for agents to test Emacs Lisp in batch mode (Dockerfile.tooling). The prebuilt
+# conda-forge package for amd64 and arm64: Debian has no 31.x, and a source build takes hours on
+# arm64 under QEMU. It is the GTK build with its own GCC toolchain for native compilation, about
+# 1.2 GB; conda-forge has no build without X. Linux only, so a host `mise install` on macOS
+# skips it, as for k3s.
+"conda:emacs" = { version = "31.1", os = ["linux"] }

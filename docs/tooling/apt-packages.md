@@ -60,24 +60,3 @@ Utilities coding agents shell out to plus general dev/network/data tools, moved 
 | `man-db`            | `man`                           | manual pages                                      |
 | `perl-doc`          | `perldoc`                       | `--help` for Perl scripts (git-autofixup)         |
 | `postgresql-client` | `psql`                          | Postgres CLI                                      |
-| `emacs-nox`         | `emacs`                         | test Emacs Lisp in batch mode (ERT)               |
-
-### Emacs 31
-
-`emacs-nox` installs Emacs 30.1 from trixie. Replace it with Emacs 31 when one of the solutions below is available. Emacs 31.1 was released on 2026-08-24, but on 2026-11-08 Debian had no 31.x package: trixie has 30.1, and forky and sid have 30.2.
-
-A source build is the only way to get 31 now, and it is too slow in CI. These are the times measured on 2026-11-08 with `make -j4`:
-
-| Build                                 | Native arm64 (OrbStack) | CI amd64              | CI arm64 (QEMU)     |
-| ------------------------------------- | ----------------------- | --------------------- | ------------------- |
-| git 2.55.0, the existing source build | 21 s                    | 278 s (measured)      | 2819.5 s (measured) |
-| Emacs 31.1, no native compilation     | 35 s                    | 5 to 8 min (scaled)   | 1 to 1.5 h (scaled) |
-| Emacs 31.1, native compilation        | 84 s                    | 10 to 18 min (scaled) | 2.5 to 3 h (scaled) |
-
-The CI times for git come from the `build-tooling` job of run 40768100899. The Emacs CI times are the local times multiplied by the git ratio, so they are estimates. The build cache does not help: the node base image gets a new digest on each run, so every step in `Dockerfile.tooling` runs again.
-
-Change to Emacs 31 when one of these is true:
-
-1. Debian ships 31.x in `trixie-backports`. Add the backports apt source, which `debian:trixie-slim` does not enable, and install `emacs-nox/trixie-backports` in the same block. Nothing compiles.
-2. CI builds arm64 on native arm64 runners (`ubuntu-24.04-arm`). Then a source build takes about as long as on amd64. The repository is private, so the GitHub plan must include these runners.
-3. A separate workflow builds Emacs into its own GHCR image only when the Emacs version changes, and `Dockerfile.tooling` copies `/usr/local` from it. Use a builder stage `FROM debian:trixie-slim` and pin the tarball sha256, as the git block does.

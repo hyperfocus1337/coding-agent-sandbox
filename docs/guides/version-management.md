@@ -14,12 +14,12 @@ ENV PATH="/usr/local/share/mise/shims:$PATH"
 
 Every version lives in one file: [`mise.toml`](../../mise.toml) at the repo root. `Dockerfile.base` COPYs it in as mise's global config (`/usr/local/share/mise/config.toml`), then each layer materializes only its subset with `mise install <tools>`, reading the pins from that config:
 
-| Layer                | `mise install …`                                                                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile.base`    | `yq`, `starship`                                                                                                                               |
-| `Dockerfile.node`    | `node`, `pnpm`, `yarn`                                                                                                                         |
-| `Dockerfile.tooling` | `glab`, `just`, `terraform`, `kubectl`, `helm`, `kustomize`, `k3s`, `git-delta`, `just-lsp`, `shfmt`, `gitleaks`, `betterleaks`, `vale`, `dcg` |
-| `Dockerfile.python`  | `python`, `uv`                                                                                                                                 |
+| Layer                | `mise install …`                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Dockerfile.base`    | `yq`, `starship`                                                                                                                                              |
+| `Dockerfile.node`    | `node`, `pnpm`, `yarn`                                                                                                                                        |
+| `Dockerfile.tooling` | `glab`, `just`, `terraform`, `kubectl`, `helm`, `kustomize`, `k3s`, `git-delta`, `just-lsp`, `shfmt`, `gitleaks`, `betterleaks`, `vale`, `dcg`, `conda:emacs` |
+| `Dockerfile.python`  | `python`, `uv`                                                                                                                                                |
 
 `mise install <tool>` installs the tool into `MISE_DATA_DIR` at the version pinned in `mise.toml` and writes a shim onto `PATH`. Because the shims dir is on `PATH`, the tools resolve in any shell without activation; `config.fish` additionally runs `mise activate fish` so a developer can `mise use` new tools at runtime.
 
@@ -31,6 +31,7 @@ Most tools resolve by short name through mise's built-in [registry](https://mise
 
 - **git-delta** — `aqua:dandavison/delta@<ver>` (its registry short name is `delta`; the explicit aqua backend is unambiguous).
 - **just-lsp** — `ubi:terror/just-lsp@<ver>`. It is not in the registry, so the `ubi` backend downloads and extracts the GitHub release binary directly, which is exactly what the retired `install.sh` did.
+- **Emacs**: `conda:emacs@<ver>`. Emacs is not in the registry, and GNU publishes no Linux binaries. The `conda` backend installs the prebuilt conda-forge package for amd64 and arm64 with all its dependencies, about 1.2 GB. Debian had no Emacs 31 package on 2026-11-08, and a source build takes 1 to 3 hours on arm64 under QEMU in CI (commit 9f0a6ea has the measurements). `mise ls-remote conda:emacs` lists the versions.
 
 ## Common tasks
 
