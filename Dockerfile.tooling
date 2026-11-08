@@ -73,8 +73,10 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
 #
 # Everything git lives in this one block on purpose: build deps, tarball, build, man pages,
 # purge. To bump: change GIT_VERSION and both hashes together, taking them from
-# https://mirrors.edge.kernel.org/pub/software/scm/git/sha256sums.asc (signed by the git
-# maintainer). --without-tcltk skips gitk/git-gui, so no tcl/tk; build-essential comes from
+# https://mirrors.edge.kernel.org/pub/software/scm/git/sha256sums.asc, which the kernel.org
+# checksum autosigner (key 632D3A06589DA6B1) signs. The maintainer, Junio C Hamano (key
+# 20D04E5A713660A7), signs each tarball in git-<version>.tar.sign. Both keys are in kernel.org's
+# pgpkeys.git. --without-tcltk skips gitk/git-gui, so no tcl/tk; build-essential comes from
 # the base image. The -dev packages are purged in the same layer, after apt-mark pins the
 # runtime libs git links against (all five arrive as auto-installed deps, so --auto-remove
 # would otherwise take them and break the binary).
@@ -85,12 +87,12 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
 # https transport. Fail the build there instead of shipping that.
 #
 # NO_RUST=1 (both make calls, or install rebuilds the Rust lib) keeps cargo out of the build.
-# In 2.55 the Rust code is only varint plus hash/loose/csum_file wrappers, and NO_RUST
+# In 2.56 the Rust code is only varint plus hash/loose/csum_file wrappers, and NO_RUST
 # compiles the C varint.o instead, so nothing is lost. Git 3.0 makes Rust mandatory: add
 # `cargo` to the deps above and drop both NO_RUST=1 when moving to it.
-ARG GIT_VERSION=2.55.0
-ARG GIT_SHA256=457fdb04dc8728e007d4688695e6912e6f680727920f2a40bf11eacc17505357
-ARG GIT_MANPAGES_SHA256=a32d432f80df46a14a05d1104c72d5a13fe27e9feba9aa0f017e54131db6b982
+ARG GIT_VERSION=2.56.0
+ARG GIT_SHA256=26c56c296b38c0695b26fa95f475f1d01704d2d38e73465ca30b0b2f5dc789d3
+ARG GIT_MANPAGES_SHA256=1f62a7fabaa36a0469c4d51fe247d12e7e246b890d2b8b49aec91df610f417c7
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
     set -eux; \
