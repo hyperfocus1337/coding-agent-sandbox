@@ -209,7 +209,10 @@ RUN mise install glab just terraform tflint kubectl helm kustomize k3s aqua:dand
 # with all its libraries and a GCC toolchain for native compilation, so nothing compiles here.
 # Its own step because it is about 1.2 GB: a version bump of the tools above does not fetch it
 # again. Why conda and not apt or a source build: see mise.toml.
-RUN mise install conda:emacs
+# mise.toml pins only Emacs: the 113 conda dependencies resolve again on each build, so the check
+# fails the build if a new resolution breaks native compilation, tree-sitter or TLS.
+RUN mise install conda:emacs && \
+    emacs --batch --eval '(unless (and (native-comp-available-p) (treesit-available-p) (gnutls-available-p)) (kill-emacs 1))'
 
 # GitHub Stacked PRs (gh stack) extension: break large changes into small, stacked PRs.
 # Installs into the user-owned gh extension dir (~/.local/share/gh). Requires the gh CLI above.
