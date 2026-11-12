@@ -37,6 +37,7 @@ Utilities coding agents shell out to plus general dev/network/data tools, moved 
 | `fd-find`           | `fd` (symlinked from `fdfind`)  | fast file finder                                  |
 | `bat`               | `bat` (symlinked from `batcat`) | `cat` with syntax highlight + line numbers        |
 | `shellcheck`        |                                 | shell script linter                               |
+| `zsh`               |                                 | run and test zsh scripts                          |
 | `yamllint`          |                                 | YAML linter                                       |
 | `universal-ctags`   | `ctags`                         | symbol/tag indexing for code nav                  |
 | `patch`             |                                 | apply unified diffs                               |
