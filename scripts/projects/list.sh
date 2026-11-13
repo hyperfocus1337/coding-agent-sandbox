@@ -12,8 +12,8 @@
 # project as it is, git repo or not.
 #
 # Prints one key per line, sorted: the path below groups/ or projects/, such as
-# mesa/renovate or chezmoi. With --paths it prints the path below /workspaces instead,
-# such as groups/mesa/renovate, which resolve.sh needs to build the cd path.
+# acme/renovate or chezmoi. With --paths it prints the path below /workspaces instead,
+# such as groups/acme/renovate, which resolve.sh needs to build the cd path.
 #
 # The container is the source, not the compose override: a mount that was added since
 # the container was created is in the override and not in /workspaces, and it is the

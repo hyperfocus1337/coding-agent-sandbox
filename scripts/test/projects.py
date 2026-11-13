@@ -42,9 +42,9 @@ sys.exit(subprocess.run(command, cwd=root).returncode)
 # Each path is made as a dir below the home dir. A path that ends in .git is a repo;
 # `sub` has a .git file, as a submodule does.
 DIRS = [
-    "Repositories/mesa/renovate/.git",
-    "Repositories/mesa/renovate/src",
-    "Repositories/mesa/renovate/sub/.git",
+    "Repositories/acme/renovate/.git",
+    "Repositories/acme/renovate/src",
+    "Repositories/acme/renovate/sub/.git",
     "Repositories/example/appsec/juice-shop/juice-shop-secured/.git",
     "Repositories/example/notes",
     "Repositories/web/app/.git",
@@ -64,19 +64,19 @@ DIRS = [
     "notes",
 ]
 
-GROUPS = ["mesa", "example", "web", "a", "b", "deep", "gitlab"]
+GROUPS = ["acme", "example", "web", "a", "b", "deep", "gitlab"]
 # In the override, not in the container: home is pending, gone is missing
 PENDING = ["home", "gone"]
 
 KEYS = [
     "a/dup",
+    "acme/renovate",
     "b/dup",
     "chezmoi",
     "deep/a/b/c",
     "example/appsec/juice-shop/juice-shop-secured",
     "gitlab/components/python",
     "gitlab/gitlab",
-    "mesa/renovate",
     "notes",
     "web/app",
 ]
@@ -105,7 +105,7 @@ class ProjectTests(unittest.TestCase):
         self.home = root / "home"
         for path in DIRS:
             (self.home / path).mkdir(parents=True)
-        submodule = self.home / "Repositories/mesa/renovate/sub/.git"
+        submodule = self.home / "Repositories/acme/renovate/sub/.git"
         submodule.rmdir()
         submodule.write_text("gitdir: ../.git\n")
 
@@ -169,20 +169,20 @@ class ProjectTests(unittest.TestCase):
 
     def test_lists_paths_below_workspaces(self):
         paths = self.run_script("list.sh", "--paths").stdout.splitlines()
-        self.assertIn("groups/mesa/renovate", paths)
+        self.assertIn("groups/acme/renovate", paths)
         self.assertIn("projects/chezmoi", paths)
 
     # --- Resolve tests ---
     def test_bare_name(self):
-        self.assertEqual(self.resolve("renovate"), "groups/mesa/renovate")
+        self.assertEqual(self.resolve("renovate"), "groups/acme/renovate")
 
     def test_group_and_name(self):
-        self.assertEqual(self.resolve("mesa/renovate"), "groups/mesa/renovate")
+        self.assertEqual(self.resolve("acme/renovate"), "groups/acme/renovate")
 
     def test_host_path_keeps_subdir(self):
         self.assertEqual(
-            self.resolve("/Users/me/Repositories/mesa/renovate/src/"),
-            "groups/mesa/renovate/src",
+            self.resolve("/Users/me/Repositories/acme/renovate/src/"),
+            "groups/acme/renovate/src",
         )
 
     def test_nested_repo(self):
@@ -219,12 +219,12 @@ class ProjectTests(unittest.TestCase):
         self.assertIn("cas add <path>", result.stderr)
 
     def test_dir_that_holds_repos(self):
-        self.assertEqual(self.resolve("mesa"), "groups/mesa")
-        self.assertEqual(self.resolve("/Users/me/Repositories/mesa/"), "groups/mesa")
+        self.assertEqual(self.resolve("acme"), "groups/acme")
+        self.assertEqual(self.resolve("/Users/me/Repositories/acme/"), "groups/acme")
         self.assertEqual(self.resolve("example/appsec"), "groups/example/appsec")
         # Only the start of a key: appsec is a dir in the middle of one
         self.assertEqual(self.run_script("resolve.sh", "appsec").returncode, 1)
-        self.assertEqual(self.run_script("resolve.sh", "mesa/missing").returncode, 1)
+        self.assertEqual(self.run_script("resolve.sh", "acme/missing").returncode, 1)
 
     # --- Add tests ---
     def test_add_mounts_the_group(self):
@@ -243,8 +243,8 @@ class ProjectTests(unittest.TestCase):
     def test_add_in_a_mounted_group_is_a_no_op(self):
         before = self.override.read_text()
         for path in [
-            "mesa",
-            "mesa/renovate",
+            "acme",
+            "acme/renovate",
             str(self.home / ".local/share/chezmoi/dot_config"),
         ]:
             result = self.add(path)
@@ -257,7 +257,7 @@ class ProjectTests(unittest.TestCase):
         result = self.add("--dry-run", "vpn")
         self.assertEqual(result.returncode, 0)
         self.assertIn("would mount:", result.stdout)
-        self.assertEqual(self.add("--dry-run", "mesa").returncode, 3)
+        self.assertEqual(self.add("--dry-run", "acme").returncode, 3)
         self.assertEqual(self.override.read_text(), before)
 
     def test_add_refuses_a_second_project_of_the_same_name(self):
@@ -268,9 +268,9 @@ class ProjectTests(unittest.TestCase):
 
     # --- Source tests ---
     def test_source_of_a_repo_and_a_project(self):
-        result = self.run_script("source.sh", "groups/mesa/renovate", container=False)
+        result = self.run_script("source.sh", "groups/acme/renovate", container=False)
         self.assertEqual(
-            result.stdout.strip(), f"{self.home}/Repositories/mesa/renovate"
+            result.stdout.strip(), f"{self.home}/Repositories/acme/renovate"
         )
         result = self.run_script(
             "source.sh", "/workspaces/projects/chezmoi", container=False
@@ -283,23 +283,23 @@ class ProjectTests(unittest.TestCase):
     # --- Rename tests ---
     def test_rename_a_repo_moves_only_the_dir(self):
         before = self.override.read_text()
-        result = self.rename("groups/mesa/renovate", "renovate2")
+        result = self.rename("groups/acme/renovate", "renovate2")
         self.assertEqual(result.returncode, 4, result.stderr)
-        self.assertTrue((self.home / "Repositories/mesa/renovate2/.git").is_dir())
+        self.assertTrue((self.home / "Repositories/acme/renovate2/.git").is_dir())
         self.assertEqual(self.override.read_text(), before)
 
     def test_rename_a_group_rewrites_the_mount(self):
-        result = self.rename("groups/mesa", "mesa2")
+        result = self.rename("groups/acme", "acme2")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((self.home / "Repositories/mesa2/renovate").is_dir())
+        self.assertTrue((self.home / "Repositories/acme2/renovate").is_dir())
         text = self.override.read_text()
-        self.assertIn(mount("Repositories/mesa2", "groups/mesa2"), text)
-        self.assertNotIn("groups/mesa:", text)
+        self.assertIn(mount("Repositories/acme2", "groups/acme2"), text)
+        self.assertNotIn("groups/acme:", text)
 
     def test_rename_refuses_a_taken_name_or_a_path(self):
-        self.assertEqual(self.rename("groups/mesa", "web").returncode, 1)
-        self.assertEqual(self.rename("groups/mesa", "a/b").returncode, 2)
-        self.assertTrue((self.home / "Repositories/mesa").is_dir())
+        self.assertEqual(self.rename("groups/acme", "web").returncode, 1)
+        self.assertEqual(self.rename("groups/acme", "a/b").returncode, 2)
+        self.assertTrue((self.home / "Repositories/acme").is_dir())
 
     # --- Table tests ---
     def test_table_states(self):
@@ -307,7 +307,7 @@ class ProjectTests(unittest.TestCase):
             line.split() for line in self.run_script("table.sh").stdout.splitlines()
         ]
         self.assertEqual(rows[0], ["KIND", "NAME", "STATE", "REPOS", "SOURCE"])
-        self.assertIn(["group", "mesa", "mounted", "1", "~/Repositories/mesa"], rows)
+        self.assertIn(["group", "acme", "mounted", "1", "~/Repositories/acme"], rows)
         self.assertIn(
             ["group", "gitlab", "mounted", "2", "~/Repositories/gitlab"], rows
         )

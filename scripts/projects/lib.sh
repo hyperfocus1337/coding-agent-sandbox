@@ -30,7 +30,7 @@ mount_line() {
   fi
 }
 
-# The destination of a mount line below /workspaces, such as groups/mesa
+# The destination of a mount line below /workspaces, such as groups/acme
 line_dest() {
   local dest
   dest="$(cut -d: -f2 <<<"$1")"
@@ -103,8 +103,8 @@ mount_lines() {
   awk -F: -v want="/workspaces/$1" '$2 == want' "$OVERRIDE"
 }
 
-# The one mount line that holds a path below /workspaces: groups/mesa and
-# groups/mesa/renovate both find the groups/mesa line. Prints it, or fails with a
+# The one mount line that holds a path below /workspaces: groups/acme and
+# groups/acme/renovate both find the groups/acme line. Prints it, or fails with a
 # message when no mount holds the path, or more than one line mounts it.
 find_mount() {
   local path="$1" dest lines

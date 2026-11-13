@@ -3,7 +3,7 @@
 #
 # Usage: add.sh [--dry-run] <path> [consistency]
 #
-# <path> is a path under ~/Repositories (`mesa`, `mesa/renovate`) or any absolute path.
+# <path> is a path under ~/Repositories (`acme`, `acme/renovate`) or any absolute path.
 # A path under ~/Repositories mounts its org dir as /workspaces/groups/<org>, so every
 # repo in the org shows up, also one cloned later. Any other path mounts as
 # /workspaces/projects/<name>.

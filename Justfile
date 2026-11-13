@@ -416,7 +416,7 @@ backup-check:
 
 # The projects are the git repos in the group mounts, at any depth, and the project
 # mounts, read from the container, which is what the agents see. Each line is a key:
-# the path below groups/ or projects/, such as mesa/renovate. A mount added since the
+# the path below groups/ or projects/, such as acme/renovate. A mount added since the
 # container was created is in the override and not there yet.
 # List the mounted projects.
 [group('projects')]
@@ -458,8 +458,8 @@ resolve-project PROJECT CLI="just":
 # with `@`: `cas` calls them and shows what they print, so the echoed command line would
 # be noise in its output.
 
-# ARGS are `[--dry-run] <path> [consistency]`. A path under ~/Repositories (`mesa`,
-# `mesa/renovate`) mounts its org as /workspaces/groups/<org>; any other absolute path
+# ARGS are `[--dry-run] <path> [consistency]`. A path under ~/Repositories (`acme`,
+# `acme/renovate`) mounts its org as /workspaces/groups/<org>; any other absolute path
 # mounts as /workspaces/projects/<name>. Exits 3 when a mount already holds the path.
 # --dry-run prints what it would mount and changes nothing, so cas can skip its restart
 # question on that exit 3. See docs/guides/mounting-projects.md.
@@ -474,7 +474,7 @@ add-project +ARGS:
     @bash scripts/projects/add.sh "$@"
 
 # PATH is below /workspaces, the way `resolve-project` prints it: a mount such as
-# groups/mesa, or a path inside one such as groups/mesa/renovate. Prints the host
+# groups/acme, or a path inside one such as groups/acme/renovate. Prints the host
 # directory it comes from, so a caller can show what a rename moves before it moves it.
 # Exits 1 when no mount holds the path.
 # no-exit-message: "not mounted" is an answer, not a failed recipe. Keep the
@@ -485,12 +485,12 @@ add-project +ARGS:
 project-source PATH:
     @bash scripts/projects/source.sh "{{ PATH }}"
 
-# OLD is below /workspaces, the way `resolve-project` prints it. A mount (groups/mesa,
+# OLD is below /workspaces, the way `resolve-project` prints it. A mount (groups/acme,
 # projects/chezmoi) is renamed in both places at once: the directory on the host, and
 # the mount line. Renaming only one leaves the other pointing at a name that is gone,
 # and docker recreates a mount whose source is missing as an empty dir on the host.
 # Applying it is the caller's job, with `just up`. A path inside a mount
-# (groups/mesa/renovate) is moved on the host only, and exits 4: the mount shows the new
+# (groups/acme/renovate) is moved on the host only, and exits 4: the mount shows the new
 # name at once, so no restart is needed.
 #
 # NEW is one directory name, not a path: the directory keeps its parent. Exits 2 on a bad

@@ -4,7 +4,7 @@ The devcontainer mounts your host repositories into `/workspaces` through bind m
 
 ```yaml
 # A group: an org dir under ~/Repositories, with every repo in it
-- ${HOME}/Repositories/mesa:/workspaces/groups/mesa:delegated
+- ${HOME}/Repositories/acme:/workspaces/groups/acme:delegated
 # A project: one dir from outside ~/Repositories
 - ${HOME}/.local/share/chezmoi:/workspaces/projects/chezmoi:delegated
 ```
@@ -19,7 +19,7 @@ A project is a git repo in a group mount, at any depth, or a project mount (a gi
 
 | Container path                                                             | Key                                                     |
 | -------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `/workspaces/groups/mesa/renovate`                                         | `mesa/renovate`                                         |
+| `/workspaces/groups/acme/renovate`                                         | `acme/renovate`                                         |
 | `/workspaces/groups/example/appsec-training/juice-shop/juice-shop-secured` | `example/appsec-training/juice-shop/juice-shop-secured` |
 | `/workspaces/projects/chezmoi`                                             | `chezmoi`                                               |
 
@@ -31,25 +31,25 @@ A project is a git repo in a group mount, at any depth, or a project mount (a gi
 
 | Name                           | Path                       |
 | ------------------------------ | -------------------------- |
-| `renovate`                     | `groups/mesa/renovate`     |
-| `mesa/renovate/src`            | `groups/mesa/renovate/src` |
-| `~/Repositories/mesa/renovate` | `groups/mesa/renovate`     |
+| `renovate`                     | `groups/acme/renovate`     |
+| `acme/renovate/src`            | `groups/acme/renovate/src` |
+| `~/Repositories/acme/renovate` | `groups/acme/renovate`     |
 | `~/.local/share/chezmoi`       | `projects/chezmoi`         |
-| `~/Repositories/mesa`          | `groups/mesa`              |
+| `~/Repositories/acme`          | `groups/acme`              |
 
 The match that drops the fewest segments wins, then the match with the longest key end. So `gitlab/components/python` resolves to that repo, not to the repo `gitlab/gitlab` with `components/python` as subdir. When two repos still match equally, for example `dup` with the keys `a/dup` and `b/dup`, the recipe stops and lists both keys. Type more of the path, such as `a/dup`.
 
-When no key matches, a name that is the start of a group key, such as `mesa` or `~/Repositories/mesa`, resolves to that dir, so an agent can work across its repos. A repo with the same name wins. A name that matches no key and no such dir stops the recipe with one message. Without this check, the agent would start in `/workspaces`, on the whole tree.
+When no key matches, a name that is the start of a group key, such as `acme` or `~/Repositories/acme`, resolves to that dir, so an agent can work across its repos. A repo with the same name wins. A name that matches no key and no such dir stops the recipe with one message. Without this check, the agent would start in `/workspaces`, on the whole tree.
 
 ## Adding a mount
 
 Use the `add-project` recipe instead of editing the file by hand:
 
 ```bash
-just add-project mesa
+just add-project acme
 ```
 
-A relative path is under `~/Repositories`. A path under `~/Repositories` mounts its org dir as a group, so `mesa`, `mesa/renovate` and `~/Repositories/mesa/renovate` all add the same line. Any other absolute path mounts as a project, from where it lives, so `just add-project ~/.local/share/chezmoi` adds `/workspaces/projects/chezmoi`. Paths inside your home directory are written as `${HOME}/...`, which compose expands at `up` time, so the override works on other machines too.
+A relative path is under `~/Repositories`. A path under `~/Repositories` mounts its org dir as a group, so `acme`, `acme/renovate` and `~/Repositories/acme/renovate` all add the same line. Any other absolute path mounts as a project, from where it lives, so `just add-project ~/.local/share/chezmoi` adds `/workspaces/projects/chezmoi`. Paths inside your home directory are written as `${HOME}/...`, which compose expands at `up` time, so the override works on other machines too.
 
 The recipe prints how to apply the mount: `just up`. `cas add` does the same, but asks first and lists the agent sessions that the restart kills.
 
@@ -64,7 +64,7 @@ When a mount in the override already holds the path, the recipe prints `already 
 `--dry-run` prints the mount that the recipe would add and writes nothing. It exits 3 in the same cases, so `cas add` can skip its restart question when there is nothing to add:
 
 ```bash
-just add-project --dry-run mesa/renovate
+just add-project --dry-run acme/renovate
 ```
 
 Two project dirs with the same name from different places would share one `/workspaces/projects/<name>`. The recipe refuses the second one.
@@ -73,11 +73,11 @@ Two project dirs with the same name from different places would share one `/work
 
 Renaming a dir on the host without its mount leaves the mount pointing at a path that is gone, and docker recreates it as an empty directory. `rename-project` takes the path below `/workspaces`, as `just resolve-project` prints it, and handles two cases:
 
-- **A mount** (`groups/mesa`, `projects/chezmoi`): it moves the host dir and rewrites the mount line, with its indent and consistency flag. Apply it with `just up`.
-- **A repo inside a group** (`groups/mesa/renovate`): it moves the host dir only, and exits 4. The group mount shows the new name at once, so no restart is needed. An agent session that runs in the old dir loses its working dir.
+- **A mount** (`groups/acme`, `projects/chezmoi`): it moves the host dir and rewrites the mount line, with its indent and consistency flag. Apply it with `just up`.
+- **A repo inside a group** (`groups/acme/renovate`): it moves the host dir only, and exits 4. The group mount shows the new name at once, so no restart is needed. An agent session that runs in the old dir loses its working dir.
 
 ```bash
-just rename-project groups/mesa/renovate renovate-v2
+just rename-project groups/acme/renovate renovate-v2
 ```
 
 `NEW` is one directory name, not a path: the directory keeps its parent. The recipe refuses to act when no mount holds `OLD`, when the new mount name is already mounted, when the source is not a directory, or when the new name is taken on disk. Nothing is moved or rewritten in those cases. `cas rename` resolves the name, shows both paths and asks first.
@@ -85,7 +85,7 @@ just rename-project groups/mesa/renovate renovate-v2
 `project-source` answers the read-only half of the same question:
 
 ```bash
-just project-source groups/mesa/renovate
+just project-source groups/acme/renovate
 ```
 
 It prints the host directory, with `${HOME}` expanded. The source is not always named after the mount: `projects/chezmoi` comes from `~/.local/share/chezmoi`.
@@ -95,7 +95,7 @@ It prints the host directory, with `${HOME}` expanded. The source is not always 
 `:delegated` is the default. Give a second argument when a mount needs stricter host and container consistency:
 
 ```bash
-just add-project mesa cached
+just add-project acme cached
 ```
 
 Modes: `consistent` (default docker behavior, slow), `cached` (host authoritative), `delegated` (container authoritative).

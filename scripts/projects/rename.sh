@@ -7,11 +7,11 @@
 # directory name, not a path: the directory keeps its parent.
 #
 # Two cases:
-#   a mount (groups/mesa, projects/chezmoi)   moves the host dir and rewrites the mount
+#   a mount (groups/acme, projects/chezmoi)   moves the host dir and rewrites the mount
 #       line. Renaming only one of the two leaves the other pointing at a name that is
 #       gone, and docker recreates a mount whose source is missing as an empty dir on
 #       the host. Applying it is the caller's job, with `just up`.
-#   a path inside a mount (groups/mesa/renovate)   moves the host dir only. The mount
+#   a path inside a mount (groups/acme/renovate)   moves the host dir only. The mount
 #       shows the new name at once, so this exits 4: done, and no restart needed.
 #
 # Exits 2 on a bad name, and 1 when <old> is not in a mount, the new mount name is

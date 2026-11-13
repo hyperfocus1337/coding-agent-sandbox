@@ -8,8 +8,8 @@ The caller names up to two host commands in the environment of `exec.sh`. A plai
 
 | Variable          | Kept                                      | Example from `cas`                          |
 | ----------------- | ----------------------------------------- | ------------------------------------------- |
-| `AGENT_RESUME`    | From the start                            | `cas resume claude groups/mesa/renovate`    |
-| `AGENT_RESUME_ID` | Once the session has a saved user message | `cas resume claude {} groups/mesa/renovate` |
+| `AGENT_RESUME`    | From the start                            | `cas resume claude groups/acme/renovate`    |
+| `AGENT_RESUME_ID` | Once the session has a saved user message | `cas resume claude {} groups/acme/renovate` |
 
 `cas` sets `AGENT_RESUME` only for a session that it resumes. A new session has nothing to resume before its first message, so its surface keeps no command until then, and an older command of that surface is removed.
 

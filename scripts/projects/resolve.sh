@@ -12,16 +12,16 @@
 # two have different names for the same two commands, so this is the one place that
 # knows both.
 #
-# A project key is the path below groups/ or projects/, such as mesa/renovate. The
+# A project key is the path below groups/ or projects/, such as acme/renovate. The
 # target matches a key when, after some leading segments are dropped, it starts with the
-# end of that key. So `renovate`, `mesa/renovate/src` and ~/Repositories/mesa/renovate
-# all match mesa/renovate, and anything after the key is kept: `renovate/src` resolves
-# to groups/mesa/renovate/src. The fewest dropped segments win, then the longest
+# end of that key. So `renovate`, `acme/renovate/src` and ~/Repositories/acme/renovate
+# all match acme/renovate, and anything after the key is kept: `renovate/src` resolves
+# to groups/acme/renovate/src. The fewest dropped segments win, then the longest
 # matched end: gitlab/components/python matches the key of that name, not the key
 # gitlab/gitlab with components/python as subdir. Two keys that are still level are an
 # error that lists both, so the user can type more of the path. When no key matches, a
-# target that is the start of a group key, such as `mesa` or ~/Repositories/mesa,
-# resolves to that dir: groups/mesa.
+# target that is the start of a group key, such as `acme` or ~/Repositories/acme,
+# resolves to that dir: groups/acme.
 #
 # Prints the resolved path, relative to /workspaces. Exits 1 when no key matches, when
 # the match is ambiguous, or when the listing could not be read.
@@ -89,7 +89,7 @@ while [[ -n "$rest" ]]; do
     echo "Type more of the path, for example '${keys[0]}'." >&2
     exit 1
   fi
-  # A dir that holds repos, such as the group mesa or ~/Repositories/mesa, is the path
+  # A dir that holds repos, such as the group acme or ~/Repositories/acme, is the path
   # itself, so an agent can work across those repos. Only the start of a group key
   # matches, and a repo of the same name, matched above, wins.
   while IFS= read -r path; do

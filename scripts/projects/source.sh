@@ -5,7 +5,7 @@
 # Usage: source.sh <path>
 #
 # <path> is below /workspaces, the way `just resolve-project` prints it: a mount such as
-# groups/mesa or projects/chezmoi, or a path inside one such as groups/mesa/renovate.
+# groups/acme or projects/chezmoi, or a path inside one such as groups/acme/renovate.
 # Exits 1 when no mount holds the path.
 #
 # The source is not always named after the mount: chezmoi is mounted from
