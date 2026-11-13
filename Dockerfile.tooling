@@ -58,10 +58,22 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     tree \
     man-db \
     perl-doc \
-    postgresql-client \
+    postgresql-client-common \
     sqlite3 && \
     ln -s "$(command -v fdfind)" /usr/local/bin/fd && \
     ln -s "$(command -v batcat)" /usr/local/bin/bat
+
+# PostgreSQL 18 clients from PGDG; Debian trixie's default clients are version 17.
+# https://www.postgresql.org/download/linux/debian/
+RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
+    set -eu; \
+    /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y; \
+    apt-get install -y --no-install-recommends postgresql-client-18; \
+    for tool in psql pg_dump pg_restore; do \
+        "$tool" --version; \
+        "$tool" --version | grep -Eq ' 18\.'; \
+    done
 
 # ===== git, built from the official upstream release tarball =====
 #
