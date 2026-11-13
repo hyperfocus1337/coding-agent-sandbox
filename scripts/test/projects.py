@@ -218,8 +218,13 @@ class ProjectTests(unittest.TestCase):
         self.assertIn("cas: 'missing' is not mounted", result.stderr)
         self.assertIn("cas add <path>", result.stderr)
 
-    def test_dir_that_is_not_a_repo_is_not_a_project(self):
-        self.assertEqual(self.run_script("resolve.sh", "mesa").returncode, 1)
+    def test_dir_that_holds_repos(self):
+        self.assertEqual(self.resolve("mesa"), "groups/mesa")
+        self.assertEqual(self.resolve("/Users/me/Repositories/mesa/"), "groups/mesa")
+        self.assertEqual(self.resolve("example/appsec"), "groups/example/appsec")
+        # Only the start of a key: appsec is a dir in the middle of one
+        self.assertEqual(self.run_script("resolve.sh", "appsec").returncode, 1)
+        self.assertEqual(self.run_script("resolve.sh", "mesa/missing").returncode, 1)
 
     # --- Add tests ---
     def test_add_mounts_the_group(self):

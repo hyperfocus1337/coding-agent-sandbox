@@ -19,7 +19,9 @@
 # to groups/mesa/renovate/src. The fewest dropped segments win, then the longest
 # matched end: gitlab/components/python matches the key of that name, not the key
 # gitlab/gitlab with components/python as subdir. Two keys that are still level are an
-# error that lists both, so the user can type more of the path.
+# error that lists both, so the user can type more of the path. When no key matches, a
+# target that is the start of a group key, such as `mesa` or ~/Repositories/mesa,
+# resolves to that dir: groups/mesa.
 #
 # Prints the resolved path, relative to /workspaces. Exits 1 when no key matches, when
 # the match is ambiguous, or when the listing could not be read.
@@ -87,6 +89,15 @@ while [[ -n "$rest" ]]; do
     echo "Type more of the path, for example '${keys[0]}'." >&2
     exit 1
   fi
+  # A dir that holds repos, such as the group mesa or ~/Repositories/mesa, is the path
+  # itself, so an agent can work across those repos. Only the start of a group key
+  # matches, and a repo of the same name, matched above, wins.
+  while IFS= read -r path; do
+    if [[ "$path" == "groups/$rest"/* ]]; then
+      printf 'groups/%s\n' "$rest"
+      exit
+    fi
+  done <<<"$paths"
   [[ "$rest" == */* ]] || break
   rest="${rest#*/}"
 done

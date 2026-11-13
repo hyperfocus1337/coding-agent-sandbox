@@ -35,10 +35,11 @@ A project is a git repo in a group mount, at any depth, or a project mount (a gi
 | `mesa/renovate/src`            | `groups/mesa/renovate/src` |
 | `~/Repositories/mesa/renovate` | `groups/mesa/renovate`     |
 | `~/.local/share/chezmoi`       | `projects/chezmoi`         |
+| `~/Repositories/mesa`          | `groups/mesa`              |
 
 The match that drops the fewest segments wins, then the match with the longest key end. So `gitlab/components/python` resolves to that repo, not to the repo `gitlab/gitlab` with `components/python` as subdir. When two repos still match equally, for example `dup` with the keys `a/dup` and `b/dup`, the recipe stops and lists both keys. Type more of the path, such as `a/dup`.
 
-A name that matches no key stops the recipe with one message. Without this check, the agent would start in `/workspaces`, on the whole tree.
+When no key matches, a name that is the start of a group key, such as `mesa` or `~/Repositories/mesa`, resolves to that dir, so an agent can work across its repos. A repo with the same name wins. A name that matches no key and no such dir stops the recipe with one message. Without this check, the agent would start in `/workspaces`, on the whole tree.
 
 ## Adding a mount
 
