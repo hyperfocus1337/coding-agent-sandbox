@@ -5,7 +5,7 @@
 # from here:
 #   Dockerfile.base       -> yq, starship
 #   Dockerfile.node       -> node, pnpm, yarn, npm:oxfmt
-#   Dockerfile.tooling    -> glab, just, terraform, tflint, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale, dcg, emacs (conda:emacs)
+#   Dockerfile.tooling    -> glab, just, terraform, tflint, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs)
 #   Dockerfile.python     -> python, uv (also installs Chromium via `uv run`, @playwright/cli via npm; not mise)
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
 #
@@ -61,6 +61,10 @@ betterleaks = "1.9.0"
 # with an untrusted mise config. Keep the version equal to the host and cloud pins
 # listed in that repo's block-destructive-commands README.
 "github:Dicklesworthstone/destructive_command_guard" = { version = "0.15.3", postinstall = 'mkdir -p "$HOME/.local/bin" && ln -sf "$MISE_TOOL_INSTALL_PATH/dcg" "$HOME/.local/bin/dcg"' }
+
+# Sync files to and from cloud storage (Dockerfile.tooling). apt trixie caps at
+# 1.60; this is the upstream release binary.
+rclone = "1.76.0"
 
 # Prose linter for the markdown paragraph check of the lint-all-languages
 # Claude Code hook (Dockerfile.tooling)

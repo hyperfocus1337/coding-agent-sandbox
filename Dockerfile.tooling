@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Adds general (non-node) developer tooling on top of the node devcontainer image:
 # GitHub CLI, GitLab CLI, OpenTofu, cloud CLIs (Azure/AWS), git-delta, just, just-lsp,
-# shfmt, gitleaks, betterleaks, dcg, chezmoi, Emacs, git (built from the official source
+# shfmt, gitleaks, betterleaks, dcg, rclone, chezmoi, Emacs, git (built from the official source
 # tarball, newer than trixie apt). Node packages live in Dockerfile.node; AI agent installers in
 # Dockerfile.agent.
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-node:latest
@@ -205,8 +205,8 @@ USER $USERNAME
 # aqua backend and just-lsp (not in the registry) uses the ubi GitHub-release backend,
 # which downloads + extracts the release binary. git-autofixup (also not in the registry)
 # uses the github backend, which fetches the Perl script from the release. dcg (destructive
-# command guard) also uses the github backend.
-RUN mise install glab just terraform tflint kubectl helm kustomize k3s aqua:dandavison/delta ubi:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard
+# command guard) also uses the github backend. rclone syncs files to and from cloud storage.
+RUN mise install glab just terraform tflint kubectl helm kustomize k3s aqua:dandavison/delta ubi:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone
 
 # Emacs for agents to test Emacs Lisp code headlessly, e.g. `emacs --batch -l ert -l foo-test.el
 # -f ert-run-tests-batch-and-exit`. The conda backend installs the prebuilt conda-forge package
