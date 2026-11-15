@@ -32,6 +32,9 @@ services:
     ports:
       - "3000:3000"
       - "8080:8080"
+      # wrangler OAuth callback. wrangler binds localhost, which this port cannot reach,
+      # and has no env var for it, so log in with `wrangler login --callback-host 0.0.0.0`.
+      # The token persists in the ~/.config volume, so this is needed once.
       - "8976:8976"
       # pi OAuth callbacks. Each redirect URI is a fixed http://localhost:<port>,
       # so the host port must match exactly. Published here instead of via
