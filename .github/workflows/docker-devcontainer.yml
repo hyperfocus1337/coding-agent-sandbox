@@ -131,7 +131,8 @@ jobs:
             type=sha
             type=raw,value=latest,enable={{is_default_branch}}
 
-      # On non-PR builds the base image was pushed; pin BASE_IMAGE to its digest. On PR fall back to :latest.
+      # On non-PR builds the base image was pushed; pin BASE_IMAGE to its digest.
+      # On PR fall back to :latest.
       - name: Resolve node base image
         id: nodebase
         env:
@@ -208,7 +209,8 @@ jobs:
             type=sha
             type=raw,value=latest,enable={{is_default_branch}}
 
-      # On non-PR builds the node image was pushed; pin BASE_IMAGE to its digest. On PR fall back to :latest.
+      # On non-PR builds the node image was pushed; pin BASE_IMAGE to its digest.
+      # On PR fall back to :latest.
       - name: Resolve tooling base image
         id: toolbase
         env:
@@ -365,7 +367,8 @@ jobs:
             type=sha
             type=raw,value=latest,enable={{is_default_branch}}
 
-      # On non-PR builds pin BASE_IMAGE to the python digest from the upstream job; on PR fall back to :latest.
+      # On non-PR builds pin BASE_IMAGE to the python digest from the upstream job;
+      # on PR fall back to :latest.
       - name: Resolve agent base image
         id: agentbase
         env:
