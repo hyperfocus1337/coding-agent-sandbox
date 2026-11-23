@@ -162,7 +162,8 @@ COPY --chown=$USERNAME:$USERNAME mise.toml /usr/local/share/mise/config.toml
 # user-owned MISE_DATA_DIR). Versions come from mise.toml COPY'd above. Node/pnpm/yarn
 # now live in Dockerfile.node (the next layer); the NPM_CONFIG_PREFIX + PATH env above is
 # declared here so it is already in place when that layer installs node.
-RUN mise install yq starship
+# The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install yq starship
 
 # Copy user configurations. Fish and nvim config go to system paths, not ~/.config:
 # ~/.config is a named volume (docker-compose.yml), which seeds from the image only

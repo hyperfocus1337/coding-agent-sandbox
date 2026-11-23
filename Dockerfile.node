@@ -23,7 +23,8 @@ USER $USERNAME
 # MISE_DATA_DIR). Versions come from the mise.toml baked into the base image. The
 # `pnpm add -g` steps below resolve pnpm through the mise shim and install into the
 # PNPM_HOME set in the base image.
-RUN mise install node pnpm yarn npm:oxfmt
+# The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install node pnpm yarn npm:oxfmt
 
 # Keep the pnpm store on /, out of the projects. Each project is its own virtiofs mount
 # under /workspaces, and pnpm cannot hardlink across filesystems, so without this it

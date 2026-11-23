@@ -218,7 +218,8 @@ USER $USERNAME
 # extracts the release binary. git-autofixup (also not in the registry) uses the github
 # backend too, which fetches the Perl script from the release. dcg (destructive
 # command guard) also uses the github backend. rclone syncs files to and from cloud storage.
-RUN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone
+# The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone
 
 # Emacs for agents to test Emacs Lisp code headlessly, e.g. `emacs --batch -l ert -l foo-test.el
 # -f ert-run-tests-batch-and-exit`. The conda backend installs the prebuilt conda-forge package

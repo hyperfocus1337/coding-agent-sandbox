@@ -77,6 +77,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             TZ=UTC
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=base
           cache-to: type=gha,mode=max,scope=base
 
@@ -157,6 +159,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             BASE_IMAGE=${{ steps.nodebase.outputs.base }}
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=node
           cache-to: type=gha,mode=max,scope=node
 
@@ -235,6 +239,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             BASE_IMAGE=${{ steps.toolbase.outputs.base }}
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=tooling
           cache-to: type=gha,mode=max,scope=tooling
 
@@ -316,6 +322,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             BASE_IMAGE=${{ steps.pybase.outputs.base }}
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=python
           cache-to: type=gha,mode=max,scope=python
 
