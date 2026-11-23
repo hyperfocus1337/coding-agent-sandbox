@@ -43,7 +43,7 @@ kustomize = "5.8.3"
 # k3s ships Linux binaries only, so a host `mise install` on macOS skips it.
 k3s = { version = "1.37.1+k3s1", os = ["linux"] }
 "aqua:dandavison/delta" = "0.20.1"
-"github:terror/just-lsp" = "0.10.0"
+"github:terror/just-lsp" = "0.11.2"
 # Perl script (runs on the system perl); makes fixup! commits that target the
 # commits that last changed each hunk.
 "github:torbiak/git-autofixup" = "0.005000"
