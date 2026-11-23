@@ -30,7 +30,7 @@ Managing versions from one file outside the container is the point: edit `mise.t
 Most tools resolve by short name through mise's built-in [registry](https://mise.jdx.dev/registry.html) (`mise registry` lists them). Two use an explicit backend:
 
 - **git-delta** — `aqua:dandavison/delta@<ver>` (its registry short name is `delta`; the explicit aqua backend is unambiguous).
-- **just-lsp** — `ubi:terror/just-lsp@<ver>`. It is not in the registry, so the `ubi` backend downloads and extracts the GitHub release binary directly, which is exactly what the retired `install.sh` did.
+- **just-lsp** — `github:terror/just-lsp@<ver>`. It is not in the registry, so the `github` backend downloads and extracts the GitHub release binary directly, which is exactly what the retired `install.sh` did. Use `github:`, not `ubi:`: mise deprecated the `ubi` backend and removes it in mise 2027.1.0.
 - **Emacs**: `conda:emacs@<ver>`. Emacs is not in the registry, and GNU publishes no Linux binaries. The `conda` backend installs the prebuilt conda-forge package for amd64 and arm64 with all its dependencies, about 1.2 GB. Debian had no Emacs 31 package on 2026-11-08, and a source build takes 1 to 3 hours on arm64 under QEMU in CI (commit 9f0a6ea has the measurements). `mise ls-remote conda:emacs` lists the versions.
 
 ## Common tasks
@@ -39,7 +39,7 @@ Most tools resolve by short name through mise's built-in [registry](https://mise
 
 **See newer versions.** Run `just outdated`, which runs `mise outdated --bump --local`. It lists every pin in `mise.toml` that has a newer release, also across a major version. Run `just bump` to rewrite those pins in `mise.toml`, or edit them by hand, then rebuild. `just bump` runs only inside the devcontainer, because it installs each new version where it runs.
 
-**Add a new tool.** Add a `<tool> = "<version>"` line to `mise.toml`, then add the tool name to the `mise install …` call in the appropriate layer (base for prompt/data tools, node for Node runtimes, tooling for dev binaries, python for Python tooling). If the short name is not in the registry, use an explicit backend as the key (`"aqua:owner/repo"`, `"ubi:owner/repo"`, `github:`, `gitlab:`).
+**Add a new tool.** Add a `<tool> = "<version>"` line to `mise.toml`, then add the tool name to the `mise install …` call in the appropriate layer (base for prompt/data tools, node for Node runtimes, tooling for dev binaries, python for Python tooling). If the short name is not in the registry, use an explicit backend as the key (`"aqua:owner/repo"`, `github:`, `gitlab:`).
 
 **Update agents.** Run `just update-agents` to update Pi and its extensions, OMP, Codex, Claude Code, and Claude's plugin marketplaces and user-scope plugins. From the host, it updates the host first, then the devcontainer. Inside the devcontainer, it updates only the devcontainer.
 
