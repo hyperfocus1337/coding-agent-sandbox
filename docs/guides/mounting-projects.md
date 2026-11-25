@@ -51,6 +51,8 @@ just add-project acme
 
 A relative path is under `~/Repositories`. A path under `~/Repositories` mounts its org dir as a group, so `acme`, `acme/renovate` and `~/Repositories/acme/renovate` all add the same line. Any other absolute path mounts as a project, from where it lives, so `just add-project ~/.local/share/chezmoi` adds `/workspaces/projects/chezmoi`. Paths inside your home directory are written as `${HOME}/...`, which compose expands at `up` time, so the override works on other machines too.
 
+To name the kind instead of letting the path decide, pass `--group` or `--project`. `--group` refuses a path outside `~/Repositories`. `--project` mounts the dir itself, so `just add-project --project acme/renovate` adds `/workspaces/projects/renovate` without the rest of `acme`. It refuses an org dir, which is a group, and a repo in a group that is already mounted, which is visible already.
+
 The recipe prints how to apply the mount: `just up`. `cas add` does the same, but asks first and lists the agent sessions that the restart kills.
 
 The recipe settles `.`, `..` and a trailing slash before it writes anything, and refuses a directory that does not exist. Both matter, because docker does not report them at `up` time: it creates a missing bind source as an empty directory on the host. The recipe also refuses `~/Repositories` itself.

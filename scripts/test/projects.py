@@ -252,6 +252,36 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(self.add(str(self.home / "scratch")).returncode, 0)
         self.assertIn(mount("scratch", "projects/scratch"), self.override.read_text())
 
+    def test_add_group_refuses_a_dir_outside_the_tree(self):
+        (self.home / "scratch").mkdir()
+        before = self.override.read_text()
+        result = self.add("--group", str(self.home / "scratch"))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("mount", result.stderr)
+        self.assertEqual(self.override.read_text(), before)
+        result = self.add("--group", "vpn/wg")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(
+            mount("Repositories/vpn", "groups/vpn"), self.override.read_text()
+        )
+
+    def test_add_project_mounts_one_repo_from_the_tree(self):
+        result = self.add("--dry-run", "--project", "vpn/wg")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("as /workspaces/projects/wg", result.stdout)
+        self.assertEqual(self.add("--project", "vpn/wg").returncode, 0)
+        text = self.override.read_text()
+        self.assertIn(mount("Repositories/vpn/wg", "projects/wg"), text)
+        self.assertNotIn("groups/vpn", text)
+
+    def test_add_project_refuses_an_org_dir_and_a_mounted_group(self):
+        self.assertEqual(self.add("--project", "vpn").returncode, 2)
+        # One path per repo: a repo in a mounted group is visible already
+        self.assertEqual(self.add("--project", "acme/renovate").returncode, 3)
+
+    def test_add_refuses_an_unknown_flag(self):
+        self.assertEqual(self.add("--grop", "vpn").returncode, 2)
+
     def test_add_in_a_mounted_group_is_a_no_op(self):
         before = self.override.read_text()
         for path in [

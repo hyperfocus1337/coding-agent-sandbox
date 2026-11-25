@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Append a group or project bind mount to the compose override.
 #
-# Usage: add.sh [--dry-run] <path> [consistency]
+# Usage: add.sh [--dry-run] [--group | --project] <path> [consistency]
 #
 # <path> is a path under ~/Repositories (`acme`, `acme/renovate`) or any absolute path.
 # A path under ~/Repositories mounts its org dir as /workspaces/groups/<org>, so every
 # repo in the org shows up, also one cloned later. Any other path mounts as
 # /workspaces/projects/<name>.
+#
+# --group and --project name the kind instead. --group refuses a path outside
+# ~/Repositories. --project mounts the dir itself as /workspaces/projects/<name>, also a
+# repo under ~/Repositories, but not an org dir, which is a group.
 #
 # Exits 3 when a mount in the override already holds the path, which is how `cas add`
 # knows there is nothing left to apply. --dry-run prints what it would mount and changes
@@ -20,12 +24,22 @@ PROG="$(basename "$0" .sh)"
 # shellcheck source-path=SCRIPTDIR
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-usage="usage: $PROG [--dry-run] <path> [consistency]"
+usage="usage: $PROG [--dry-run] [--group | --project] <path> [consistency]"
 dry_run=false
-if [[ "${1-}" == --dry-run ]]; then
-  dry_run=true
+kind=""
+while [[ "${1-}" == --* ]]; do
+  case "$1" in
+    --dry-run) dry_run=true ;;
+    --group) kind=group ;;
+    --project) kind=project ;;
+    *)
+      echo "$PROG: unknown flag '$1'" >&2
+      echo "$usage" >&2
+      exit 2
+      ;;
+  esac
   shift
-fi
+done
 project="${1?$usage}"
 consistency="${2:-delegated}"
 
@@ -50,6 +64,14 @@ if [[ "$project" == "$HOME/Repositories" ]]; then
   echo "$PROG: $project is the whole repositories tree, not a group" >&2
   exit 2
 fi
+if [[ "$kind" == group && "$project" != "$HOME"/Repositories/* ]]; then
+  echo "$PROG: a group is an org dir under ~/Repositories, so mount $project as a project" >&2
+  exit 2
+fi
+if [[ "$kind" == project && "$(dirname "$project")" == "$HOME/Repositories" ]]; then
+  echo "$PROG: $project is an org dir, so mount it as a group" >&2
+  exit 2
+fi
 
 # --- Check the mounts ---
 
@@ -64,8 +86,13 @@ while IFS= read -r line; do
   fi
 done <<<"$(all_mounts)"
 
-dir="$(mount_dir "$project")"
-dest="$(mount_dest "$dir")"
+if [[ "$kind" == project ]]; then
+  dir="$project"
+  dest="projects/$(basename "$project")"
+else
+  dir="$(mount_dir "$project")"
+  dest="$(mount_dest "$dir")"
+fi
 # Two dirs with the same name from outside ~/Repositories would share one destination
 if [[ -n "$(mount_lines "$dest")" ]]; then
   echo "$PROG: /workspaces/$dest is already mounted from another dir" >&2

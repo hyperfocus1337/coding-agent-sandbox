@@ -458,9 +458,11 @@ resolve-project PROJECT CLI="just":
 # with `@`: `cas` calls them and shows what they print, so the echoed command line would
 # be noise in its output.
 
-# ARGS are `[--dry-run] <path> [consistency]`. A path under ~/Repositories (`acme`,
-# `acme/renovate`) mounts its org as /workspaces/groups/<org>; any other absolute path
-# mounts as /workspaces/projects/<name>. Exits 3 when a mount already holds the path.
+# ARGS are `[--dry-run] [--group | --project] <path> [consistency]`. A path under
+# ~/Repositories (`acme`, `acme/renovate`) mounts its org as /workspaces/groups/<org>;
+# any other absolute path mounts as /workspaces/projects/<name>. --group and --project
+# name the kind instead, so --project mounts one repo from ~/Repositories on its own.
+# Exits 3 when a mount already holds the path.
 # --dry-run prints what it would mount and changes nothing, so cas can skip its restart
 # question on that exit 3. See docs/guides/mounting-projects.md.
 # positional-arguments: passes each argument as one word, so a path with a space stays
