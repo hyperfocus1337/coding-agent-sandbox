@@ -226,6 +226,18 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(self.run_script("resolve.sh", "appsec").returncode, 1)
         self.assertEqual(self.run_script("resolve.sh", "acme/missing").returncode, 1)
 
+    def test_dir_in_a_group_that_is_no_repo(self):
+        # A new dir with no .git yet: not a key, but it is there in the container
+        (self.home / "Repositories/acme/new").mkdir()
+        self.assertEqual(
+            self.resolve("/Users/me/Repositories/acme/new"), "groups/acme/new"
+        )
+        self.assertEqual(self.resolve("acme/new/"), "groups/acme/new")
+        # . and .. segments cannot climb out of the mount
+        self.assertEqual(
+            self.run_script("resolve.sh", "acme/new/../../..").returncode, 1
+        )
+
     # --- Add tests ---
     def test_add_mounts_the_group(self):
         before = self.override.read_text()

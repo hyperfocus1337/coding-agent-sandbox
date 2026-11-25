@@ -39,7 +39,7 @@ A project is a git repo in a group mount, at any depth, or a project mount (a gi
 
 The match that drops the fewest segments wins, then the match with the longest key end. So `gitlab/components/python` resolves to that repo, not to the repo `gitlab/gitlab` with `components/python` as subdir. When two repos still match equally, for example `dup` with the keys `a/dup` and `b/dup`, the recipe stops and lists both keys. Type more of the path, such as `a/dup`.
 
-When no key matches, a name that is the start of a group key, such as `acme` or `~/Repositories/acme`, resolves to that dir, so an agent can work across its repos. A repo with the same name wins. A name that matches no key and no such dir stops the recipe with one message. Without this check, the agent would start in `/workspaces`, on the whole tree.
+When no key matches, a name that is the start of a group key, such as `acme` or `~/Repositories/acme`, resolves to that dir, so an agent can work across its repos. A repo with the same name wins. After that, a dir that exists in a group mount but is no git repo yet, such as a new empty `~/Repositories/acme/new`, resolves to its path, `groups/acme/new`. A name that matches none of these stops the recipe with one message. Without this check, the agent would start in `/workspaces`, on the whole tree.
 
 ## Adding a mount
 

@@ -23,6 +23,9 @@
 # target that is the start of a group key, such as `acme` or ~/Repositories/acme,
 # resolves to that dir: groups/acme.
 #
+# When neither matches, a dir that exists in a group mount, such as a new repo with no .git
+# yet, resolves to its path: ~/Repositories/acme/new is groups/acme/new.
+#
 # Prints the resolved path, relative to /workspaces. Exits 1 when no key matches, when
 # the match is ambiguous, or when the listing could not be read.
 #
@@ -101,6 +104,36 @@ while [[ -n "$rest" ]]; do
   [[ "$rest" == */* ]] || break
   rest="${rest#*/}"
 done
+
+# No key and no group dir matched. The listing only holds git repos, so a dir in a group
+# that is not one yet is looked up in the container, fewest dropped segments first. A
+# target with a . or .. segment is skipped, so it cannot climb out of the mount.
+candidates=""
+rest="${target#/}"
+rest="${rest%/}"
+if [[ "/$rest/" != */./* && "/$rest/" != */../* ]]; then
+  while [[ -n "$rest" ]]; do
+    candidates+="groups/$rest"$'\n'
+    [[ "$rest" == */* ]] || break
+    rest="${rest#*/}"
+  done
+fi
+if [[ -n "$candidates" ]]; then
+  found="$(
+    docker exec -i -u user "$container" bash -s <<EOF
+cd /workspaces || exit 1
+while IFS= read -r p; do
+    [[ -n "\$p" && -d "\$p" ]] && { echo "\$p"; break; }
+done <<'LIST'
+$candidates
+LIST
+EOF
+  )" || true
+  if [[ -n "$found" ]]; then
+    printf '%s\n' "$found"
+    exit
+  fi
+fi
 
 echo "$prog: '$target' is not mounted in the container" >&2
 echo "$hint" >&2
