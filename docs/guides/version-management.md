@@ -14,12 +14,12 @@ ENV PATH="/usr/local/share/mise/shims:$PATH"
 
 Every version lives in one file: [`mise.toml`](../../mise.toml) at the repo root. `Dockerfile.base` COPYs it in as mise's global config (`/usr/local/share/mise/config.toml`), then each layer materializes only its subset with `mise install <tools>`, reading the pins from that config:
 
-| Layer                | `mise install …`                                                                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile.base`    | `yq`, `starship`                                                                                                                                                        |
-| `Dockerfile.node`    | `node`, `pnpm`, `yarn`                                                                                                                                                  |
-| `Dockerfile.tooling` | `glab`, `just`, `terraform`, `kubectl`, `helm`, `kustomize`, `k3s`, `git-delta`, `just-lsp`, `shfmt`, `gitleaks`, `betterleaks`, `vale`, `dcg`, `rclone`, `conda:emacs` |
-| `Dockerfile.python`  | `python`, `uv`                                                                                                                                                          |
+| Layer                | `mise install …`                                                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Dockerfile.base`    | `yq`, `starship`                                                                                                                                                                                  |
+| `Dockerfile.node`    | `node`, `pnpm`, `yarn`                                                                                                                                                                            |
+| `Dockerfile.tooling` | `glab`, `just`, `terraform`, `kubectl`, `helm`, `kustomize`, `k3s`, `git-delta`, `just-lsp`, `shfmt`, `gitleaks`, `betterleaks`, `vale`, `dcg`, `rclone`, `conda:emacs`, `conda:ffmpeg`, `yt-dlp` |
+| `Dockerfile.python`  | `python`, `uv`                                                                                                                                                                                    |
 
 `mise install <tool>` installs the tool into `MISE_DATA_DIR` at the version pinned in `mise.toml` and writes a shim onto `PATH`. Because the shims dir is on `PATH`, the tools resolve in any shell without activation; `config.fish` additionally runs `mise activate fish` so a developer can `mise use` new tools at runtime.
 

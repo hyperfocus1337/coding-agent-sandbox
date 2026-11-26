@@ -5,7 +5,7 @@
 # from here:
 #   Dockerfile.base       -> yq, starship
 #   Dockerfile.node       -> node, pnpm, yarn, npm:oxfmt
-#   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs)
+#   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp
 #   Dockerfile.python     -> python, uv (also installs Chromium via `uv run`, @playwright/cli via npm; not mise)
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
 #
@@ -77,3 +77,9 @@ vale = "3.24.0"
 # 1.2 GB; conda-forge has no build without X. Linux only, so a host `mise install` on macOS
 # skips it, as for k3s.
 "conda:emacs" = { version = "31.1", os = ["linux"] }
+
+# Video download and frame extraction for the watch@claude-video plugin (Dockerfile.tooling).
+# Linux only: macOS gets both from the Brewfile. ffmpeg is not in the registry's release-binary
+# backends; the conda backend installs the prebuilt conda-forge package.
+"conda:ffmpeg" = { version = "9.1.0", os = ["linux"] }
+yt-dlp = { version = "2026.11.23", os = ["linux"] }
