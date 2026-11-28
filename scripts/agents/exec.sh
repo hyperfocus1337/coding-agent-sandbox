@@ -50,7 +50,7 @@ sleep 5
 kill -KILL $(marked "$1") 2>/dev/null
 true'
 
-# --- Resume after a cmux quit ---
+# --- Resume after a cmux quit or a reopened Herdr tab ---
 
 # Runs in the container, with the docker exec options of the session, so a Pi session
 # has its CMUX_PI_STATE_FILE here too. $1 is the mark. Prints the id of the session that
@@ -121,7 +121,7 @@ drop() {
 track() {
   # Exit at the next safe point, so no binding is written after forget() cleared it
   trap 'exit 0' TERM
-  # A new session drops the command that an earlier session of this surface kept
+  # A new session drops the command that an earlier session of this terminal kept
   local kept="${AGENT_RESUME:-}" found now
   if [[ -n "$kept" ]]; then keep "$kept"; else drop; fi
   [[ -n "${AGENT_RESUME_ID:-}" ]] || return 0
@@ -138,9 +138,9 @@ track() {
 }
 
 # After the agent ended with status $1, remove its binding, unless the session was lost
-# rather than ended. A hangup is a cmux quit or a closed tab, and goes through stop() instead. A
-# container that is not running is a stop, a restart, or a Mac shutdown that stopped
-# the Docker VM before cmux quit. The session must come back after all three.
+# rather than ended. A hangup is a cmux quit or a closed Herdr tab, and goes through stop()
+# instead. A container that is not running is a stop, a restart, or a Mac shutdown that stopped
+# the Docker VM before the terminal app quit. The session must come back after all three.
 forget() {
   [[ -n "${tracker-}" ]] || return 0
   kill "$tracker" 2>/dev/null
