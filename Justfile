@@ -55,38 +55,50 @@ up: up-compose
 # left it alone. A stopped container is started.
 # Restart the devcontainer so it comes back with the current compose config.
 [group('lifecycle')]
-restart:
+restart: fix-name
     @bash scripts/container/confirm-kill.sh {{ CONTAINER }} && SANDBOX_CONFIRMED=1 bash scripts/container/restart.sh {{ CONTAINER }}
 
 # `restart` above is enough when the compose config changed. This is the way to recycle
 # a container whose config did not, so compose would leave it alone.
 # Delete the container and start a fresh one, even when the compose config is unchanged.
 [group('lifecycle')]
-recreate:
+recreate: fix-name
     @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     @docker rm -f {{ CONTAINER }} 2>/dev/null || true
     @just up
 
 # Stop the devcontainer.
 [group('lifecycle')]
-stop:
+stop: fix-name
     @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     docker stop {{ CONTAINER }}
 
 # Remove the devcontainer (stop and delete).
 [group('lifecycle')]
-rm:
+rm: fix-name
     @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     docker stop {{ CONTAINER }}
     docker rm {{ CONTAINER }}
 
 # --- Backends behind up/restart ---
 
+# A recreate is create <old-id>_<name>, stop and remove the old container, rename. A Ctrl-C
+# during it stops compose before the rename, and compose up to 5.8.1 never renames later:
+# the next `up` removes the old container if it is still there, and starts the new one
+# under the temporary name. Every recipe that finds it by CONTAINER then misses it. Each
+# lifecycle recipe runs this first, and `up-compose` again after compose, for the case
+# where the old container was still there. Costs one docker inspect when nothing is wrong.
+# Give a container that compose left under its temporary name its name back.
+[private]
+fix-name:
+    @docker inspect {{ CONTAINER }} >/dev/null 2>&1 || { id="$(docker ps -aq --filter 'name=^/[0-9a-f]{12}_{{ CONTAINER }}$' | head -n1)"; [ -z "$id" ] || docker rename "$id" {{ CONTAINER }}; }
+
 # Start the devcontainer with docker compose (what `up` calls).
 [group('lifecycle')]
-up-compose:
+up-compose: fix-name
     @bash scripts/container/confirm-kill.sh {{ CONTAINER }} {{ COMPOSE_FILES }}
     docker compose {{ COMPOSE_FILES }} up -d
+    @just fix-name
 
 # Reuses the existing container, so it cannot apply a new mount. Use `restart` above
 # unless that is what you want.
