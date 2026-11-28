@@ -88,26 +88,28 @@ agent="${command#*; }"
 agent="${agent%% *}"
 
 # The hosts that keep the command: the cmux surface, the Herdr terminal, or both
-cmux=
-herdr=
-[[ -n "${CMUX_SURFACE_ID:-}" ]] && command -v cmux >/dev/null && cmux=1
-[[ -n "${HC_TERMINAL_ID:-}" ]] && command -v hc >/dev/null && herdr=1
+in_cmux=
+in_herdr=
+[[ -n "${CMUX_SURFACE_ID:-}" ]] && command -v cmux >/dev/null && in_cmux=1
+[[ -n "${HC_TERMINAL_ID:-}" ]] && command -v hc >/dev/null && in_herdr=1
+# The label that the reopen-tab mod of Herdr reads
+label=coding-agent-sandbox.resume
 
 keep() {
   local failed=0
-  if [[ -n "$cmux" ]]; then
+  if [[ -n "$in_cmux" ]]; then
     cmux surface resume set --kind agent --source coding-agent-sandbox --name "$agent (sandbox)" \
       --cwd=" " --shell "$1" >/dev/null 2>&1 || failed=1
   fi
-  if [[ -n "$herdr" ]]; then
-    hc label "$HC_TERMINAL_ID" "coding-agent-sandbox.resume=$1" >/dev/null 2>&1 || failed=1
+  if [[ -n "$in_herdr" ]]; then
+    hc label "$HC_TERMINAL_ID" "$label=$1" >/dev/null 2>&1 || failed=1
   fi
   return "$failed"
 }
 
 drop() {
-  [[ -z "$cmux" ]] || cmux surface resume clear --source coding-agent-sandbox >/dev/null 2>&1
-  [[ -z "$herdr" ]] || hc label "$HC_TERMINAL_ID" "coding-agent-sandbox.resume=" >/dev/null 2>&1
+  [[ -z "$in_cmux" ]] || cmux surface resume clear --source coding-agent-sandbox >/dev/null 2>&1
+  [[ -z "$in_herdr" ]] || hc label "$HC_TERMINAL_ID" "$label=" >/dev/null 2>&1
 }
 
 # Keeps the binding up to date while the agent runs: the session id changes on /clear,
@@ -162,7 +164,7 @@ stop() {
 
 trap 'stop 129' HUP
 trap 'stop 143' TERM
-if [[ -n "$cmux$herdr" && -n "${AGENT_RESUME:-}${AGENT_RESUME_ID:-}" ]]; then
+if [[ -n "$in_cmux$in_herdr" && -n "${AGENT_RESUME:-}${AGENT_RESUME_ID:-}" ]]; then
   track "$@" &
   tracker=$!
 fi
