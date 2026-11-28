@@ -29,11 +29,15 @@ After a stop, a cmux relaunch runs the command in a container that is down, and 
 
 ## Herdr
 
-In a Herdr terminal (`HC_TERMINAL_ID` is set), `exec.sh` keeps the same command in the terminal label `coding-agent-sandbox.resume`, with `hc label`. The rules of [When the command stays](#when-the-command-stays) apply: a hangup (a closed tab or a Herdr quit) keeps the label, and an agent that exited while the container runs removes it. Herdr itself runs no resume command. The `reopen-tab` mod of the chezmoi repository records the label while the tab is open, and ⌘⇧T runs the command in the reopened tab as `fish -C '<command>'`. When a terminal has both `CMUX_SURFACE_ID` and `HC_TERMINAL_ID`, both hosts keep the command.
+In a Herdr terminal (`HC_TERMINAL_ID` is set), `exec.sh` keeps the same command in the terminal label `coding-agent-sandbox.resume`, with `hc label`. The rules of [When the command stays](#when-the-command-stays) apply: a closed tab keeps the label, and an agent that exited while the container runs removes it. Herdr keeps its terminals running when it quits, so a Herdr quit does not hang up the agent.
 
-The container has no `hc` and no access to the Herdr socket, so only `exec.sh` on the host sets the label. The session ID in it is a strict UUID, as in cmux.
+Herdr itself runs no resume command. The `reopen-tab` mod of the chezmoi repository records the label while the tab is open, and ⌘⇧T runs the command in the reopened tab as `fish -C '<command>'`. When a terminal has both `CMUX_SURFACE_ID` and `HC_TERMINAL_ID`, both hosts keep the command.
+
+The container has no `hc` and no access to the Herdr socket, so only `exec.sh` on the host sets the label. The session ID in it is a strict UUID, as in cmux, and `reopen-tab` runs only a label that starts with `cas resume `.
 
 Pi gets its session ID from the naming extension, which [`pi-cmux.py`](../../scripts/cmux/pi-cmux.py) starts only in cmux. So in Herdr, a new Pi session keeps no label, and a resumed one keeps its `AGENT_RESUME` command.
+
+A stopped container keeps the label on the terminal, as cmux keeps its command. When you then run another command in that tab and close it, ⌘⇧T still runs the label.
 
 ## Approve once
 
