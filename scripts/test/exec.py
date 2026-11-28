@@ -237,6 +237,26 @@ class ExecTests(unittest.TestCase):
         self.assertEqual(self.start(**self.HERDR, STUB_STATUS="0").wait(timeout=10), 0)
         self.assertEqual(self.hc_calls()[-1], ["label", "t7", self.LABEL])
 
+    def test_herdr_stopped_container_keeps_the_label(self):
+        status = self.start(**self.HERDR, STUB_STATUS="1", STUB_RUNNING="false")
+        self.assertEqual(status.wait(timeout=10), 1)
+        self.assertEqual(self.labels(), ["cas resume claude p"])
+
+    def test_herdr_new_session_drops_an_earlier_label(self):
+        env = {k: v for k, v in self.HERDR.items() if k != "AGENT_RESUME"}
+        wrapper = self.start(**env)
+        self.wait_for(lambda: self.hc_calls())
+        self.assertEqual(self.hc_calls()[0], ["label", "t7", self.LABEL])
+        wrapper.send_signal(signal.SIGHUP)
+        self.assertEqual(wrapper.wait(timeout=10), 129)
+
+    def test_cmux_and_herdr_both_keep_the_command(self):
+        env = {**self.RESUME, "HC_TERMINAL_ID": "t7", "STUB_STATUS": "0"}
+        self.assertEqual(self.start(**env).wait(timeout=10), 0)
+        self.assertEqual(self.kept(), ["cas resume claude p"])
+        self.assertEqual(self.cmux_calls()[-1][:3], ["surface", "resume", "clear"])
+        self.assertEqual(self.labels(), ["cas resume claude p", ""])
+
 
 # --- Test entry point ---
 if __name__ == "__main__":
