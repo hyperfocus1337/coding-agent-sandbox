@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Run an agent in the container, and stop it when the host terminal closes. In cmux, keep
-# on the surface the command that gets back into the session after a cmux quit.
+# Run an agent in the container, and stop it when the host terminal closes. In cmux and in
+# Herdr, keep on the terminal the command that gets back into the session: cmux runs it after
+# a cmux quit, and the reopen-tab mod of Herdr when you reopen a closed tab.
 #
 # Usage: exec.sh <container> <fish-command> [docker-exec-option...]
 #
@@ -24,8 +25,9 @@
 #   AGENT_RESUME_ID  the command for one saved session, with {} for its id, such as
 #                    `cas resume claude {} projects/chezmoi`
 #
-# Both are host shell commands, which cmux runs with `$SHELL -lc`. With neither set, or
-# outside cmux, nothing is kept. See docs/cmux/resume.md.
+# Both are host shell commands, which cmux runs with `$SHELL -lc`. In Herdr (HC_TERMINAL_ID),
+# the command goes in the terminal label coding-agent-sandbox.resume. With neither set, or
+# outside cmux and Herdr, nothing is kept. See docs/cmux/resume.md.
 set -u
 
 container="${1?usage: exec.sh <container> <fish-command> [docker-exec-option...]}"
@@ -85,19 +87,33 @@ true'
 agent="${command#*; }"
 agent="${agent%% *}"
 
+# The hosts that keep the command: the cmux surface, the Herdr terminal, or both
+cmux=
+herdr=
+[[ -n "${CMUX_SURFACE_ID:-}" ]] && command -v cmux >/dev/null && cmux=1
+[[ -n "${HC_TERMINAL_ID:-}" ]] && command -v hc >/dev/null && herdr=1
+
 keep() {
-  cmux surface resume set --kind agent --source coding-agent-sandbox --name "$agent (sandbox)" \
-    --cwd=" " --shell "$1" >/dev/null 2>&1
+  local failed=0
+  if [[ -n "$cmux" ]]; then
+    cmux surface resume set --kind agent --source coding-agent-sandbox --name "$agent (sandbox)" \
+      --cwd=" " --shell "$1" >/dev/null 2>&1 || failed=1
+  fi
+  if [[ -n "$herdr" ]]; then
+    hc label "$HC_TERMINAL_ID" "coding-agent-sandbox.resume=$1" >/dev/null 2>&1 || failed=1
+  fi
+  return "$failed"
 }
 
 drop() {
-  cmux surface resume clear --source coding-agent-sandbox >/dev/null 2>&1
+  [[ -z "$cmux" ]] || cmux surface resume clear --source coding-agent-sandbox >/dev/null 2>&1
+  [[ -z "$herdr" ]] || hc label "$HC_TERMINAL_ID" "coding-agent-sandbox.resume=" >/dev/null 2>&1
 }
 
 # Keeps the binding up to date while the agent runs: the session id changes on /clear,
 # and when the agent switches to another session. "$@" is the docker exec options.
 #
-# The id comes from the container, and cmux runs the binding on the host. So only a
+# The id comes from the container, and cmux or Herdr runs the binding on the host. So only a
 # strict UUID gets into the command: anything else would let the container choose what
 # the host runs.
 track() {
@@ -120,7 +136,7 @@ track() {
 }
 
 # After the agent ended with status $1, remove its binding, unless the session was lost
-# rather than ended. A hangup is a cmux quit, and goes through stop() instead. A
+# rather than ended. A hangup is a cmux quit or a closed tab, and goes through stop() instead. A
 # container that is not running is a stop, a restart, or a Mac shutdown that stopped
 # the Docker VM before cmux quit. The session must come back after all three.
 forget() {
@@ -146,7 +162,7 @@ stop() {
 
 trap 'stop 129' HUP
 trap 'stop 143' TERM
-if [[ -n "${CMUX_SURFACE_ID:-}" && -n "${AGENT_RESUME:-}${AGENT_RESUME_ID:-}" ]] && command -v cmux >/dev/null; then
+if [[ -n "$cmux$herdr" && -n "${AGENT_RESUME:-}${AGENT_RESUME_ID:-}" ]]; then
   track "$@" &
   tracker=$!
 fi

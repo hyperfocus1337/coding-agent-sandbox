@@ -3,9 +3,10 @@
 
 # --- Contents ---
 # Imports
-# Docker and cmux stubs
+# Docker, cmux and hc stubs
 # Exit status and hangup tests
 # cmux resume tests
+# Herdr resume tests
 # Test entry point
 
 # --- Imports ---
@@ -20,7 +21,7 @@ from pathlib import Path
 
 EXEC = Path(__file__).parents[1] / "agents" / "exec.sh"
 
-# --- Docker and cmux stubs ---
+# --- Docker, cmux and hc stubs ---
 # Logs its arguments. The interactive client runs until a signal stops it, or exits
 # with STUB_STATUS when that is set. The session probe prints the file STUB_SESSION,
 # and inspect prints STUB_RUNNING.
@@ -38,46 +39,51 @@ elif "-d" not in sys.argv and "STUB_SESSION" in os.environ:
     print(open(os.environ["STUB_SESSION"]).read())
 """
 
-# Logs its arguments, so no test writes a binding into the cmux that runs the tests
+# Logs its arguments, so no test writes a binding into the cmux or Herdr that runs the tests
 CMUX_STUB = """#!/usr/bin/env python3
 import json, os, sys
 with open(os.environ["STUB_CMUX_LOG"], "a") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
 """
+HC_STUB = CMUX_STUB.replace("STUB_CMUX_LOG", "STUB_HC_LOG")
 
 
 class ExecTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        for name, text in ("docker", STUB), ("cmux", CMUX_STUB):
+        for name, text in ("docker", STUB), ("cmux", CMUX_STUB), ("hc", HC_STUB):
             stub = Path(directory.name) / name
             stub.write_text(text)
             stub.chmod(0o755)
         self.log = Path(directory.name) / "log"
         self.cmux_log = Path(directory.name) / "cmux-log"
+        self.hc_log = Path(directory.name) / "hc-log"
         self.session = Path(directory.name) / "session"
-        # The tests run in cmux too, so its surface and any resume command are dropped
+        # The tests run in cmux or Herdr too, so their terminal and any resume command are
+        # dropped
         env = {
             k: v
             for k, v in os.environ.items()
-            if not k.startswith(("CMUX_", "AGENT_RESUME"))
+            if not k.startswith(("CMUX_", "HC_", "AGENT_RESUME"))
         }
         self.env = {
             **env,
             "PATH": f"{directory.name}:{os.environ['PATH']}",
             "STUB_LOG": str(self.log),
             "STUB_CMUX_LOG": str(self.cmux_log),
+            "STUB_HC_LOG": str(self.hc_log),
         }
-        found = subprocess.run(
-            ["bash", "-c", "command -v cmux"],
-            env=self.env,
-            capture_output=True,
-            text=True,
-        )
-        assert found.stdout.strip() == str(Path(directory.name) / "cmux"), (
-            "cmux stub not first on PATH"
-        )
+        for name in "cmux", "hc":
+            found = subprocess.run(
+                ["bash", "-c", f"command -v {name}"],
+                env=self.env,
+                capture_output=True,
+                text=True,
+            )
+            assert found.stdout.strip() == str(Path(directory.name) / name), (
+                f"{name} stub not first on PATH"
+            )
 
     def calls(self, log=None):
         log = log or self.log
@@ -89,6 +95,9 @@ class ExecTests(unittest.TestCase):
 
     def cmux_calls(self):
         return self.calls(self.cmux_log)
+
+    def hc_calls(self):
+        return self.calls(self.hc_log)
 
     def wait_for(self, check, timeout=10):
         end = time.monotonic() + timeout
@@ -197,6 +206,36 @@ class ExecTests(unittest.TestCase):
         env = {k: v for k, v in self.RESUME.items() if k != "CMUX_SURFACE_ID"}
         self.assertEqual(self.start(**env, STUB_STATUS="0").wait(timeout=10), 0)
         self.assertEqual(self.cmux_calls(), [])
+        self.assertEqual(self.hc_calls(), [])
+
+    # --- Herdr resume tests ---
+    HERDR = {
+        **{k: v for k, v in RESUME.items() if k != "CMUX_SURFACE_ID"},
+        "HC_TERMINAL_ID": "t7",
+    }
+    LABEL = "coding-agent-sandbox.resume="
+
+    def labels(self):
+        return [call[2].removeprefix(self.LABEL) for call in self.hc_calls()]
+
+    def test_herdr_labels_the_launch_command_then_the_saved_session(self):
+        self.session.write_text(self.UUID)
+        wrapper = self.start(**self.HERDR, STUB_SESSION=str(self.session))
+        self.wait_for(lambda: len(self.labels()) == 2)
+        self.assertEqual(
+            self.hc_calls()[0], ["label", "t7", self.LABEL + "cas resume claude p"]
+        )
+        self.assertEqual(self.labels()[1], f"cas resume claude {self.UUID} p")
+        self.assertEqual(self.cmux_calls(), [])
+        # A hangup is a closed tab: the label stays for reopen-tab
+        wrapper.send_signal(signal.SIGHUP)
+        self.assertEqual(wrapper.wait(timeout=10), 129)
+        time.sleep(0.3)
+        self.assertNotIn("", self.labels())
+
+    def test_herdr_ended_session_removes_its_label(self):
+        self.assertEqual(self.start(**self.HERDR, STUB_STATUS="0").wait(timeout=10), 0)
+        self.assertEqual(self.hc_calls()[-1], ["label", "t7", self.LABEL])
 
 
 # --- Test entry point ---

@@ -27,6 +27,14 @@ Codex and Oh My Pi publish no session id. Their surface keeps `cas resume <agent
 
 After a stop, a cmux relaunch runs the command in a container that is down, and `cas` asks to start it.
 
+## Herdr
+
+In a Herdr terminal (`HC_TERMINAL_ID` is set), `exec.sh` keeps the same command in the terminal label `coding-agent-sandbox.resume`, with `hc label`. The rules of [When the command stays](#when-the-command-stays) apply: a hangup (a closed tab or a Herdr quit) keeps the label, and an agent that exited while the container runs removes it. Herdr itself runs no resume command. The `reopen-tab` mod of the chezmoi repository records the label while the tab is open, and ⌘⇧T runs the command in the reopened tab as `fish -C '<command>'`. When a terminal has both `CMUX_SURFACE_ID` and `HC_TERMINAL_ID`, both hosts keep the command.
+
+The container has no `hc` and no access to the Herdr socket, so only `exec.sh` on the host sets the label. The session ID in it is a strict UUID, as in cmux.
+
+Pi gets its session ID from the naming extension, which [`pi-cmux.py`](../../scripts/cmux/pi-cmux.py) starts only in cmux. So in Herdr, a new Pi session keeps no label, and a resumed one keeps its `AGENT_RESUME` command.
+
 ## Approve once
 
 cmux runs a resume command only after you approve it. The approval holds for every command that starts with the words you approved. Every command that `cas` keeps starts with `cas resume`, so approve a bare `cas resume` once. cmux then runs no other `cas` command, such as `cas --recreate`, on its own. In cmux 0.65.2:
