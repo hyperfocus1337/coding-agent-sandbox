@@ -22,13 +22,6 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 # Install Tessl CLI
 RUN curl -fsSL https://get.tessl.io | sh
 
-# Install herdr CLI (integrations wire up Claude Code, installed above, and OpenCode,
-# installed via npm in Dockerfile.node).
-# https://herdr.dev/docs/install/
-RUN curl -fsSL https://herdr.dev/install.sh | sh && \
-    herdr integration install claude && \
-    herdr integration install opencode
-
 # Install Agent Package Manager (apm)
 # https://microsoft.github.io/apm/
 RUN curl -sSL https://aka.ms/apm-unix | APM_INSTALL_DIR="$HOME/.local/bin" sh

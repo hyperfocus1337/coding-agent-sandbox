@@ -107,7 +107,7 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 
 # ----- npm-based AI CLIs -----
 # The npm-installed agent CLIs live here with the rest of the node packages. The
-# curl/script-based agent installers (Claude Code, Tessl, herdr, apm) are in
+# curl/script-based agent installers (Claude Code, Tessl, apm) are in
 # Dockerfile.agent instead.
 
 # Sandbox runtime system deps (bubblewrap/socat/seccomp) as root, next to the

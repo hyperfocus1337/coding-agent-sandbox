@@ -23,7 +23,7 @@ IMAGE_NODE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-node"
 IMAGE_TOOLING := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-tooling"
 # Adds Python + uv and the Playwright browser stack (Chromium + system deps) on top of tooling.
 IMAGE_PYTHON := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python"
-# Adds script-based AI agent installers + agent config (Claude Code, Tessl, herdr, apm) on top of python. This is the image the devcontainer runs.
+# Adds script-based AI agent installers + agent config (Claude Code, Tessl, apm) on top of python. This is the image the devcontainer runs.
 IMAGE_AGENT := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent"
 
 # ──────────────────────────────────────────────────────────────────────────────
