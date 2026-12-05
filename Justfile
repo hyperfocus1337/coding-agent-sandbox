@@ -6,6 +6,10 @@
 # Agent sessions, Setup and Projects.
 CONTAINER := "coding-agent-sandbox-devcontainer"
 
+# The docker:dind sidecar that runs the Docker daemon for the sandbox. Used by Container
+# lifecycle, so that stop and rm do not leave inner containers running.
+DOCKER_SIDECAR := "coding-agent-sandbox-docker"
+
 # This repo inside the container: in the agents group mount, where
 # .devcontainer/docker-compose.yml also mounts it. Used by Agent sessions and Setup.
 SANDBOX_DIR := "/workspaces/groups/agents/coding-agent-sandbox"
@@ -72,13 +76,16 @@ recreate: fix-name
 stop: fix-name
     @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     docker stop {{ CONTAINER }}
+    @docker stop {{ DOCKER_SIDECAR }} >/dev/null 2>&1 || true
 
+# The sidecar goes too, but its data volume stays.
 # Remove the devcontainer (stop and delete).
 [group('lifecycle')]
 rm: fix-name
     @bash scripts/container/confirm-kill.sh {{ CONTAINER }}
     docker stop {{ CONTAINER }}
     docker rm {{ CONTAINER }}
+    @docker rm -f {{ DOCKER_SIDECAR }} >/dev/null 2>&1 || true
 
 # --- Backends behind up/restart ---
 
@@ -95,7 +102,7 @@ fix-name:
 
 # Start the devcontainer with docker compose (what `up` calls).
 [group('lifecycle')]
-up-compose: fix-name
+up-compose: fix-name init-volumes
     @bash scripts/container/confirm-kill.sh {{ CONTAINER }} {{ COMPOSE_FILES }}
     docker compose {{ COMPOSE_FILES }} up -d
     @just fix-name
@@ -334,14 +341,15 @@ top:
 # Setup (fresh machine, after a rebuild)
 # ──────────────────────────────────────────────────────────────────────────────
 
-# Run once on a fresh machine before `just up`; the compose file declares them
-# `external: true`, so they must exist before `devcontainer up` / `docker compose up`.
+# The compose file declares them `external: true`, so they must exist before
+# `devcontainer up` / `docker compose up`. `just up` runs this first, so an update that adds
+# a volume needs no extra step; run it by hand before `devcontainer up` or plain compose.
 # Create the named volumes referenced by .devcontainer/docker-compose.yml (idempotent).
 [group('setup')]
 init-volumes:
     #!/usr/bin/env bash
     set -euo pipefail
-    for v in claude-config gitlab-duo-config gitlab-cli-config aws-cli-config azure-cli-config oracle-cli-config opencode-config opencode-auth cursor-state vscode-state fish-history ssh-config gemini-config codex-config pi-config omp-config agents-config ccstatusline-config xdg-config backups; do
+    for v in claude-config gitlab-duo-config gitlab-cli-config aws-cli-config azure-cli-config oracle-cli-config opencode-config opencode-auth cursor-state vscode-state fish-history ssh-config gemini-config codex-config pi-config omp-config agents-config ccstatusline-config xdg-config backups docker-certs docker-data; do
         name="coding-agent-sandbox-$v"
         if ! docker volume inspect "$name" >/dev/null 2>&1; then
             docker volume create "$name"

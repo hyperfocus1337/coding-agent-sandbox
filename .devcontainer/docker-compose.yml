@@ -29,6 +29,11 @@ services:
       # connection is refused. Binding 0.0.0.0 lets the host browser complete
       # the redirect. Undocumented upstream; added in pi-mono PR #3409.
       PI_OAUTH_CALLBACK_HOST: "0.0.0.0"
+      # The docker CLI talks to the daemon of the docker sidecar below, over TLS with the
+      # client certificate that the sidecar writes to the shared certs volume.
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /etc/docker-certs/client
     ports:
       - "3000:3000"
       - "8080:8080"
@@ -77,8 +82,32 @@ services:
       # The image keeps no config of its own here (fish and nvim load from /etc),
       # so this volume does not hide image updates.
       - coding-agent-sandbox-xdg-config:/home/user/.config
+      # TLS certificates of the docker sidecar. Not under /certs, the path where the sidecar
+      # mounts the same volume read-write, because the sidecar also gets this list.
+      - coding-agent-sandbox-docker-certs:/etc/docker-certs:ro
       # Additional workspace bind mounts (local repo paths) live in
       # docker-compose.override.yml — gitignored and merged at runtime.
+
+  # Docker daemon for the docker CLI of the sandbox. Only this container is privileged, so the
+  # agents in the sandbox get no kernel access from their shell, and they cannot reach the
+  # containers on the host. An agent that runs `docker run --privileged` here still gets root
+  # on the Docker VM. See docs/guides/docker.md.
+  docker:
+    image: docker:dind
+    container_name: coding-agent-sandbox-docker
+    privileged: true
+    environment:
+      # The image writes a CA, a server and a client certificate here on its first start.
+      DOCKER_TLS_CERTDIR: /certs
+    # The daemon resolves bind-mount sources in its own filesystem, so it gets every mount of
+    # the sandbox at the same path: `docker run -v /workspaces/...` then works from the
+    # sandbox. Compose recreates this container when it recreates the sandbox.
+    volumes_from:
+      - sandbox
+    volumes:
+      - coding-agent-sandbox-docker-certs:/certs
+      # Images, containers and volumes of the inner daemon. Delete it to reset them.
+      - coding-agent-sandbox-docker-data:/var/lib/docker
 
   watchtower:
     # Maintained fork of the archived containrrr/watchtower
@@ -138,6 +167,10 @@ volumes:
   coding-agent-sandbox-xdg-config:
     external: true
   coding-agent-sandbox-backups:
+    external: true
+  coding-agent-sandbox-docker-certs:
+    external: true
+  coding-agent-sandbox-docker-data:
     external: true
 
 networks:

@@ -95,6 +95,7 @@ How-to and reference guides for building, configuring, and running the sandbox.
 | [timezone.md](docs/guides/timezone.md)                             | Setting the container timezone via the `TZ` build variable (default `Europe/Amsterdam`, UTC+2)                  |
 | [sudo-password.md](docs/guides/sudo-password.md)                   | Enabling `sudo` for ad-hoc package installs by setting a password at runtime                                    |
 | [watchtower.md](docs/guides/watchtower.md)                         | Auto-updating containers from GHCR with Watchtower                                                              |
+| [docker.md](docs/guides/docker.md)                                 | Running Docker in the sandbox through the privileged `docker:dind` sidecar, and its limits                      |
 | [sharing-claude-history.md](docs/guides/sharing-claude-history.md) | Migrating Claude Code conversation history across machines or Docker volumes                                    |
 | [nvim.md](docs/guides/nvim.md)                                     | Minimal Neovim setup for editing in-container, with yank landing on the host clipboard                          |
 | [cmux/](docs/cmux/README.md)                                       | cmux notifications, Pi lifecycle state, AI titles, troubleshooting, and adapter maintenance                     |

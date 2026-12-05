@@ -99,17 +99,22 @@ class BackupTests(BackupTestCase):
             [args[0] for args in self.restic_calls()], ["init", "backup", "forget"]
         )
 
-    def test_skips_editor_volumes(self):
+    def test_skips_editor_and_docker_volumes(self):
         self.existing_repo()
-        volumes = ["claude-config", "cursor-state", "vscode-state", "pi-config"]
+        volumes = [
+            "claude-config",
+            "cursor-state",
+            "vscode-state",
+            "docker-certs",
+            "docker-data",
+            "pi-config",
+        ]
         self.run_script("backup", *(PREFIX + v for v in volumes))
         backup = next(c for c in self.calls() if "backup" in c)
         mounts = [backup[i + 1] for i, arg in enumerate(backup) if arg == "-v"]
         self.assertIn(f"{PREFIX}claude-config:/data/{PREFIX}claude-config:ro", mounts)
         self.assertIn(f"{PREFIX}pi-config:/data/{PREFIX}pi-config:ro", mounts)
-        self.assertFalse(
-            any("cursor-state" in m or "vscode-state" in m for m in mounts)
-        )
+        self.assertEqual(len([m for m in mounts if ":/data/" in m]), 2, mounts)
 
     def test_keeps_daily_weekly_monthly(self):
         self.existing_repo()

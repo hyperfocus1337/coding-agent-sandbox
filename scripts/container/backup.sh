@@ -27,8 +27,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # Pinned, so that an image update does not change the repository format under us.
 IMAGE="restic/restic:0.19.1"
-# Editor server binaries, which the editors download again on the next connection.
-SKIP=" coding-agent-sandbox-cursor-state coding-agent-sandbox-vscode-state "
+# Editor server binaries, which the editors download again on the next connection. The docker
+# sidecar regenerates its certificates, and its daemon state is live: a restore while the
+# sidecar runs would leave it inconsistent.
+SKIP=" coding-agent-sandbox-cursor-state coding-agent-sandbox-vscode-state coding-agent-sandbox-docker-certs coding-agent-sandbox-docker-data "
 REPO="${SANDBOX_BACKUP_REPO:-$HOME/Backups/coding-agent-sandbox}"
 PASSWORD="${SANDBOX_BACKUP_PASSWORD_FILE:-$ROOT/config/.restic-password}"
 
