@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Adds general (non-node) developer tooling on top of the node devcontainer image:
-# GitHub CLI, GitLab CLI, OpenTofu, cloud CLIs (Azure/AWS), git-delta, just, just-lsp,
+# GitHub CLI, GitLab CLI, OpenTofu, Docker, cloud CLIs (Azure/AWS), git-delta, just, just-lsp,
 # shfmt, gitleaks, betterleaks, dcg, rclone, chezmoi, Emacs, git (built from the official source
 # tarball, newer than trixie apt). Node packages live in Dockerfile.node; AI agent installers in
 # Dockerfile.agent.
@@ -196,6 +196,33 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     chmod a+r /etc/apt/sources.list.d/opentofu.list && \
     apt-get update && \
     apt-get install -y --no-install-recommends tofu
+
+# Docker CLI, Buildx and Compose from Docker's official apt repository. The daemon runs in the
+# privileged docker:dind sidecar of .devcontainer/docker-compose.yml, which DOCKER_HOST points
+# at, so this unprivileged container gets no dockerd. See docs/guides/docker.md.
+# https://docs.docker.com/engine/install/debian/
+RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
+    set -eu; \
+    install -m 0755 -d /etc/apt/keyrings; \
+    curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc; \
+    chmod a+r /etc/apt/keyrings/docker.asc; \
+    printf '%s\n' \
+        'Types: deb' \
+        'URIs: https://download.docker.com/linux/debian' \
+        "Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")" \
+        'Components: stable' \
+        "Architectures: $(dpkg --print-architecture)" \
+        'Signed-By: /etc/apt/keyrings/docker.asc' \
+        > /etc/apt/sources.list.d/docker.sources; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        docker-ce-cli \
+        docker-buildx-plugin \
+        docker-compose-plugin; \
+    docker --version; \
+    docker buildx version; \
+    docker compose version
 
 # Azure CLI via official Microsoft install script (apt repo set up internally).
 # https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-linux?pivots=apt
