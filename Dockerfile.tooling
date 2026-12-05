@@ -248,6 +248,14 @@ USER $USERNAME
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone conda:ffmpeg yt-dlp
 
+# tflint plugins (aws, azurerm, google) for the lint-code hook, in ~/.tflint.d. That dir is not a
+# volume, so a `tflint --init` at runtime is lost on each container recreate. The versions in
+# config/.tflint.hcl must match the bundled hook config in coding-agent-config. tflint reads
+# GITHUB_TOKEN for the GitHub API calls of --init.
+RUN --mount=type=bind,source=config/.tflint.hcl,target=/tmp/tflint.hcl \
+    --mount=type=secret,id=github_token,env=GITHUB_TOKEN \
+    tflint --init --config /tmp/tflint.hcl
+
 # Emacs for agents to test Emacs Lisp code headlessly, e.g. `emacs --batch -l ert -l foo-test.el
 # -f ert-run-tests-batch-and-exit`. The conda backend installs the prebuilt conda-forge package
 # with all its libraries and a GCC toolchain for native compilation, so nothing compiles here.
