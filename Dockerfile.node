@@ -178,4 +178,4 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 # Chrome DevTools MCP server/CLI
 # https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/cli.md
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g chrome-devtools-mcp@latest
+    pnpm add -g chrome-devtools-mcp@1.15.0

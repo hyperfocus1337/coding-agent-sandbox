@@ -106,7 +106,7 @@ USER ${USERNAME}
 # browser package installed above — this is the agent-facing CLI from microsoft/playwright-cli.
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     cd "/home/$USERNAME" && \
-    pnpm add -g @playwright/cli@latest
+    pnpm add -g @playwright/cli@0.1.25
 
 # CloakBrowser: stealth Chromium drop-in replacement for Playwright (CloakHQ/CloakBrowser).
 # Installed as a uv tool from PyPI with the [geoip] extra (geoip2 + socksio for proxy-IP
