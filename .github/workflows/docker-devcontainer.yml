@@ -339,10 +339,12 @@ jobs:
 
       # Agent builds on top of the heavy python image (which now carries the Playwright
       # browser stack) for both arches (arm64 under QEMU), so reclaim disk to avoid ENOSPC.
+      # It also drops the hosted tool cache: no step here uses it, and the job ran out of disk
+      # without that extra space.
       - name: Free disk space
         uses: jlumbroso/free-disk-space@main
         with:
-          tool-cache: false
+          tool-cache: true
           android: true
           dotnet: true
           haskell: true
