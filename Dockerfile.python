@@ -92,9 +92,12 @@ USER root
 # never duplicated into a second layer. `--no-shell` skips the chromium-headless-shell build, halving
 # the browser download; drop it if headed Chromium is needed at runtime.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# shortcut: held at 1.65.2 because 1.65.3 bundles Node v26.14.0, whose arm64 build dies with
+# SIGILL under the CI's QEMU 10.2.3; bump when a newer playwright or QEMU builds arm64 again.
+ARG PLAYWRIGHT_VERSION=1.65.2
 RUN --mount=type=cache,target=/root/.cache/uv \
   mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" && \
-  uv run --with playwright sh -c 'playwright install-deps && playwright install --no-shell chromium' && \
+  uv run --with "playwright==$PLAYWRIGHT_VERSION" sh -c 'playwright install-deps && playwright install --no-shell chromium' && \
   chown -R "$USERNAME:$USERNAME" "$PLAYWRIGHT_BROWSERS_PATH"
 
 USER ${USERNAME}
