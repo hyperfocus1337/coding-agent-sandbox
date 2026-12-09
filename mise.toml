@@ -19,49 +19,49 @@
 [tools]
 # Languages + package managers (Dockerfile.node / Dockerfile.python)
 node = "26"
-pnpm = "12.9.1"
-yarn = "4.18.1"
-python = "3.14"
+pnpm = "12.28.0"
+yarn = "4.19.0"
+python = "3.15"
 uv = "0.13.13"
 
 # JavaScript ecosystem formatter (Dockerfile.node)
-"npm:oxfmt" = "0.74.0"
+"npm:oxfmt" = "0.82.0"
 
 # Shell/prompt + data tooling (Dockerfile.base)
-yq = "4.54.1"
-starship = "1.27.0"
+yq = "4.54.3"
+starship = "1.28.0"
 
 # Pinned developer release binaries (Dockerfile.tooling)
-glab = "1.119.0"
-just = "1.58.0"
-terraform = "1.16.5"
+glab = "1.136.0"
+just = "1.59.0"
+terraform = "1.17.3"
 tflint = "0.66.0"
-rumdl = "0.3.4"
-kubectl = "1.37.1"
-helm = "4.3.1"
+rumdl = "0.4.0"
+kubectl = "1.37.3"
+helm = "4.3.3"
 kustomize = "5.8.3"
 # k3s ships Linux binaries only, so a host `mise install` on macOS skips it.
-k3s = { version = "1.37.1+k3s1", os = ["linux"] }
-"aqua:dandavison/delta" = "0.20.1"
-"github:terror/just-lsp" = "0.11.2"
+k3s = { version = "1.37.3+k3s1", os = ["linux"] }
+"aqua:dandavison/delta" = "0.23.0"
+"github:terror/just-lsp" = "0.13.0"
 # Perl script (runs on the system perl); makes fixup! commits that target the
 # commits that last changed each hunk.
 "github:torbiak/git-autofixup" = "0.005000"
 
 # Shell formatter (Dockerfile.tooling). apt trixie caps at 3.8.0; this is the
 # upstream release binary.
-shfmt = "3.14.1"
+shfmt = "3.15.0"
 
 # Secret scanners (Dockerfile.tooling)
 gitleaks = "8.30.1"
-betterleaks = "1.9.0"
+betterleaks = "1.10.1"
 
 # Destructive command guard (Dockerfile.tooling): the agent hooks from
 # coding-agent-config run ~/.local/bin/dcg to block destructive shell commands.
 # postinstall links that path to this version; a mise shim would fail in a project
 # with an untrusted mise config. Keep the version equal to the host and cloud pins
 # listed in that repo's block-destructive-commands README.
-"github:Dicklesworthstone/destructive_command_guard" = { version = "0.15.3", postinstall = 'mkdir -p "$HOME/.local/bin" && ln -sf "$MISE_TOOL_INSTALL_PATH/dcg" "$HOME/.local/bin/dcg"' }
+"github:Dicklesworthstone/destructive_command_guard" = { version = "0.18.1", postinstall = 'mkdir -p "$HOME/.local/bin" && ln -sf "$MISE_TOOL_INSTALL_PATH/dcg" "$HOME/.local/bin/dcg"' }
 
 # Sync files to and from cloud storage (Dockerfile.tooling). apt trixie caps at
 # 1.60; this is the upstream release binary.
@@ -69,7 +69,7 @@ rclone = "1.76.0"
 
 # Prose linter for the markdown paragraph check of the lint-all-languages
 # Claude Code hook (Dockerfile.tooling)
-vale = "3.24.0"
+vale = "3.30.0"
 
 # Emacs, for agents to test Emacs Lisp in batch mode (Dockerfile.tooling). The prebuilt
 # conda-forge package for amd64 and arm64: Debian has no 31.x, and a source build takes hours on
@@ -82,4 +82,4 @@ vale = "3.24.0"
 # Linux only: macOS gets both from the Brewfile. ffmpeg is not in the registry's release-binary
 # backends; the conda backend installs the prebuilt conda-forge package.
 "conda:ffmpeg" = { version = "9.1.0", os = ["linux"] }
-yt-dlp = { version = "2026.11.23", os = ["linux"] }
+yt-dlp = { version = "2026.12.06", rename_exe = "yt-dlp", os = ["linux"] }
