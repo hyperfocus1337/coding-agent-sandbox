@@ -383,8 +383,8 @@ update-agents:
     fi
     exit "$status"
 
-# `bump` refuses to run on the host, so from the host this re-runs itself in the
-# devcontainer. -it lets mise and `claude plugin update` prompt when they need to.
+# `just update-agents` on the host also updates the host, so from the host this re-runs
+# itself in the devcontainer. -it lets mise and `claude plugin update` prompt when they need to.
 # Bump the mise.toml pins and update the agents, in the devcontainer (rebuild afterwards).
 [group('setup')]
 update:
@@ -608,16 +608,16 @@ outdated:
     mise outdated --bump --local
 
 # `mise upgrade --bump` installs each new version before it rewrites the pin, and
-# keeps the pin's precision (`26` becomes `27`). It refuses to run outside the
+# keeps the pin's precision (`26` becomes `27`). From the host it re-runs itself in the
 # devcontainer (DEVCONTAINER, set in Dockerfile.base), so those installs never land
-# on the host, and k3s, which ships Linux binaries only, always has a platform.
+# on the host, and k3s, which ships Linux binaries only, always has a platform. -t, on a
+# terminal only, lets mise prompt and show progress.
 # ARGS go to mise, e.g. `just bump --dry-run` or `just bump pnpm yarn`.
 # Bump the mise.toml pins to their newest release, in the devcontainer (rebuild afterwards).
 [group('mise')]
 [no-exit-message]
 bump *ARGS:
-    @[ "${DEVCONTAINER:-}" = true ] || { echo "error: run \`just bump\` inside the devcontainer, from this repo under /workspaces" >&2; exit 1; }
-    mise upgrade --bump --local {{ ARGS }}
+    @if [ "${DEVCONTAINER:-}" = true ]; then set -x; mise upgrade --bump --local {{ ARGS }}; else docker exec -i $([ -t 0 ] && echo -t) -u user -w {{ SANDBOX_DIR }} {{ CONTAINER }} just bump {{ ARGS }}; fi
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Registry
