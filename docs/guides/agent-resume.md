@@ -15,9 +15,16 @@ The caller names up to two host commands in the environment of `exec.sh`. A plai
 
 `cas` sets `AGENT_RESUME` only for a session that it resumes. A new session has nothing to resume before its first message, so its tab keeps no command until then, and an older label of that tab is removed.
 
-`{}` is the session id. Every 5 seconds, `exec.sh` asks the container which session the agent is in. Claude has `~/.claude/sessions/<pid>.json` for each process. The id changes on `/clear` and when the agent switches to another session. The id comes from the container and goes into a command that the host runs, so `exec.sh` takes it only when it is a strict UUID.
+`{}` is the session id. Every 5 seconds, `exec.sh` asks the container which session the agent is in, with the same probe that [keeps the Mac awake](agent-sleep.md). The id changes on `/clear` and `/new`, and when the agent switches to another session. The id comes from the container and goes into a command that the host runs, so `exec.sh` takes it only when it is a strict UUID.
 
-Codex, Pi and Oh My Pi publish no session id that `exec.sh` can read. Their tab keeps the `AGENT_RESUME` command of a resumed session, such as `cas resume <agent> <project>`, which continues the newest session of the project. A new session of these agents keeps no label. When two sessions run in one project, both tabs come back in the newest one.
+| Agent    | Session id from                                                              | Saved when                                            |
+| -------- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Claude   | `~/.claude/sessions/<pid>.json`                                              | its transcript holds a user message                   |
+| Pi       | `/tmp/agent-state/<AGENT_EXEC_ID>.session`, from the `agent-state` extension | `~/.pi/agent/sessions/*/*_<id>.jsonl` exists          |
+| Codex    | the same file, from the `UserPromptSubmit` hook                              | `~/.codex/sessions/*/*/*/rollout-*-<id>.jsonl` exists |
+| Oh My Pi | nothing                                                                      |                                                       |
+
+Oh My Pi publishes no session id. Its tab keeps the `AGENT_RESUME` command of a resumed session, such as `cas resume omp <project>`, which continues the newest session of the project. A new Oh My Pi session keeps no label. When two sessions run in one project, both tabs come back in the newest one.
 
 ## When the label stays
 

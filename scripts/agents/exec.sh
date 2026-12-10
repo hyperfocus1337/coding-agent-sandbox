@@ -28,6 +28,9 @@
 # Both are host shell commands. In Herdr (HC_TERMINAL_ID), the command goes in the terminal
 # label coding-agent-sandbox.resume. With neither set, or outside Herdr, nothing is kept. See
 # docs/guides/agent-resume.md.
+#
+# While the agent works, a caffeinate on the Mac holds off idle sleep, which would pause the
+# Docker VM and the agent with it. See docs/guides/agent-sleep.md.
 set -u
 
 container="${1?usage: exec.sh <container> <fish-command> [docker-exec-option...]}"
@@ -48,39 +51,57 @@ marked() {
 kill -HUP $(marked "$1") 2>/dev/null
 sleep 5
 kill -KILL $(marked "$1") 2>/dev/null
+rm -f /tmp/agent-state/"$1".state /tmp/agent-state/"$1".session
 true'
 
-# --- Resume after a reopened Herdr tab ---
+# --- Session state: sleep prevention, and resume after a reopened Herdr tab ---
 
-# Runs in the container, with the docker exec options of the session. $1 is the mark.
-# Prints the id of the session that the agent is in now, once its transcript holds a user
-# message, else nothing. Claude writes a transcript at start, but a session with no message
-# has nothing to resume. So after a /clear, the binding keeps the old session until the next
-# message.
+# Runs in the container, with the docker exec options of the session. $1 is the mark. Prints
+# two lines: "working" while the agent works, else "idle"; then the id of the saved session
+# that the agent is in now, else nothing. A session with no message has nothing to resume, so
+# after a /clear or a /new the binding keeps the old session until the next message.
 #
-# Claude keeps ~/.claude/sessions/<pid>.json for each running process, and moves it to
-# the new id on /clear.
+# Claude keeps ~/.claude/sessions/<pid>.json for each running process, with its status, and
+# moves it to the new id on /clear. Pi (the agent-state extension) and Codex (its hooks) write
+# /tmp/agent-state/<mark>.state and .session, as coding-agent-config sets them up.
 #
-# shortcut: Codex, Pi and Oh My Pi name their session nowhere a probe can read, so their
-# binding stays AGENT_RESUME. Add a branch here when one of them gets a session index.
+# shortcut: the Claude file is internal to Claude Code, and Oh My Pi writes no state, so it
+# never holds the Mac awake and its binding stays AGENT_RESUME. Move Claude to hooks if the file
+# changes, and add a writer when Oh My Pi gets an extension API.
 # shellcheck disable=SC2016
-session_script='
-id=
+probe_script='
+state= id=
 for environ in $(grep -lsxzF "AGENT_EXEC_ID=$1" /proc/[0-9]*/environ); do
     pid="${environ#/proc/}"
     file=~/.claude/sessions/"${pid%/environ}".json
     grep -qsF "\"kind\":\"interactive\"" "$file" || continue
+    grep -qsF "\"status\":\"busy\"" "$file" && state=working
     id=$(sed -n "s/.*\"sessionId\":\"\([0-9a-f-]*\)\".*/\1/p" "$file")
+    grep -qsF "\"role\":\"user\"" ~/.claude/projects/*/"$id".jsonl || id=
     break
 done
-[ -n "$id" ] && grep -qsF "\"role\":\"user\"" ~/.claude/projects/*/"$id".jsonl && echo "$id"
+[ "$(cat /tmp/agent-state/"$1".state 2>/dev/null)" = working ] && state=working
+if [ -z "$id" ] && id=$(cat /tmp/agent-state/"$1".session 2>/dev/null) && [ -n "$id" ]; then
+    saved=
+    for file in ~/.pi/agent/sessions/*/*_"$id".jsonl ~/.codex/sessions/*/*/*/rollout-*-"$id".jsonl; do
+        [ -e "$file" ] && saved=1
+    done
+    [ -n "$saved" ] || id=
+fi
+echo "${state:-idle}"
+echo "$id"
 true'
 
 # The Herdr terminal that keeps the command
 in_herdr=
 [[ -n "${HC_TERMINAL_ID:-}" ]] && command -v hc >/dev/null && in_herdr=1
+resume=
+[[ -n "$in_herdr" && -n "${AGENT_RESUME:-}${AGENT_RESUME_ID:-}" ]] && resume=1
 # The label that the reopen-tab mod of Herdr reads
 label=coding-agent-sandbox.resume
+# Only macOS has caffeinate
+awake=
+command -v caffeinate >/dev/null && awake=1
 
 keep() {
   hc label "$HC_TERMINAL_ID" "$label=$1" >/dev/null 2>&1
@@ -90,23 +111,47 @@ drop() {
   hc label "$HC_TERMINAL_ID" "$label=" >/dev/null 2>&1
 }
 
-# Keeps the binding up to date while the agent runs: the session id changes on /clear,
-# and when the agent switches to another session. "$@" is the docker exec options.
+# Holds off idle sleep while $1 is "working", and lets it go otherwise. -w ends caffeinate
+# with this script, also when a SIGKILL skips the cleanup.
+hold=
+hold_awake() {
+  if [[ "$1" == working && -n "$awake" ]]; then
+    [[ -n "$hold" ]] && kill -0 "$hold" 2>/dev/null && return
+    caffeinate -i -w $$ &
+    hold=$!
+  elif [[ -n "$hold" ]]; then
+    kill "$hold" 2>/dev/null
+    wait "$hold" 2>/dev/null
+    hold=
+  fi
+}
+
+# Every 5 seconds, asks the container what the agent does: holds the Mac awake while it works,
+# and keeps the binding up to date, because the session id changes on /clear, and when the
+# agent switches to another session. "$@" is the docker exec options.
 #
 # The id comes from the container, and Herdr runs the binding on the host. So only a
 # strict UUID gets into the command: anything else would let the container choose what
 # the host runs.
-track() {
+watch() {
   # Exit at the next safe point, so no binding is written after forget() cleared it
-  trap 'exit 0' TERM
+  trap 'hold_awake idle; exit 0' TERM
+  local kept="${AGENT_RESUME:-}" probe state found now
   # A new session drops the command that an earlier session of this terminal kept
-  local kept="${AGENT_RESUME:-}" found now
-  if [[ -n "$kept" ]]; then keep "$kept"; else drop; fi
-  [[ -n "${AGENT_RESUME_ID:-}" ]] || return 0
+  if [[ -n "$resume" ]]; then
+    if [[ -n "$kept" ]]; then keep "$kept"; else drop; fi
+  fi
+  [[ -n "$awake" || (-n "$resume" && -n "${AGENT_RESUME_ID:-}") ]] || return 0
   while true; do
     sleep 5 &
     wait $!
-    found="$(docker exec -u user "$@" "$container" sh -c "$session_script" sh "$id" 2>/dev/null)"
+    probe="$(docker exec -u user "$@" "$container" sh -c "$probe_script" sh "$id" 2>/dev/null)"
+    {
+      read -r state
+      read -r found
+    } <<<"$probe"
+    hold_awake "$state"
+    [[ -n "$resume" && -n "${AGENT_RESUME_ID:-}" ]] || continue
     [[ "$found" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || continue
     now="${AGENT_RESUME_ID//"{}"/$found}"
     if [[ "$now" != "$kept" ]] && keep "$now"; then
@@ -120,9 +165,10 @@ track() {
 # instead. A container that is not running is a stop, a restart, or a Mac shutdown that stopped
 # the Docker VM before the terminal app quit. The session must come back after all three.
 forget() {
-  [[ -n "${tracker-}" ]] || return 0
-  kill "$tracker" 2>/dev/null
-  wait "$tracker" 2>/dev/null
+  [[ -n "${watcher-}" ]] || return 0
+  kill "$watcher" 2>/dev/null
+  wait "$watcher" 2>/dev/null
+  [[ -n "$resume" ]] || return 0
   (($1 < 128)) || return 0
   [[ "$(docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null)" == true ]] || return 0
   drop
@@ -134,7 +180,7 @@ forget() {
 # shellcheck disable=SC2329
 stop() {
   trap '' HUP TERM
-  kill "${client-}" "${tracker-}" 2>/dev/null
+  kill "${client-}" "${watcher-}" 2>/dev/null
   # -d: the cleanup goes on in the container after this host process is gone.
   docker exec -d -u user "$container" sh -c "$stop_script" sh "$id" >/dev/null 2>&1
   exit "$1"
@@ -142,10 +188,8 @@ stop() {
 
 trap 'stop 129' HUP
 trap 'stop 143' TERM
-if [[ -n "$in_herdr" && -n "${AGENT_RESUME:-}${AGENT_RESUME_ID:-}" ]]; then
-  track "$@" &
-  tracker=$!
-fi
+watch "$@" &
+watcher=$!
 docker exec -it -u user -e TERM_PROGRAM -e COLORTERM -e "AGENT_EXEC_ID=$id" "$@" "$container" fish -C "$command" 0<&0 &
 client=$!
 wait "$client"

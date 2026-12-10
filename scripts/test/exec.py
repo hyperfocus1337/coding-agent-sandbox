@@ -3,14 +3,17 @@
 
 # --- Contents ---
 # Imports
-# Docker and hc stubs
+# Docker, hc and caffeinate stubs
 # Exit status and hangup tests
 # Herdr resume tests
+# Sleep prevention tests
+# Container probe tests
 # Test entry point
 
 # --- Imports ---
 import json
 import os
+import re
 import signal
 import subprocess
 import tempfile
@@ -20,10 +23,17 @@ from pathlib import Path
 from typing import ClassVar
 
 EXEC = Path(__file__).parents[1] / "agents" / "exec.sh"
+# The probe tests run probe_script here instead of in the container, with HOME in a temporary
+# directory
+found = re.search(
+    r"^probe_script='(.*?)^true'$", EXEC.read_text(), re.MULTILINE | re.DOTALL
+)
+assert found is not None, "exec.sh has no probe_script"
+PROBE = found.group(1)
 
-# --- Docker and hc stubs ---
+# --- Docker, hc and caffeinate stubs ---
 # Logs its arguments. The interactive client runs until a signal stops it, or exits
-# with STUB_STATUS when that is set. The session probe prints the file STUB_SESSION,
+# with STUB_STATUS when that is set. The state probe prints the file STUB_SESSION,
 # and inspect prints STUB_RUNNING.
 STUB = """#!/usr/bin/env python3
 import json, os, sys, time
@@ -46,17 +56,31 @@ with open(os.environ["STUB_HC_LOG"], "a") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
 """
 
+# Logs its pid and arguments, then holds until a signal stops it, so no test keeps the Mac
+# that runs the tests awake
+CAFFEINATE_STUB = """#!/usr/bin/env python3
+import json, os, sys, time
+with open(os.environ["STUB_CAFFEINATE_LOG"], "a") as log:
+    log.write(json.dumps([os.getpid(), *sys.argv[1:]]) + "\\n")
+time.sleep(60)
+"""
+
 
 class ExecTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        for name, text in ("docker", STUB), ("hc", HC_STUB):
+        for name, text in (
+            ("docker", STUB),
+            ("hc", HC_STUB),
+            ("caffeinate", CAFFEINATE_STUB),
+        ):
             stub = Path(directory.name) / name
             stub.write_text(text)
             stub.chmod(0o755)
         self.log = Path(directory.name) / "log"
         self.hc_log = Path(directory.name) / "hc-log"
+        self.caffeinate_log = Path(directory.name) / "caffeinate-log"
         self.session = Path(directory.name) / "session"
         # The tests run in Herdr too, so their terminal and any resume command are dropped
         env = {
@@ -69,6 +93,7 @@ class ExecTests(unittest.TestCase):
             "PATH": f"{directory.name}:{os.environ['PATH']}",
             "STUB_LOG": str(self.log),
             "STUB_HC_LOG": str(self.hc_log),
+            "STUB_CAFFEINATE_LOG": str(self.caffeinate_log),
         }
         found = subprocess.run(
             ["bash", "-c", "command -v hc"],
@@ -146,7 +171,7 @@ class ExecTests(unittest.TestCase):
 
     def test_herdr_labels_the_launch_command_then_the_saved_session(self):
         # A container that names anything but a UUID gets nothing into the host command
-        self.session.write_text("x; touch /tmp/pwned")
+        self.session.write_text("idle\nx; touch /tmp/pwned")
         wrapper = self.start(**self.HERDR, STUB_SESSION=str(self.session))
         self.wait_for(
             lambda: any("-c" in call and "-d" not in call for call in self.calls())
@@ -154,7 +179,7 @@ class ExecTests(unittest.TestCase):
         self.assertEqual(
             self.hc_calls(), [["label", "t7", self.LABEL + "cas resume claude p"]]
         )
-        self.session.write_text(self.UUID)
+        self.session.write_text(f"idle\n{self.UUID}")
         self.wait_for(lambda: len(self.labels()) == 2)
         self.assertEqual(self.labels()[1], f"cas resume claude {self.UUID} p")
         # The probe has the options of the session, but not its mark, which stop() kills
@@ -188,6 +213,100 @@ class ExecTests(unittest.TestCase):
         env = {k: v for k, v in self.HERDR.items() if k != "HC_TERMINAL_ID"}
         self.assertEqual(self.start(**env, STUB_STATUS="0").wait(timeout=10), 0)
         self.assertEqual(self.hc_calls(), [])
+
+    def caffeinates(self):
+        return self.calls(self.caffeinate_log)
+
+    def gone(self, pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        # A zombie still answers kill 0 until its parent reaps it
+        return Path(f"/proc/{pid}/stat").read_text().split()[2] == "Z"
+
+    # --- Sleep prevention tests ---
+    def test_holds_the_mac_awake_while_the_agent_works(self):
+        self.session.write_text("working\n")
+        wrapper = self.start(STUB_SESSION=str(self.session))
+        self.wait_for(lambda: self.caffeinates())
+        [[pid, *args]] = self.caffeinates()
+        # -w ties the hold to exec.sh, so a SIGKILL of exec.sh ends it too
+        self.assertEqual(args, ["-i", "-w", str(wrapper.pid)])
+        self.session.write_text("idle\n")
+        self.wait_for(lambda: self.gone(pid))
+        self.session.write_text("working\n")
+        self.wait_for(lambda: len(self.caffeinates()) == 2)
+        pid = self.caffeinates()[1][0]
+        # A hangup lets the Mac sleep again
+        wrapper.send_signal(signal.SIGHUP)
+        self.assertEqual(wrapper.wait(timeout=10), 129)
+        self.wait_for(lambda: self.gone(pid))
+        self.assertEqual(self.hc_calls(), [])
+
+    # --- Container probe tests ---
+
+    def probe(self, home, mark):
+        return subprocess.run(
+            ["sh", "-c", PROBE + "true", "sh", mark],
+            env={**self.env, "HOME": str(home)},
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.splitlines()
+
+    def test_probe_reads_claude_status_and_saved_session(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(subprocess.run, ["rm", "-rf", str(home)], check=False)
+        mark = f"probe-{os.getpid()}-claude"
+        agent = subprocess.Popen(
+            ["sleep", "30"], env={**self.env, "AGENT_EXEC_ID": mark}
+        )
+        self.addCleanup(agent.wait)
+        self.addCleanup(agent.kill)
+        sessions = home / ".claude" / "sessions"
+        sessions.mkdir(parents=True)
+        status = sessions / f"{agent.pid}.json"
+        record = {"kind": "interactive", "sessionId": self.UUID, "status": "busy"}
+        status.write_text(json.dumps(record, separators=(",", ":")))
+        # No user message yet: nothing to resume
+        self.assertEqual(self.probe(home, mark), ["working", ""])
+        transcript = home / ".claude" / "projects" / "p" / f"{self.UUID}.jsonl"
+        transcript.parent.mkdir(parents=True)
+        transcript.write_text('{"message":{"role":"user"}}\n')
+        self.assertEqual(self.probe(home, mark), ["working", self.UUID])
+        record["status"] = "idle"
+        status.write_text(json.dumps(record, separators=(",", ":")))
+        self.assertEqual(self.probe(home, mark), ["idle", self.UUID])
+
+    def test_probe_reads_the_state_files_of_pi_and_codex(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(subprocess.run, ["rm", "-rf", str(home)], check=False)
+        mark = f"probe-{os.getpid()}-files"
+        state = Path("/tmp/agent-state")
+        state.mkdir(exist_ok=True)
+        for suffix in ".state", ".session":
+            self.addCleanup((state / (mark + suffix)).unlink, missing_ok=True)
+        self.assertEqual(self.probe(home, mark), ["idle", ""])
+        (state / f"{mark}.state").write_text("working\n")
+        (state / f"{mark}.session").write_text(self.UUID + "\n")
+        # A session id with no saved transcript is not kept
+        self.assertEqual(self.probe(home, mark), ["working", ""])
+        for saved in (
+            home
+            / ".pi/agent/sessions/--p--"
+            / f"2026-01-01T00-00-00-000Z_{self.UUID}.jsonl",
+            home
+            / ".codex/sessions/2026/01/01"
+            / f"rollout-2026-01-01T00-00-00-{self.UUID}.jsonl",
+        ):
+            with self.subTest(saved=saved.name):
+                saved.parent.mkdir(parents=True)
+                saved.touch()
+                self.assertEqual(self.probe(home, mark), ["working", self.UUID])
+                saved.unlink()
+        (state / f"{mark}.state").write_text("idle\n")
+        self.assertEqual(self.probe(home, mark), ["idle", ""])
 
 
 # --- Test entry point ---
