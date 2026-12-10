@@ -1,0 +1,6 @@
+# Settings of herdr-core (hc) in the container, for a host Herdr that adds the container as a
+# machine. hc reads only ~/.config/herdr-core/config.toml, which is in a named volume, so
+# .devcontainer/docker-compose.yml mounts this folder there.
+
+# New terminals and recovery start fish, as `just cd` does. The login shell of user is bash.
+shell = ["fish"]

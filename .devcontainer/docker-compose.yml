@@ -82,6 +82,10 @@ services:
       # The image keeps no config of its own here (fish and nvim load from /etc),
       # so this volume does not hide image updates.
       - coding-agent-sandbox-xdg-config:/home/user/.config
+      # Settings of herdr-core (hc). hc has no system config path, so the folder mounts over
+      # the volume. A folder and not the file: a file mount keeps the old file after an
+      # editor replaces it.
+      - ../config/herdr-core:/home/user/.config/herdr-core:ro
       # TLS certificates of the docker sidecar. Not under /certs, the path where the sidecar
       # mounts the same volume read-write, because the sidecar also gets this list.
       - coding-agent-sandbox-docker-certs:/etc/docker-certs:ro
