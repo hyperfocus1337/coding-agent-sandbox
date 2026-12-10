@@ -47,4 +47,4 @@ A host Herdr that adds the container as a machine (`hc machine add --via 'docker
 | Started a terminal in the container (a parent) | Allowed                       | Denied                     |
 | Other terminals                                | Denied                        | Denied                     |
 
-So the label stays safe, but an agent in the container can read the screen of a parent terminal and type into it. Start container terminals only from a host terminal that you accept this for.
+So the label stays safe, but an agent in the container can read the screen of a parent terminal and type into it. A parent keeps this access after its container terminal ends. A terminal started with `hc run --on <machine> --no-parent` gives its host terminal no parent role, so the container cannot reach that host terminal. Use `--no-parent`, or start container terminals only from a host terminal that you accept this access for.
