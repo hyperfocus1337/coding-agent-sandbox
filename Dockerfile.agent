@@ -31,5 +31,10 @@ RUN curl -sSL https://aka.ms/apm-unix | APM_INSTALL_DIR="$HOME/.local/bin" sh
 # https://github.com/can1357/oh-my-pi
 RUN curl -fsSL https://omp.sh/install | sh -s -- --binary
 
+# The fish update function, in the fish system path, as config.fish in
+# Dockerfile.base. It calls the tools of every layer, so it goes in this top
+# layer, where a change to it rebuilds only this layer.
+COPY config/update.fish /etc/fish/functions/update.fish
+
 # Personal Git identity is NOT baked in. It is injected at runtime via a
 # docker-compose.override.yml bind mount (config/.gitconfig → ~/.gitconfig); see the .example.

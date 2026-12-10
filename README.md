@@ -81,6 +81,7 @@ The devcontainer is built from a layered stack of images (`base` → `node` → 
 | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `.devcontainer/`     | VS Code / Cursor Dev Container configuration (optional; this repo often gitignores this tree locally).                |
 | `config/config.fish` | Fish shell configuration (mise activation, Starship prompt, direnv hook, PATH).                                       |
+| `config/update.fish` | Fish `update` function: updates the pnpm and uv tools and the agent resources, and bumps the `mise.toml` pins.        |
 | `scripts/`           | The scripts behind the recipes and the image build, one folder per topic. See [scripts/README.md](scripts/README.md). |
 | `Justfile`           | Convenience commands for building the images and common container tasks.                                              |
 
