@@ -9,12 +9,15 @@
 # skip it) sudo stays locked, exactly as if no password were ever set.
 #
 # CR/LF is stripped so a CRLF-saved file does not bake a stray \r into the password.
+#
+# PATH starts with folders that user can write, such as ~/.local/bin, and this script runs as
+# root. So it names each program by its full path.
 set -eu
 
 seed=/root/.sudo-password
 if [ -s "$seed" ]; then
-    printf 'user:%s\n' "$(tr -d '\r\n' <"$seed")" | chpasswd
+  printf 'user:%s\n' "$(/usr/bin/tr -d '\r\n' <"$seed")" | /usr/sbin/chpasswd
 fi
 
 # Drop root and run the container command (compose `command:`, e.g. sleep infinity) as user.
-exec runuser -u user -- "$@"
+exec /usr/sbin/runuser -u user -- "$@"
