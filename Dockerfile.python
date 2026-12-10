@@ -18,7 +18,7 @@ ARG USER_GID=1000
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install python uv
 
-# Land any future `uv tool install` calls in ~/.local/bin (writable by $USERNAME, already on PATH
+# Land `uv tool install` calls in ~/.local/bin (writable by $USERNAME, already on PATH
 # from the base image). Without this, uv's default can vary by version.
 ENV UV_TOOL_BIN_DIR="/home/$USERNAME/.local/bin"
 
@@ -26,59 +26,13 @@ ENV UV_TOOL_BIN_DIR="/home/$USERNAME/.local/bin"
 # Cache: /home/user/.cache/uv on /. Projects: each one is its own virtiofs mount under /workspaces.
 ENV UV_LINK_MODE=copy
 
-# Python tooling via uv tool install — each lands in an isolated venv, entry points in UV_TOOL_BIN_DIR.
-RUN <<EOF
-set -e
+# Python CLIs from PyPI via mise's pypi backend, which installs each one with uv into its own
+# environment. Versions, extras and the reason for each tool are in the mise.toml baked into
+# the base image. markitdown pins its own Python, which mise fetches from GitHub: hence the token.
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install pypi:ansible-core pypi:ansible-lint pypi:ast-grep-cli pypi:hf pypi:markitdown pypi:markitdown-mcp pypi:oci-cli pypi:pyrefly pypi:pyright pypi:pytest pypi:python-gitlab pypi:ruff
 
-# Ruff: Python linter/formatter.
-uv tool install ruff
-
-# Oracle Cloud Infrastructure (OCI) CLI (PyPI package `oci-cli`).
-# Lives here, not in the tooling image: it is a Python package and needs python3 + venv
-# (uv provisions an isolated venv per tool). The vendor install.sh is avoided on purpose —
-# it pulls an ancient virtualenv that breaks on Python 3.13 (`ModuleNotFoundError: pipes`).
-# https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/cliinstall.htm
-# Config file: ~/.oci/config — must be configured (e.g. `oci setup config`) before usage is enabled.
-uv tool install oci-cli
-
-# ast-grep: structural code search. Ships on PyPI as `ast-grep-cli` (binaries `ast-grep`/`sg`).
-uv tool install ast-grep-cli
-
-# pyright: Python type checker.
-uv tool install pyright
-
-# pytest: Python test runner.
-uv tool install pytest
-
-# pyrefly: Python type checker (Meta).
-uv tool install pyrefly
-
-# python-gitlab: ships the `gitlab` CLI.
-uv tool install python-gitlab
-
-# semgrep: static analysis / SAST.
-uv tool install semgrep
-
-# markitdown: convert files (PDF, Office, etc.) to Markdown; [all] pulls every format extra.
-uv tool install "markitdown[all]"
-
-# markitdown-mcp: MCP server exposing markitdown to agents.
-uv tool install markitdown-mcp
-
-# Hugging Face CLI (`hf`): PyPI package `hf`, the CLI-only wrapper around huggingface_hub.
-# https://huggingface.co/docs/huggingface_hub/guides/cli
-# Token: ~/.cache/huggingface/token — set with `hf auth login` (or export HF_TOKEN) before usage is enabled.
-uv tool install hf
-
-# Ansible: install ansible-core as the primary tool so uv exposes its CLIs (ansible,
-# ansible-playbook, ansible-galaxy, ansible-vault, ...). `--with ansible` injects the
-# batteries-included community collections into the same venv. Installing `ansible`
-# directly would only expose the `ansible-community` script, not the core commands.
-uv tool install --with ansible ansible-core
-
-# ansible-lint: separate tool so its own CLI is exposed. Pulls ansible-core as a dep.
-uv tool install ansible-lint
-EOF
+# semgrep: static analysis / SAST. A uv tool and not a pypi: tool of mise: see mise.toml.
+RUN uv tool install semgrep
 
 # ===== Playwright (merged from the former Dockerfile.playwright layer) =====
 

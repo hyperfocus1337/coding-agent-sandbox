@@ -6,11 +6,11 @@
 #   Dockerfile.base       -> yq, starship
 #   Dockerfile.node       -> node, pnpm, yarn, npm:oxfmt
 #   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp
-#   Dockerfile.python     -> python, uv (also installs Chromium via `uv run`, @playwright/cli via npm; not mise)
+#   Dockerfile.python     -> python, uv, the pypi: tools (also installs semgrep via `uv tool`, Chromium via `uv run`, @playwright/cli via npm; not mise)
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
 #
 # `mise registry` lists the short names; tools not in the registry use an
-# explicit backend (aqua:/github:/gitlab:/conda:).
+# explicit backend (aqua:/github:/gitlab:/conda:/pypi:).
 #
 # git is NOT here: it ships no release binaries for any mise backend to fetch, so
 # Dockerfile.tooling builds it from the official source tarball (version + hashes pinned
@@ -83,3 +83,33 @@ vale = "3.30.0"
 # backends; the conda backend installs the prebuilt conda-forge package.
 "conda:ffmpeg" = { version = "9.1.0", os = ["linux"] }
 yt-dlp = { version = "2026.12.06", rename_exe = "yt-dlp", os = ["linux"] }
+
+# Python CLIs from PyPI (Dockerfile.python). mise installs each one with uv into its own
+# environment, on the python pinned above. An environment links to the minor version of that
+# python, so a bump of the minor in a running container breaks these tools when mise prunes the
+# old python; the rebuild after the bump fixes that.
+# semgrep is not here and stays a uv tool in Dockerfile.python: it starts itself again as
+# osemgrep through the first semgrep on PATH, and a mise shim refuses that name.
+# ansible-core is the tool, so that its commands (ansible, ansible-playbook, ansible-galaxy, ...)
+# are exposed; `with` adds the community collections to the same environment. pypi:ansible
+# alone exposes only ansible-community.
+"pypi:ansible-core" = { version = "2.22.1", with = ["ansible"] }
+"pypi:ansible-lint" = "26.11.1"
+# Structural code search; the commands are ast-grep and sg.
+"pypi:ast-grep-cli" = "0.51.3"
+# Hugging Face CLI. Token: ~/.cache/huggingface/token, set with `hf auth login` or HF_TOKEN.
+"pypi:hf" = "2.6.0"
+# Converts PDF, Office and other files to Markdown; markitdown-mcp is its MCP server.
+# shortcut: on Python 3.14, which mise installs for these two only, because their dependency
+# magika 1.0.1 has no release for 3.15; remove `python` when a markitdown release installs on 3.15.
+"pypi:markitdown" = { version = "0.1.10", extras = ["all"], python = "3.14" }
+"pypi:markitdown-mcp" = { version = "0.0.1a9", python = "3.14" }
+# Oracle Cloud CLI. Not the vendor install.sh: it pulls an old virtualenv that fails on
+# Python 3.13 and later. Config: ~/.oci/config, made with `oci setup config`.
+"pypi:oci-cli" = "3.97.1"
+"pypi:pyrefly" = "1.5.2"
+"pypi:pyright" = "1.1.414"
+"pypi:pytest" = "9.2.0"
+# Ships the gitlab command.
+"pypi:python-gitlab" = "9.0.1"
+"pypi:ruff" = "0.17.6"

@@ -1,6 +1,6 @@
 # Tool and language version management
 
-Languages (Node, Python) and the pinned release binaries (git-delta, glab, just, just-lsp, terraform, kubectl, helm, kustomize, k3s, yq, starship, shfmt, gitleaks, betterleaks, vale, dcg, rclone) plus the package managers (pnpm, yarn, uv) are all installed and pinned through [mise](https://github.com/jdx/mise). This replaces the old hand-rolled system (`versions.lock` + `scripts/versions/{manifest,install,resolve}.sh`) and the Corepack dance.
+Languages (Node, Python) and the pinned release binaries (git-delta, glab, just, just-lsp, terraform, kubectl, helm, kustomize, k3s, yq, starship, shfmt, gitleaks, betterleaks, vale, dcg, rclone) plus the package managers (pnpm, yarn, uv) and the Python CLIs from PyPI (ruff, pyright, pytest, ansible, markitdown, oci-cli and others) are all installed and pinned through [mise](https://github.com/jdx/mise). This replaces the old hand-rolled system (`versions.lock` + `scripts/versions/{manifest,install,resolve}.sh`) and the Corepack dance.
 
 ## How it works
 
@@ -19,7 +19,7 @@ Every version lives in one file: [`mise.toml`](../../mise.toml) at the repo root
 | `Dockerfile.base`    | `yq`, `starship`                                                                                                                                                                                  |
 | `Dockerfile.node`    | `node`, `pnpm`, `yarn`                                                                                                                                                                            |
 | `Dockerfile.tooling` | `glab`, `just`, `terraform`, `kubectl`, `helm`, `kustomize`, `k3s`, `git-delta`, `just-lsp`, `shfmt`, `gitleaks`, `betterleaks`, `vale`, `dcg`, `rclone`, `conda:emacs`, `conda:ffmpeg`, `yt-dlp` |
-| `Dockerfile.python`  | `python`, `uv`                                                                                                                                                                                    |
+| `Dockerfile.python`  | `python`, `uv`, the `pypi:` tools                                                                                                                                                                 |
 
 `mise install <tool>` installs the tool into `MISE_DATA_DIR` at the version pinned in `mise.toml` and writes a shim onto `PATH`. Because the shims dir is on `PATH`, the tools resolve in any shell without activation; `config.fish` additionally runs `mise activate fish` so a developer can `mise use` new tools at runtime.
 
@@ -27,11 +27,12 @@ Managing versions from one file outside the container is the point: edit `mise.t
 
 ## Backends
 
-Most tools resolve by short name through mise's built-in [registry](https://mise.jdx.dev/registry.html) (`mise registry` lists them). Two use an explicit backend:
+Most tools resolve by short name through mise's built-in [registry](https://mise.jdx.dev/registry.html) (`mise registry` lists them). The others use an explicit backend:
 
 - **git-delta** — `aqua:dandavison/delta@<ver>` (its registry short name is `delta`; the explicit aqua backend is unambiguous).
 - **just-lsp** — `github:terror/just-lsp@<ver>`. It is not in the registry, so the `github` backend downloads and extracts the GitHub release binary directly, which is exactly what the retired `install.sh` did. Use `github:`, not `ubi:`: mise deprecated the `ubi` backend and removes it in mise 2027.1.0.
 - **Emacs**: `conda:emacs@<ver>`. Emacs is not in the registry, and GNU publishes no Linux binaries. The `conda` backend installs the prebuilt conda-forge package for amd64 and arm64 with all its dependencies, about 1.2 GB. Debian had no Emacs 31 package on 2026-11-08, and a source build takes 1 to 3 hours on arm64 under QEMU in CI (commit 9f0a6ea has the measurements). `mise ls-remote conda:emacs` lists the versions.
+- **Python CLIs**: `pypi:<package>@<ver>`. mise installs each one with uv into its own environment, on the Python that `mise.toml` pins. The `extras` and `with` options add extras and more packages to that environment, as for `pypi:markitdown` and `pypi:ansible-core`.
 
 ## Common tasks
 
@@ -41,7 +42,7 @@ Most tools resolve by short name through mise's built-in [registry](https://mise
 
 **Bump to the newest versions.** Run `just bump` to rewrite those pins in `mise.toml`, or edit them by hand, then rebuild. `just bump` installs each new version where it runs, so from the host it runs itself in the running devcontainer. On the host, `update mise` runs it after the bump of the host pins and commits `mise.toml`.
 
-**Add a new tool.** Add a `<tool> = "<version>"` line to `mise.toml`, then add the tool name to the `mise install …` call in the appropriate layer (base for prompt/data tools, node for Node runtimes, tooling for dev binaries, python for Python tooling). If the short name is not in the registry, use an explicit backend as the key (`"aqua:owner/repo"`, `github:`, `gitlab:`).
+**Add a new tool.** Add a `<tool> = "<version>"` line to `mise.toml`, then add the tool name to the `mise install …` call in the appropriate layer (base for prompt/data tools, node for Node runtimes, tooling for dev binaries, python for Python tooling). If the short name is not in the registry, use an explicit backend as the key (`"aqua:owner/repo"`, `github:`, `gitlab:`, `pypi:`).
 
 **Update agents.** Run `just update-agents` to update Pi and its extensions, OMP, Codex, Claude Code, and Claude's plugin marketplaces and user-scope plugins. From the host, it updates the host first, then the devcontainer. Inside the devcontainer, it updates only the devcontainer.
 
@@ -51,4 +52,4 @@ Each progress line identifies the platform and tool component, including individ
 
 **git** is the notable one. Trixie's apt git is 2.47.3 and `worktree.useRelativePaths` needs 2.48+, but no mise backend can install a newer one: git publishes no release binaries (`git/git` has zero GitHub release assets, and aqua has no entry), so `aqua:`/`ubi:`/`github:` have nothing to download, and git is not a mise core tool. The only mise route is a plugin that compiles from source, which means running third-party bash or vendoring a plugin of our own. Neither is worth it for one tool, so `Dockerfile.tooling` builds git from the official kernel.org tarball in a single block, with `GIT_VERSION` and two sha256 hashes pinned as `ARG`s there. Debian sid's 2.55.0 package was rejected: it depends on `libcurl4-gnutls`, which `Breaks` trixie's `libcurl3t64-gnutls` and would remove `libproxy1v5`, `glib-networking` and the gstreamer plugins with it.
 
-Base OS utilities stay on apt, the agent CLIs stay on npm, and ruff/oci-cli stay on uv. See [brew-research.md](../research/brew-research.md) for the per-ecosystem reasoning; mise owns the languages and the version-pinned-binary niche, which is where it fits best.
+Base OS utilities stay on apt, the agent CLIs stay on npm, and semgrep stays a uv tool: it starts itself again as `osemgrep` through the first `semgrep` on `PATH`, and a mise shim refuses that name. See [brew-research.md](../research/brew-research.md) for the per-ecosystem reasoning; mise owns the languages and the version-pinned-binary niche, which is where it fits best.
