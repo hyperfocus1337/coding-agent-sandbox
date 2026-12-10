@@ -19,5 +19,24 @@ if [ -s "$seed" ]; then
   printf 'user:%s\n' "$(/usr/bin/tr -d '\r\n' <"$seed")" | /usr/sbin/chpasswd
 fi
 
+# Give login shells the container environment (image ENV and compose `environment:`). A login
+# shell that starts with an empty environment gets only HOME and PATH, and herdr-core (hc) takes
+# the environment of its terminals from such a shell. Without this file, an agent that hc starts
+# has no CLAUDE_CONFIG_DIR and shows its first-run setup. See docs/guides/herdr.md.
+#
+# Each line sets a variable only when it is unset, so a value from `docker exec -e` stays. HOME
+# is the one of root here, and 00-image-path.sh sets PATH. Bash reads the environment with
+# builtins only, so a value with a newline stays whole. The user can read the file, as it can
+# read the same values in the environment of its own processes.
+/bin/bash -s >/etc/profile.d/10-container-env.sh <<'EOF'
+quote="'\\''"
+while IFS= read -r -d '' pair; do
+  name=${pair%%=*} value=${pair#*=}
+  case $name in HOME | PATH | PWD | OLDPWD | SHLVL | USER | LOGNAME | _) continue ;; esac
+  [[ $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+  printf '[ "${%s+x}" ] || export %s='\''%s'\''\n' "$name" "$name" "${value//\'/$quote}"
+done </proc/self/environ
+EOF
+
 # Drop root and run the container command (compose `command:`, e.g. sleep infinity) as user.
 exec /usr/sbin/runuser -u user -- "$@"

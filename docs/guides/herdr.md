@@ -19,6 +19,12 @@ The host Herdr then starts a core in the container and connects to it. Two mount
 
 Without the state volume, a recreated container gets a new identity, and the host Herdr refuses it with "a different core answers there". With the volume, the machine reconnected within 5 seconds in a test. The volume is external, so `just init-volumes` must create it before you recreate a container that was made without it.
 
+## Environment of the terminals
+
+herdr-core does not give its terminals the environment of the process that started it. It takes the environment from a login shell that starts empty, which has only `HOME` and `PATH`. The image `ENV` values and the `environment:` values of compose were thus missing: without `CLAUDE_CONFIG_DIR`, Claude showed its first-run setup, and without `MISE_CONFIG_DIR`, each hook failed with "No version is set for shim: node".
+
+[`entrypoint.sh`](../../scripts/image/entrypoint.sh) therefore writes the container environment to `/etc/profile.d/10-container-env.sh` at each container start. Each line sets a variable only when it is unset, so a value from `docker exec -e` stays. A core reads the file only when it starts from a stopped state, which is the case after the container is recreated. A running core keeps its environment, also through `hc server restart`.
+
 ## Security
 
 When a host Herdr adds the container as a machine, a process in the container gets this access to the host core. Checked with `hc` 0.1.23 on 2026-12-10:
