@@ -346,7 +346,7 @@ top:
 init-volumes:
     #!/usr/bin/env bash
     set -euo pipefail
-    for v in claude-config gitlab-duo-config gitlab-cli-config aws-cli-config azure-cli-config oracle-cli-config opencode-config opencode-auth cursor-state vscode-state fish-history ssh-config gemini-config codex-config pi-config omp-config agents-config ccstatusline-config xdg-config backups docker-certs docker-data; do
+    for v in claude-config gitlab-duo-config gitlab-cli-config aws-cli-config azure-cli-config oracle-cli-config opencode-config opencode-auth cursor-state vscode-state fish-history ssh-config gemini-config codex-config pi-config omp-config agents-config ccstatusline-config xdg-config herdr-core-state backups docker-certs docker-data; do
         name="coding-agent-sandbox-$v"
         if ! docker volume inspect "$name" >/dev/null 2>&1; then
             docker volume create "$name"

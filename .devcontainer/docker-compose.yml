@@ -86,6 +86,10 @@ services:
       # the volume. A folder and not the file: a file mount keeps the old file after an
       # editor replaces it.
       - ../config/herdr-core:/home/user/.config/herdr-core:ro
+      # State of herdr-core, which holds the identity of the core (core.json). Without it, a
+      # recreated container gets a new identity, and a host Herdr that added the container
+      # as a machine refuses it ("a different core answers there").
+      - coding-agent-sandbox-herdr-core-state:/home/user/.local/state/herdr-core
       # TLS certificates of the docker sidecar. Not under /certs, the path where the sidecar
       # mounts the same volume read-write, because the sidecar also gets this list.
       - coding-agent-sandbox-docker-certs:/etc/docker-certs:ro
@@ -169,6 +173,8 @@ volumes:
   coding-agent-sandbox-ccstatusline-config:
     external: true
   coding-agent-sandbox-xdg-config:
+    external: true
+  coding-agent-sandbox-herdr-core-state:
     external: true
   coding-agent-sandbox-backups:
     external: true
