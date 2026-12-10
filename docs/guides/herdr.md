@@ -30,7 +30,7 @@ herdr-core does not give its terminals the environment of the process that start
 
 ## Start an agent session in the container
 
-Checked on 2026-12-10 with `hc` 0.1.23 and Claude 2.1.341. The launcher is the session that runs the command. `<space>` is the id of a space on the machine, from `herdr-app ls` without the `sandbox/` prefix.
+Checked on 2026-12-10 with `hc` 0.1.23, Claude 2.1.341, Codex 0.175.0, Pi 1.8.0 and Oh My Pi 19.4.11. The launcher is the session that runs the command. `<space>` is the id of a space on the machine, from `herdr-app ls` without the `sandbox/` prefix.
 
 | Launcher             | Tab in the Herdr window | Command                                                                                                  |
 | -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -39,12 +39,16 @@ Checked on 2026-12-10 with `hc` 0.1.23 and Claude 2.1.341. The launcher is the s
 | Session in container | No                      | `hc run --bg --name fix --cwd /workspaces/projects/example claude "<task>"`                              |
 | Session in container | Yes                     | The command above with `--label herdr.space=<space>`                                                     |
 
-- A session without a tab shows in the Agents panel as a helper of its launcher. A host launcher reaches it as `sandbox/t7` or `sandbox/<name>`. A name without the machine is not found.
+- Each of the four commands also starts Codex, Pi and Oh My Pi. Put `codex --no-daemon`, `pi` or `omp` in the place of `claude`. Without `--no-daemon`, the commands of Codex run outside `hc`.
+- A session without a tab shows in the Agents panel as a row under its launcher, with a tree line and its name. A host launcher reaches it as `sandbox/t7` or `sandbox/<name>`. A name without the machine is not found.
 - The new session reports to its launcher with `hc send <parent>`. `hc get $HC_TERMINAL_ID` gives the parent address, which for a host launcher is `<host name>/t7`.
 - A `herdr.space` label with the id of a host space does not put the terminal in that space. Herdr makes a new space on the machine instead.
 - `herdr-app` is not in the container, so a session in the container can open a tab only with the label.
 - `herdr-app do tab.new` shows the tab at once. Add `--focus false` to keep the shown tab.
-- A session ends when its launcher ends, unless it started with `--outlive-parent`.
+- A session ends when its launcher ends, unless it started with `--outlive-parent` or `--no-parent`. This is also true for a session in the container with a launcher on the host.
+- When a session ends or waits for a permission, `hc` types a note into its launcher, such as `<hc>t7 fix exited (signal 1). Read: hc read t7</hc>` or `<hc>sandbox/t7 fix is blocked (permission). See: hc read sandbox/t7</hc>`. The note reaches a launcher on the host and a launcher in the container.
+- `herdr-app do tab.close` ends the session of the tab. The agent keeps its saved session, so you can resume it by hand, for example with `codex resume --last` in the same folder.
+- The `reopen-tab` mod of the chezmoi repository reopens a closed Claude tab on the machine with `--resume <session id>`, without the first task of the tab. A session without a tab has no tab to reopen.
 - These sessions do not go through `exec.sh`, so they have no [resume label](agent-resume.md) and do not [keep the Mac awake](agent-sleep.md).
 
 ## Security
@@ -78,3 +82,13 @@ The agents send this sequence themselves, so the sandbox adds nothing for it. Cl
 Herdr removes the status when the agent ends and the shell comes back to the foreground. In the Agents panel, `done` has the same gray circle as `idle`. At a start prompt, Codex reports `blocked` only in the `records` of `hc get`, and its `status` stays `null`.
 
 Herdr posts a toast when an agent turns `blocked` or `done`, but only inside its window. For a macOS banner while you work in another app, the chezmoi repository has the `agent-notify` Herdr mod (`~/.config/herdr-app/mods/agent-notify/`).
+
+## Not tested yet
+
+Postponed on 2026-12-10. Remove a row when its check passes, and record a failure in the section that it belongs to.
+
+| Open check                                                                  | How to check                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The machine reconnects after a real image update, with the fixed machine id | After Watchtower recreates the container from a new build, `hc machine ls` shows `connected`, and `default/core.log` in the state volume has no "this disk came from another machine" line. A recreate on the same image kept the machine `connected`. |
+| A session started through `hc` while the Mac sleeps                         | These sessions do not go through `exec.sh`, so nothing keeps the Mac awake. Close the lid during a long turn and check whether the turn continued.                                                                                                     |
+| The container core after an update of `hc` on the host                      | Run `hc update` on the host, then `hc machine ls`. If the versions differ, try `hc machine update sandbox`. The image has the `hc` version of its build day.                                                                                           |
