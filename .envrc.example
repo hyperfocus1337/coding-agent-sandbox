@@ -1,6 +1,3 @@
-# Copy to .envrc (gitignored), fill in, then run: direnv allow
-# Classic PAT with read:packages only. See scripts/watchtower/README.md.
-export GHCR_TOKEN=ghp_xxxxxxxxxxxxxxxx
-
-# Optional: username for ghcr.io Basic auth (any non-empty value works).
-# export GHCR_USER=your-machine-account
+# Copy to .envrc (gitignored), then run: direnv allow
+# The secrets are in .env (copy .env.example), which the agents cannot read.
+dotenv

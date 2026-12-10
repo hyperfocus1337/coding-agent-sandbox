@@ -1,3 +1,4 @@
+.env
 .envrc
 docs/host
 .ruff_cache

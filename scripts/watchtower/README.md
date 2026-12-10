@@ -14,22 +14,23 @@ You need a **classic PAT with `read:packages`** — GHCR does not accept fine-gr
 
 Copy the value (`ghp_…`, shown once). For a **private org** package, the org may need to permit classic PATs (**Org → Settings → Personal access tokens**) and grant your account read on the package.
 
-## Store the token (`.envrc`)
+## Store the token (`.env`)
 
-Keep the PAT out of your shell history. The repo-root `.envrc` is gitignored — put the secret there and let [direnv](https://direnv.net/) export it:
+Keep the PAT out of your shell history. The repo-root `.env` is gitignored, and the agents cannot read it. Put the secret there and let [direnv](https://direnv.net/) export it through `.envrc`, which contains only `dotenv`:
 
 ```bash
-cp .envrc.example .envrc     # paste your PAT into .envrc
+cp .env.example .env         # paste your PAT into .env
+cp .envrc.example .envrc
 direnv allow
 ```
 
 ```bash
-# .envrc
-export GHCR_TOKEN=ghp_xxxxxxxxxxxxxxxx
-# export GHCR_USER=your-machine-account   # optional; any non-empty value works
+# .env
+GHCR_TOKEN=ghp_xxxxxxxxxxxxxxxx
+# GHCR_USER=your-machine-account   # optional; any non-empty value works
 ```
 
-No direnv? Source it manually: `set -a; . ./.envrc; set +a`.
+No direnv? Source it manually: `set -a; . ./.env; set +a`.
 
 ## Sync
 
