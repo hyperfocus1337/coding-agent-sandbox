@@ -32,6 +32,10 @@ RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install node 
 # Set as ENV so the bash that the agents run gets it too. pnpm 12 ignores the
 # npm_config_store_dir form.
 ENV pnpm_config_store_dir="/home/$USERNAME/.local/share/pnpm/store"
+# `pnpm add -g` links each package from the global virtual store, by default <store>/links. The
+# store below is a build cache mount, so it is not in the image, and every global CLI points to a
+# missing directory. Keep the global virtual store under PNPM_HOME, in the image.
+ENV pnpm_config_global_virtual_store_dir="/usr/local/share/npm-global/links"
 # Create the store as $USERNAME, so the build cache mounts below do not leave it root-owned.
 RUN mkdir -p "$pnpm_config_store_dir"
 
@@ -120,3 +124,15 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 # https://www.npmjs.com/package/pi-acp
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     pnpm add -g pi-acp
+
+# ----- smoke test -----
+
+# Run each global CLI once, so a broken install fails the build and CI does not publish the image.
+# The pnpm 12.28.0 bump shipped an image in which no global CLI started. HOME is a tmpfs, because
+# some CLIs write config on the first run, and those files would seed the config volumes.
+RUN --mount=type=tmpfs,target=/tmp/smoke-home \
+    export HOME=/tmp/smoke-home; \
+    for cli in mmdc srt codex codex-acp claude-agent-acp gemini opencode duo pi pi-acp; do \
+        timeout 60 "$cli" --version </dev/null >/dev/null \
+            || { echo "smoke test: $cli --version failed" >&2; exit 1; }; \
+    done
