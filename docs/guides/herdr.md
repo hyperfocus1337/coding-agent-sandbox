@@ -25,6 +25,25 @@ herdr-core does not give its terminals the environment of the process that start
 
 [`entrypoint.sh`](../../scripts/image/entrypoint.sh) therefore writes the container environment to `/etc/profile.d/10-container-env.sh` at each container start. Each line sets a variable only when it is unset, so a value from `docker exec -e` stays. A core reads the file only when it starts from a stopped state, which is the case after the container is recreated. A running core keeps its environment, also through `hc server restart`.
 
+## Start an agent session in the container
+
+Checked on 2026-12-10 with `hc` 0.1.23 and Claude 2.1.341; row 2 with a shell, not with Claude. The launcher is the session that runs the command. `<space>` is the id of a space on the machine, from `herdr-app ls` without the `sandbox/` prefix.
+
+| Launcher             | Tab in the Herdr window | Command                                                                                                  |
+| -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| Session on the host  | No                      | `hc run --bg --on sandbox --name fix --cwd /workspaces/projects/example claude "<task>"`                 |
+| Session on the host  | Yes                     | `herdr-app do tab.new --space sandbox/<space> --folder /workspaces/projects/example --argv '["claude"]'` |
+| Session in container | No                      | `hc run --bg --name fix --cwd /workspaces/projects/example claude "<task>"`                              |
+| Session in container | Yes                     | The command above with `--label herdr.space=<space>`                                                     |
+
+- A session without a tab shows in the Agents panel as a helper of its launcher. A host launcher reaches it as `sandbox/t7` or `sandbox/<name>`. A name without the machine is not found.
+- The new session reports to its launcher with `hc send <parent>`. `hc get $HC_TERMINAL_ID` gives the parent address, which for a host launcher is `<host name>/t7`.
+- A `herdr.space` label with the id of a host space does not put the terminal in that space. Herdr makes a new space on the machine instead.
+- `herdr-app` is not in the container, so a session in the container can open a tab only with the label.
+- `herdr-app do tab.new` shows the tab at once. Add `--focus false` to keep the shown tab.
+- A session ends when its launcher ends, unless it started with `--outlive-parent`.
+- These sessions do not go through `exec.sh`, so they have no [resume label](agent-resume.md) and do not [keep the Mac awake](agent-sleep.md).
+
 ## Security
 
 When a host Herdr adds the container as a machine, a process in the container gets this access to the host core. Checked with `hc` 0.1.23 on 2026-12-10:
