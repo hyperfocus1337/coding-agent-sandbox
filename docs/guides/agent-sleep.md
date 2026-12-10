@@ -27,6 +27,20 @@ pmset -g assertions | grep caffeinate
 
 One line for each working session shows a `PreventUserIdleSystemSleep` assertion from `caffeinate`. It goes away within 5 seconds after the agent stops.
 
+## Agents that herdr-core starts
+
+An agent that herdr-core (`hc`) starts in the container does not go through `exec.sh`: a tab on the `sandbox` machine in the Herdr window, or a helper of another agent. See [Herdr](herdr.md). [`scripts/agents/hc-awake.sh`](../../scripts/agents/hc-awake.sh) covers these agents. It runs on the Mac, and every 5 seconds it reads the terminals of the host core with `hc ls --json`. While a terminal of the machine reports the status `working`, it holds `caffeinate -i`.
+
+One assertion covers all terminals of the machine, and it stays until the last one stops work. The script does not run `hc` when no core process runs, because each `hc` command starts a stopped core.
+
+The launchd agent `local.hyperfocus.hc-awake` of the chezmoi repository starts the script at login and keeps it running. Its log is `~/Library/Logs/hc-awake.error.log`. To run it by hand:
+
+```sh
+scripts/agents/hc-awake.sh sandbox
+```
+
+Oh My Pi reports its status to `hc`, so here it gets sleep prevention too.
+
 ## Limits
 
 - A turn shorter than 5 seconds can go unseen, which does not matter for idle sleep.

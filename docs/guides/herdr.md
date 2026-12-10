@@ -49,7 +49,7 @@ Checked on 2026-12-10 with `hc` 0.1.23, Claude 2.1.341, Codex 0.175.0, Pi 1.8.0 
 - When a session ends or waits for a permission, `hc` types a note into its launcher, such as `<hc>t7 fix exited (signal 1). Read: hc read t7</hc>` or `<hc>sandbox/t7 fix is blocked (permission). See: hc read sandbox/t7</hc>`. The note reaches a launcher on the host and a launcher in the container.
 - `herdr-app do tab.close` ends the session of the tab. The agent keeps its saved session, so you can resume it by hand, for example with `codex resume --last` in the same folder.
 - The `reopen-tab` mod of the chezmoi repository reopens a closed Claude tab on the machine with `--resume <session id>`, without the first task of the tab. A session without a tab has no tab to reopen.
-- These sessions do not go through `exec.sh`, so they have no [resume label](agent-resume.md) and do not [keep the Mac awake](agent-sleep.md).
+- These sessions do not go through `exec.sh`, so they have no [resume label](agent-resume.md). `scripts/agents/hc-awake.sh` [keeps the Mac awake](agent-sleep.md#agents-that-herdr-core-starts) while one of them works.
 
 ## Security
 
@@ -90,5 +90,4 @@ Postponed on 2026-12-10. Remove a row when its check passes, and record a failur
 | Open check                                                                  | How to check                                                                                                                                                                                                                                           |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | The machine reconnects after a real image update, with the fixed machine id | After Watchtower recreates the container from a new build, `hc machine ls` shows `connected`, and `default/core.log` in the state volume has no "this disk came from another machine" line. A recreate on the same image kept the machine `connected`. |
-| A session started through `hc` while the Mac sleeps                         | These sessions do not go through `exec.sh`, so nothing keeps the Mac awake. Close the lid during a long turn and check whether the turn continued.                                                                                                     |
 | The container core after an update of `hc` on the host                      | Run `hc update` on the host, then `hc machine ls`. If the versions differ, try `hc machine update sandbox`. The image has the `hc` version of its build day.                                                                                           |
