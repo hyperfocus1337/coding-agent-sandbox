@@ -2,12 +2,12 @@
 """Copy an agent session transcript between the host and the container, through /tmp.
 
 Usage: transcript.py <container> <pattern>
-       transcript.py --list <pattern> [titles-json]
+       transcript.py --list <pattern>
 
 Searches the Claude, Codex, Pi and Oh My Pi transcripts on the host and in the container
-for <pattern>, a fixed string such as a session id or a commit hash. Live cmux surface
-and workspace titles are also searched through native host hooks and the Pi sandbox
-bridge. Closed sessions have no title history. You pick one match
+for <pattern>, a fixed string such as a session id or a commit hash. A session name also
+matches, because Claude (ai-title, custom-title) and Pi (session_info) write it into the
+transcript. You pick one match
 with fzf, and it is copied to /tmp/copied-sessions/<name>/ on the other side, so an
 agent there can read it. The transcript is main-session.jsonl in that folder, next to the
 subagent transcripts and tool output the session keeps. The message that says where it
@@ -28,7 +28,6 @@ Run from the repository root via: just transcript <pattern>
 
 # --- Imports ---
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -225,20 +224,12 @@ def companions(agent, path):
     return contents, renames
 
 
-def matches(home, pattern, titles=None):
-    """Sessions matching transcript contents or a live cmux title."""
-    titles = titles or {}
+def matches(home, pattern):
+    """Sessions whose transcript holds pattern."""
     sessions = {}
     for agent, root in ROOTS:
         if not (home / root).is_dir():
             continue
-        # cmux titles are not written into the transcript. Resolve them by exact ID.
-        named = titles.get(agent, {})
-        if named:
-            for path in (home / root).rglob("*.jsonl"):
-                sid = (UUID.findall(path.name) or [path.stem])[-1]
-                if sid in named:
-                    sessions[path] = agent
         # --no-ignore: an ignore file above $HOME must not hide transcripts
         out = subprocess.run(
             [
@@ -281,7 +272,7 @@ def matches(home, pattern, titles=None):
     for path, agent in sessions.items():
         sid = ids[path]
         cwd, title, prompt = describe(agent, path)
-        title = titles.get(agent, {}).get(sid) or title or codex.get(sid)
+        title = title or codex.get(sid)
         prompt = prompts.get(sid) or prompt
         project = Path(cwd).name if isinstance(cwd, str) else ""
         about = title or prompt or project
@@ -427,95 +418,8 @@ def copy(row, container):
     return f"copied to {dest_side}:{dest}/\n  {listing}"
 
 
-def cmux_titles(home, container, pattern):
-    """Matching live titles, joined to session IDs without copying transcript paths."""
-    found = {"host": {}, "container": {}}
-    try:
-        tree = json.loads(
-            subprocess.run(
-                ["cmux", "--json", "--id-format", "uuids", "tree", "--all"],
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=5,
-            ).stdout
-        )
-        surfaces = {}
-        for window in tree["windows"]:
-            for workspace in window["workspaces"]:
-                for pane in workspace["panes"]:
-                    for surface in pane["surfaces"]:
-                        names = [surface.get("title"), workspace.get("title")]
-                        title = next(
-                            (t for t in names if isinstance(t, str) and pattern in t),
-                            None,
-                        )
-                        if title:
-                            surfaces[str(surface["id"]).lower()] = title
-    except (
-        OSError,
-        ValueError,
-        KeyError,
-        TypeError,
-        AttributeError,
-        subprocess.SubprocessError,
-    ):
-        # cmux is optional; content search must also work outside cmux.
-        return found
-
-    def load(path):
-        try:
-            value = json.loads(path.read_text())
-            return value if isinstance(value, dict) else {}
-        except (OSError, ValueError):
-            return {}
-
-    def add(side, agent, sid, surface):
-        if not isinstance(sid, str) or not UUID.fullmatch(sid):
-            return
-        title = surfaces.get(str(surface).lower())
-        if title:
-            found[side].setdefault(agent, {})[sid] = title
-
-    # Native cmux hooks map host agents to their current surfaces.
-    registry = Path(
-        os.environ.get("CMUX_AGENT_HOOK_STATE_DIR") or home / ".cmuxterm"
-    ).expanduser()
-    for agent in ("claude", "codex", "pi", "omp"):
-        file = registry / f"{agent}-hook-sessions.json"
-        if agent == "claude" and os.environ.get("CMUX_CLAUDE_HOOK_STATE_PATH"):
-            file = Path(os.environ["CMUX_CLAUDE_HOOK_STATE_PATH"]).expanduser()
-        store = load(file)
-        sessions = store.get("sessions", {})
-        active = store.get("activeSessionsBySurface", {})
-        if isinstance(sessions, dict) and isinstance(active, dict):
-            for surface, owner in active.items():
-                sid = owner.get("sessionId") if isinstance(owner, dict) else None
-                record = sessions.get(sid) if isinstance(sid, str) else None
-                if (
-                    isinstance(record, dict)
-                    and str(record.get("surfaceId")).lower() == surface.lower()
-                ):
-                    add("host", agent, sid, surface)
-
-    # The sandbox bridge supplies container identity and expires records after 60s.
-    state = Path(os.environ.get("XDG_STATE_HOME") or home / ".local/state")
-    now = time.time()
-    for file in (state / "agent-cmux").glob("*.json"):
-        record = load(file)
-        expires = record.get("expires_at")
-        if (
-            record.get("source") == container
-            and type(expires) in (int, float)
-            and now < expires <= now + 60
-        ):
-            add("container", "pi", record.get("session_id"), record.get("surface_id"))
-    return found
-
-
 def main(container, pattern):
-    titles = cmux_titles(Path.home(), container, pattern)
-    rows = [dict(r, side="host") for r in matches(Path.home(), pattern, titles["host"])]
+    rows = [dict(r, side="host") for r in matches(Path.home(), pattern)]
     listed = subprocess.run(
         [
             "docker",
@@ -528,7 +432,6 @@ def main(container, pattern):
             Path(__file__).read_text(),
             "--list",
             pattern,
-            json.dumps(titles["container"]),
         ],
         capture_output=True,
         text=True,
@@ -565,15 +468,14 @@ def main(container, pattern):
 
 # --- Command-line entry point ---
 if __name__ == "__main__":
-    if len(sys.argv) != 3 and not (len(sys.argv) == 4 and sys.argv[1] == "--list"):
+    if len(sys.argv) != 3:
         sys.exit(
-            "usage: transcript.py <container> <pattern> | transcript.py --list <pattern> [titles-json]"
+            "usage: transcript.py <container> <pattern> | transcript.py --list <pattern>"
         )
     if not sys.argv[2]:
         sys.exit("transcript: the pattern is empty, and would match every session")
     if sys.argv[1] == "--list":
-        titles = json.loads(sys.argv[3]) if len(sys.argv) == 4 else {}
-        for row in matches(Path.home(), sys.argv[2], titles):
+        for row in matches(Path.home(), sys.argv[2]):
             print(json.dumps(row))
     else:
         main(*sys.argv[1:])

@@ -7,10 +7,8 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 SCRIPT = Path(__file__).parents[1] / "agents" / "transcript.py"
 spec = importlib.util.spec_from_file_location("transcript", SCRIPT)
@@ -142,49 +140,15 @@ class TranscriptTests(unittest.TestCase):
         self.assertEqual(row["prompt"], "First prompt")
         self.assertEqual(row["project"], "sandbox")
 
-    def test_live_title_adds_session_without_content_hit_and_deduplicates(self):
+    def test_container_listing_finds_a_session_by_its_name(self):
         session = self.home / f".pi/agent/sessions/-x/time_{PI_ID}.jsonl"
-        write(session, {"type": "session", "id": PI_ID, "cwd": "/workspaces/notes"})
-        titles = {"pi": {PI_ID: "Denote for Meeting Notes"}}
-        with patch.object(
-            transcript.subprocess,
-            "run",
-            return_value=subprocess.CompletedProcess([], 1, stdout=""),
-        ):
-            rows = transcript.matches(self.home, "Denote for Meeting Notes", titles)
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["path"], str(session))
-        self.assertEqual(rows[0]["about"], "Denote for Meeting Notes")
-        # A simultaneous content hit must not add a second picker row.
-        with patch.object(
-            transcript.subprocess,
-            "run",
-            return_value=subprocess.CompletedProcess([], 0, stdout=f"{session}\n"),
-        ):
-            self.assertEqual(len(transcript.matches(self.home, "Notes", titles)), 1)
-        # The ID must belong to this agent, not another agent's store.
-        with patch.object(
-            transcript.subprocess,
-            "run",
-            return_value=subprocess.CompletedProcess([], 1, stdout=""),
-        ):
-            self.assertEqual(
-                transcript.matches(self.home, "Notes", {"claude": {PI_ID: "Notes"}}), []
-            )
-
-    def test_container_listing_accepts_title_mapping(self):
-        session = self.home / f".pi/agent/sessions/-x/time_{PI_ID}.jsonl"
-        write(session, {"type": "session", "id": PI_ID, "cwd": "/workspaces/notes"})
-        titles = {"pi": {PI_ID: "Denote for Meeting Notes"}}
+        write(
+            session,
+            {"type": "session", "id": PI_ID, "cwd": "/workspaces/notes"},
+            {"type": "session_info", "name": "Denote for Meeting Notes"},
+        )
         result = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                SCRIPT.read_text(),
-                "--list",
-                "Meeting Notes",
-                json.dumps(titles),
-            ],
+            [sys.executable, "-c", SCRIPT.read_text(), "--list", "Meeting Notes"],
             env={**os.environ, "HOME": str(self.home)},
             capture_output=True,
             text=True,
@@ -194,115 +158,6 @@ class TranscriptTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["path"], str(session))
         self.assertEqual(rows[0]["about"], "Denote for Meeting Notes")
-
-    def test_cmux_live_titles_and_mapping_validation(self):
-        surface = "79f99c78-1473-4d57-a186-55a44408bd12"
-        tree = {
-            "windows": [
-                {
-                    "workspaces": [
-                        {
-                            "title": "Workspace Notes",
-                            "panes": [
-                                {
-                                    "surfaces": [
-                                        {
-                                            "id": surface.upper(),
-                                            "title": "Denote for Meeting Notes",
-                                        },
-                                    ]
-                                }
-                            ],
-                        }
-                    ]
-                }
-            ]
-        }
-        mapping = self.home / ".local/state/agent-cmux/pi.json"
-        mapping.parent.mkdir(parents=True)
-        record = {
-            "source": "sandbox",
-            "session_id": PI_ID,
-            "surface_id": surface,
-            "expires_at": time.time() + 30,
-        }
-        native = self.home / ".cmuxterm/claude-hook-sessions.json"
-        native.parent.mkdir()
-        native.write_text(
-            json.dumps(
-                {
-                    "sessions": {
-                        CLAUDE_ID: {"sessionId": CLAUDE_ID, "surfaceId": surface}
-                    },
-                    "activeSessionsBySurface": {surface: {"sessionId": CLAUDE_ID}},
-                }
-            )
-        )
-        result = subprocess.CompletedProcess([], 0, stdout=json.dumps(tree))
-        with (
-            patch.dict(os.environ, {}, clear=True),
-            patch.object(transcript.subprocess, "run", return_value=result),
-        ):
-            mapping.write_text(json.dumps(record))
-            titles = transcript.cmux_titles(self.home, "sandbox", "Meeting Notes")
-            self.assertEqual(
-                titles["container"], {"pi": {PI_ID: "Denote for Meeting Notes"}}
-            )
-            self.assertEqual(
-                titles["host"], {"claude": {CLAUDE_ID: "Denote for Meeting Notes"}}
-            )
-            self.assertEqual(
-                transcript.cmux_titles(self.home, "sandbox", "Workspace")["container"],
-                {"pi": {PI_ID: "Workspace Notes"}},
-            )
-            self.assertEqual(
-                transcript.cmux_titles(self.home, "sandbox", "missing"),
-                {"host": {}, "container": {}},
-            )
-            for invalid in (
-                {"expires_at": time.time() - 1},
-                {"expires_at": "later"},
-                {"expires_at": time.time() + 120},
-                {"source": "other-container"},
-                {"session_id": "not-an-id"},
-                {"surface_id": "closed-surface"},
-            ):
-                mapping.write_text(json.dumps({**record, **invalid}))
-                self.assertEqual(
-                    transcript.cmux_titles(self.home, "sandbox", "Notes")["container"],
-                    {},
-                )
-            mapping.write_text("{broken")
-            native.write_text(
-                json.dumps({"sessions": {CLAUDE_ID: {"surfaceId": surface}}})
-            )
-            self.assertEqual(
-                transcript.cmux_titles(self.home, "sandbox", "Notes"),
-                {"host": {}, "container": {}},
-            )
-
-    def test_cmux_unavailable_does_not_stop_content_search(self):
-        for error in (FileNotFoundError(), subprocess.TimeoutExpired("cmux", 5)):
-            with patch.object(transcript.subprocess, "run", side_effect=error):
-                self.assertEqual(
-                    transcript.cmux_titles(self.home, "sandbox", "Notes"),
-                    {"host": {}, "container": {}},
-                )
-        for output in (
-            "not json",
-            "null",
-            '{"windows": []}',
-            '{"windows": [{"workspaces": [{"panes": [{"surfaces": [null]}]}]}]}',
-        ):
-            with patch.object(
-                transcript.subprocess,
-                "run",
-                return_value=subprocess.CompletedProcess([], 0, stdout=output),
-            ):
-                self.assertEqual(
-                    transcript.cmux_titles(self.home, "sandbox", "Notes"),
-                    {"host": {}, "container": {}},
-                )
 
     def test_no_match(self):
         write(

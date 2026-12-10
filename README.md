@@ -99,7 +99,8 @@ How-to and reference guides for building, configuring, and running the sandbox.
 | [docker.md](docs/guides/docker.md)                                 | Running Docker in the sandbox through the privileged `docker:dind` sidecar, and its limits                      |
 | [sharing-claude-history.md](docs/guides/sharing-claude-history.md) | Migrating Claude Code conversation history across machines or Docker volumes                                    |
 | [nvim.md](docs/guides/nvim.md)                                     | Minimal Neovim setup for editing in-container, with yank landing on the host clipboard                          |
-| [cmux/](docs/cmux/README.md)                                       | cmux notifications, Pi lifecycle state, AI titles, troubleshooting, and adapter maintenance                     |
+| [agent-notifications.md](docs/guides/agent-notifications.md)       | Desktop notifications from Claude and Pi in the container, through the host terminal                            |
+| [agent-resume.md](docs/guides/agent-resume.md)                     | The resume command that `exec.sh` keeps in a Herdr tab label, and when it stays                                 |
 
 ## Lessons learned (while building this project)
 

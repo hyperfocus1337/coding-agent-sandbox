@@ -134,7 +134,7 @@ up-dev:
 # -u user: the container runs `user: root` so entrypoint.sh can seed the sudo
 # password, but exec sessions must land as user (docker exec defaults to root).
 #
-# -e COLORTERM copies the host value (truecolor in Ghostty and cmux). Without it the
+# -e COLORTERM copies the host value (truecolor in Ghostty and Herdr). Without it the
 # container has TERM=xterm and 8 colors, so a Claude started here maps its theme to ANSI
 # colors and paints panes and message rows in the terminal's gray.
 #
@@ -162,9 +162,8 @@ access-overview:
 # exec.sh runs the agent through docker exec, and stops it in the container when the
 # terminal closes; docker exec alone leaves it running there. Every agent recipe uses it.
 # It passes -e TERM_PROGRAM, which lets the containerized Claude emit its own terminal
-# notification, which cmux renders; the cmux Claude wrapper cannot reach into the
-# container. See docs/cmux/notifications.md. It also passes -e COLORTERM, for the
-# reason given at the cd recipe.
+# notification, which the host terminal renders. See docs/guides/agent-notifications.md.
+# It also passes -e COLORTERM, for the reason given at the cd recipe.
 # ARGS are forwarded to claude, which is what the resume recipes below use; the
 # transcripts they resume from live in the claude-config volume, so they survive a stop.
 # Step into a project directory and run Claude there (e.g. `just claude my-project`).
@@ -224,12 +223,10 @@ codex-resume PROJECT_NAME:
 # --- Pi ---
 
 # Pi has no notification of its own, but ships one as an example extension: it writes
-# an OSC 777 sequence when a run settles, which cmux renders. Extensions are opt-in, so
-# --extension loads it. Find Pi's package from its executable: pnpm writes a shell shim
-# that names its target in a `# cmd-shim-target=` line, npm writes a symlink.
-# The host bridge reads lifecycle state from the cmux-state user extension. The
-# sandbox's explicit naming extension generates optional titles inside the container.
-# See docs/cmux/README.md.
+# an OSC 777 sequence when a run settles, which the host terminal renders. Extensions are
+# opt-in, so --extension loads it. Find Pi's package from its executable: pnpm writes a
+# shell shim that names its target in a `# cmd-shim-target=` line, npm writes a symlink.
+# See docs/guides/agent-notifications.md.
 PI_NOTIFY_EXTENSION := "(begin; string replace -rf '^# cmd-shim-target=' '' < (command -s pi); or path resolve (command -s pi); end | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')"
 
 # Same shape as `claude` above. Pi runs its tools without an approval prompt; the one
@@ -240,7 +237,7 @@ PI_NOTIFY_EXTENSION := "(begin; string replace -rf '^# cmd-shim-target=' '' < (c
 [group('sessions')]
 [no-exit-message]
 pi PROJECT_NAME *ARGS:
-    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && uv run --script scripts/cmux/pi-cmux.py {{ CONTAINER }} "cd $p; pi --approve --extension {{ PI_NOTIFY_EXTENSION }} --extension {{ SANDBOX_DIR }}/scripts/cmux/pi-cmux-naming.ts {{ ARGS }}"
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && bash scripts/agents/exec.sh {{ CONTAINER }} "cd $p; pi --approve --extension {{ PI_NOTIFY_EXTENSION }} {{ ARGS }}"
 
 # Pi stores sessions per cwd, so --continue from the project dir is that project's
 # most recent session. Pi reports it itself when there is none. Like Codex, Pi has no
@@ -274,7 +271,7 @@ omp-resume PROJECT_NAME:
 
 # --- Transcripts ---
 
-# Searches transcript contents and mapped live cmux titles for Claude, Codex, Pi and
+# Searches transcript contents, session names included, for Claude, Codex, Pi and
 # Oh My Pi on both sides, so it takes no direction: a host session goes to the container,
 # a container session to the host. It lands in /tmp/copied-sessions/<agent>-<title>-<id>/,
 # as main-session.jsonl next to the

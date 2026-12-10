@@ -5,7 +5,6 @@ The scripts behind the `Justfile` recipes and the image build. Run them through 
 | Folder                       | Contents                                                              | Runs                                    |
 | ---------------------------- | --------------------------------------------------------------------- | --------------------------------------- |
 | [`agents/`](agents/)         | Start agents in the container, list and copy sessions, update agents. | Host, and `update.sh` also in container |
-| [`cmux/`](cmux/)             | Pi lifecycle bridge and optional AI titles for cmux.                  | Host and container                      |
 | [`container/`](container/)   | Restart, volume ownership, access overview, resource view.            | Host, or sent into the container        |
 | [`image/`](image/)           | Files that `Dockerfile.base` copies into the image.                   | In the image                            |
 | [`projects/`](projects/)     | Mount, list, rename, and resolve projects under `/workspaces`.        | Host                                    |
