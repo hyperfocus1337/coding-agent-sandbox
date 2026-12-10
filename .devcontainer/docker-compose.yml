@@ -90,6 +90,10 @@ services:
       # recreated container gets a new identity, and a host Herdr that added the container
       # as a machine refuses it ("a different core answers there").
       - coding-agent-sandbox-herdr-core-state:/home/user/.local/state/herdr-core
+      # herdr-core also keeps /etc/machine-id in core.json. Each image build makes a new id,
+      # and with a changed id the core drops its identity ("this disk came from another
+      # machine"). A fixed id keeps the identity through an image update. The id is no secret.
+      - ../config/machine-id:/etc/machine-id:ro
       # TLS certificates of the docker sidecar. Not under /certs, the path where the sidecar
       # mounts the same volume read-write, because the sidecar also gets this list.
       - coding-agent-sandbox-docker-certs:/etc/docker-certs:ro

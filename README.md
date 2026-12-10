@@ -83,6 +83,7 @@ The devcontainer is built from a layered stack of images (`base` → `node` → 
 | `config/config.fish` | Fish shell configuration (mise activation, Starship prompt, direnv hook, PATH).                                       |
 | `config/update.fish` | Fish `update` function: updates the pnpm and uv tools and the agent resources, and bumps the `mise.toml` pins.        |
 | `config/herdr-core/` | Settings of herdr-core (`hc`) in the container: new terminals of a host Herdr start fish.                             |
+| `config/machine-id`  | Fixed `/etc/machine-id` of the container, so herdr-core keeps its identity through an image update.                   |
 | `scripts/`           | The scripts behind the recipes and the image build, one folder per topic. See [scripts/README.md](scripts/README.md). |
 | `Justfile`           | Convenience commands for building the images and common container tasks.                                              |
 

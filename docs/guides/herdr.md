@@ -10,14 +10,17 @@ Run this on the host:
 hc machine add --via 'docker exec -i -u user coding-agent-sandbox-devcontainer sh -c'
 ```
 
-The host Herdr then starts a core in the container and connects to it. Two mounts of [`.devcontainer/docker-compose.yml`](../../.devcontainer/docker-compose.yml) keep the core usable:
+The host Herdr then starts a core in the container and connects to it. Three mounts of [`.devcontainer/docker-compose.yml`](../../.devcontainer/docker-compose.yml) keep the core usable:
 
 | Mount                             | Source                                                      | Purpose                                                                                                            |
 | --------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `~/.config/herdr-core`, read-only | [`config/herdr-core/`](../../config/herdr-core/config.toml) | New terminals and recovery start fish, as `just cd` does. The login shell of `user` is bash.                       |
 | `~/.local/state/herdr-core`       | Volume `coding-agent-sandbox-herdr-core-state`              | Keeps the identity of the core in `default/core.json`, so the machine reconnects after the container is recreated. |
+| `/etc/machine-id`, read-only      | [`config/machine-id`](../../config/machine-id)              | Keeps the machine id that the core compares with the one in `core.json`. Each image build makes a new id.          |
 
 Without the state volume, a recreated container gets a new identity, and the host Herdr refuses it with "a different core answers there". With the volume, the machine reconnected within 5 seconds in a test. The volume is external, so `just init-volumes` must create it before you recreate a container that was made without it.
+
+Without the fixed machine id, the core of a container from a newer image logs "this disk came from another machine: a new identity, its terminals forgotten", and the host Herdr refuses it in the same way. This occurred on 2026-12-10 after an image update. To repair it, run `hc machine rm sandbox` and add the machine again.
 
 ## Environment of the terminals
 
@@ -27,7 +30,7 @@ herdr-core does not give its terminals the environment of the process that start
 
 ## Start an agent session in the container
 
-Checked on 2026-12-10 with `hc` 0.1.23 and Claude 2.1.341; row 2 with a shell, not with Claude. The launcher is the session that runs the command. `<space>` is the id of a space on the machine, from `herdr-app ls` without the `sandbox/` prefix.
+Checked on 2026-12-10 with `hc` 0.1.23 and Claude 2.1.341. The launcher is the session that runs the command. `<space>` is the id of a space on the machine, from `herdr-app ls` without the `sandbox/` prefix.
 
 | Launcher             | Tab in the Herdr window | Command                                                                                                  |
 | -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
