@@ -27,6 +27,12 @@ on:
       - .github/workflows/docker-devcontainer.yml
   workflow_dispatch:
 
+# One run per ref at a time. Each run builds and pushes the whole image chain, so a new push
+# cancels the older run on the same ref. Without this, two runs can push :latest in either order.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-base:
     runs-on: ubuntu-latest
