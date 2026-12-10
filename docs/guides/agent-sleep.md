@@ -30,6 +30,7 @@ One line for each working session shows a `PreventUserIdleSystemSleep` assertion
 ## Limits
 
 - A turn shorter than 5 seconds can go unseen, which does not matter for idle sleep.
+- While Claude waits for your answer to a question (`"status":"waiting"`), the Mac can sleep. Claude does no work then, and the session continues after the Mac wakes.
 - Claude's session file is internal to Claude Code. If an update changes it, Claude sessions get no sleep prevention, and their resume label stays at the launch command.
 - Codex runs a new hook only after you trust it in the Codex TUI.
 - `-i` prevents idle sleep only. Closing the lid or choosing Sleep still sleeps the Mac.
