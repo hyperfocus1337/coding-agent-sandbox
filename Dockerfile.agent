@@ -31,6 +31,12 @@ RUN curl -sSL https://aka.ms/apm-unix | APM_INSTALL_DIR="$HOME/.local/bin" sh
 # https://github.com/can1357/oh-my-pi
 RUN curl -fsSL https://omp.sh/install | sh -s -- --binary
 
+# Install herdr-core (hc) to ~/.local/bin, so an agent can start terminals in the container
+# and a host Herdr can add the container as a machine. The script checks the sha256 of the
+# download and starts no core. Settings: config/herdr-core/config.toml.
+# https://releases.herdr.dev/core/install.sh
+RUN curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+
 # The fish update function, in the fish system path, as config.fish in
 # Dockerfile.base. It calls the tools of every layer, so it goes in this top
 # layer, where a change to it rebuilds only this layer.

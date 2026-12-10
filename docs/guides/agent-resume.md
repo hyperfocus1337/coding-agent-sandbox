@@ -38,9 +38,9 @@ After a stop, ⌘⇧T runs the command in a container that is down, and `cas` as
 
 ## Security
 
-The image has no `hc`, and the container has no access to the Herdr socket of the host, so only `exec.sh` on the host sets the label. `reopen-tab` runs only a label that starts with `cas resume `.
+The image has `hc` (herdr-core), but the container has no access to the Herdr socket of the host, so only `exec.sh` on the host sets the label. `reopen-tab` runs only a label that starts with `cas resume `.
 
-A host Herdr that adds the container as a machine (`hc machine add --via 'docker exec -i -u user <container> sh -c' --install`) installs `hc` in the container and starts a core there. Checked with `hc` 0.1.23 on 2026-12-10, a process in the container then has this access to the host core:
+A host Herdr that adds the container as a machine (`hc machine add --via 'docker exec -i -u user <container> sh -c'`) starts a core in the container and connects to it. Checked with `hc` 0.1.23 on 2026-12-10, a process in the container then has this access to the host core:
 
 | Host terminal                                  | `get`, `read`, `send`, `wait` | `label` and other commands |
 | ---------------------------------------------- | ----------------------------- | -------------------------- |
