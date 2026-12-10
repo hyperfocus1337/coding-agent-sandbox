@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# Node.js runtime + all npm-global packages on top of the base devcontainer image.
-# Node/pnpm/yarn move here out of the base image; every `pnpm add -g` (JS dev
-# tooling and the npm-based AI CLIs) lives here so all node package installs are in
+# Node.js runtime + all node packages on top of the base devcontainer image.
+# Node/pnpm/yarn move here out of the base image; the JS dev tooling (npm: tools of mise) and
+# every `pnpm add -g` (the npm-based AI CLIs) live here so all node package installs are in
 # one layer. Script/curl-based AI installers stay in Dockerfile.agent (top layer).
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-base:latest
 FROM ${BASE_IMAGE}
@@ -35,82 +35,28 @@ ENV pnpm_config_store_dir="/home/$USERNAME/.local/share/pnpm/store"
 # Create the store as $USERNAME, so the build cache mounts below do not leave it root-owned.
 RUN mkdir -p "$pnpm_config_store_dir"
 
-# ----- npm-global JS dev tooling -----
+# ----- JS dev tooling -----
 
-# TypeScript (tsc compiler)
-# https://www.typescriptlang.org/download/
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g typescript
-
-# typescript-language-server: the LSP server behind the typescript-lsp plugin
-# and any editor client. It ships no tsserver and resolves one from the
-# workspace, else from the global typescript package installed just above.
-# https://github.com/typescript-language-server/typescript-language-server
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g typescript-language-server
-
-# Prettier code formatter
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g prettier
-
-# Markdownlint CLI v2
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g markdownlint-cli2
-
-# ESLint (JavaScript/TypeScript linter)
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g eslint
-
-# Oxlint (fast Rust-based JS/TS linter)
-# https://oxc.rs/docs/guide/usage/linter.html
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g oxlint
-
-# Biome (JS/TS/JSON linter + formatter)
-# https://biomejs.dev/guides/getting-started/
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g @biomejs/biome
-
-# ----- dead-code and unused-dependency finders -----
-
-# Knip: finds unused files, exports and dependencies in JS/TS projects
-# https://knip.dev/overview/getting-started
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g knip
-
-# depcheck: finds unused and missing dependencies in package.json
-# https://github.com/depcheck/depcheck
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g depcheck
-
-# ts-prune: finds unused TypeScript exports from tsconfig.json (requires Node >= 22.18)
-# https://github.com/nadeesha/ts-prune
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g ts-prune
+# The JS developer CLIs (TypeScript, typescript-language-server, Prettier, markdownlint-cli2,
+# ESLint, Oxlint, Biome, knip, depcheck, ts-prune, neonctl, cf, chrome-devtools-mcp) via mise's
+# npm backend, each in its own folder under MISE_DATA_DIR. Versions and the reason for each tool
+# are in the mise.toml baked into the base image.
+RUN mise install npm:typescript npm:typescript-language-server npm:prettier npm:markdownlint-cli2 npm:eslint npm:oxlint npm:@biomejs/biome npm:knip npm:depcheck npm:ts-prune npm:neonctl npm:cf npm:chrome-devtools-mcp
 
 # Mermaid CLI (mmdc): render .mmd diagrams to SVG/PNG/PDF via a headless browser (puppeteer).
 # PUPPETEER_SKIP_DOWNLOAD stops puppeteer's postinstall from fetching its own Chromium (which
 # grabbed an arch-wrong amd64 build on arm64 and failed to launch); instead we point it at the
-# distro chromium apt-installed in Dockerfile.tooling, which ships a SUID sandbox so mmdc runs
-# headless as the non-root user with no --no-sandbox flag. The env is also picked up by ad-hoc
-# `pnpm dlx @mermaid-js/mermaid-cli` runs. /usr/bin/chromium is provided by the tooling layer above.
+# distro chromium apt-installed in Dockerfile.tooling, which runs headless as the non-root user
+# with no --no-sandbox flag through the SUID sandbox of the chromium-sandbox package. The env is
+# also picked up by ad-hoc `pnpm dlx @mermaid-js/mermaid-cli` runs.
+# shortcut: on pnpm and unpinned, not a pinned npm: tool of mise, because mise refuses the
+# dependency chromium-bidi@157.0.8090-0 of 12.2.0: that version has no trusted publisher and an
+# earlier one had. Move it to mise.toml when a mermaid-cli release installs with mise.
 # https://github.com/mermaid-js/mermaid-cli
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     pnpm add -g @mermaid-js/mermaid-cli
-
-# Neon CLI (neonctl): manage Neon serverless Postgres projects/branches.
-# https://neon.com/docs/reference/neon-cli
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g neonctl
-
-# Cloudflare CLI (cf, also installed as `cloudflare`): the Cloudflare API and Workers projects.
-# https://developers.cloudflare.com/cf/get-started/
-# pnpm skips dependency build scripts unless allowed; the skipped workerd postinstall fails the
-# install with ERR_PNPM_IGNORED_BUILDS.
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g --allow-build=workerd cf
 
 # ----- npm-based AI CLIs -----
 # The npm-installed agent CLIs live here with the rest of the node packages. The
@@ -174,8 +120,3 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 # https://www.npmjs.com/package/pi-acp
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     pnpm add -g pi-acp
-
-# Chrome DevTools MCP server/CLI
-# https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/cli.md
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g chrome-devtools-mcp@1.15.0
