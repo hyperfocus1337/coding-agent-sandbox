@@ -6,6 +6,7 @@ The Python files use standard library `unittest`. These checks need no Docker, r
 python3 scripts/test/agent-usage.py
 python3 scripts/test/backup.py
 python3 scripts/test/confirm-kill.py
+python3 scripts/test/entrypoint.py
 python3 scripts/test/exec.py
 python3 scripts/test/projects.py
 python3 scripts/test/transcript.py
@@ -16,6 +17,7 @@ python3 scripts/test/transcript.py
 | `agent-usage.py`  | `../container/agent-usage.py`  |
 | `backup.py`       | `../container/backup.sh`       |
 | `confirm-kill.py` | `../container/confirm-kill.sh` |
+| `entrypoint.py`   | `../image/entrypoint.sh`       |
 | `exec.py`         | `../agents/exec.sh`            |
 | `projects.py`     | `../projects/*.sh`             |
 | `transcript.py`   | `../agents/transcript.py`      |
