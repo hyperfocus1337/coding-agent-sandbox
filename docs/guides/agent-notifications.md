@@ -1,4 +1,4 @@
-# Desktop notifications and Herdr status from agents in the container
+# Desktop notifications from agents in the container
 
 [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh), which starts every agent recipe, passes the host `TERM_PROGRAM` into the container:
 
@@ -24,7 +24,7 @@ Two details:
 
 - We pass `TERM_PROGRAM` but not `TERM`. The container does not have the `xterm-ghostty` terminal definition installed, so setting `TERM` to it would garble Claude's interface.
 - We write `-e TERM_PROGRAM` with no value. Docker then copies whatever the host has, or leaves it unset if the host has nothing. A host terminal that does not set `TERM_PROGRAM=ghostty` gets no Claude notification.
-- Herdr sets `TERM_PROGRAM=ghostty` in its terminals, so Claude also sends the sequence there. But Herdr shows no OSC 777 or OSC 9 notification, so in Herdr the [agent status](#agent-status-in-herdr) takes its place.
+- Herdr sets `TERM_PROGRAM=ghostty` in its terminals, so Claude also sends the sequence there. But Herdr shows no OSC 777 or OSC 9 notification, so in Herdr the [agent status](herdr.md#agent-status) takes its place.
 
 ## Pi
 
@@ -48,24 +48,3 @@ Two differences from Claude:
 
 - The extension does not check `TERM_PROGRAM`. It writes the sequence in every terminal. Terminals that do not know OSC 777 drop it, so there is nothing to see and nothing to clean up. `just pi` still passes `TERM_PROGRAM`, because Pi reads it to decide about images, true color and hyperlinks.
 - Do not also put a copy of `notify.ts` in `~/.pi/agent/extensions/`. Pi would load both copies and send two notifications per turn.
-
-## Agent status in Herdr
-
-Herdr shows a status for each agent: `working`, `blocked`, `done` or `idle`. The `jump-attention` and `compact-agents` mods of the chezmoi repository use it. Herdr gets the status only from the program in the terminal, which reports it with the OSC 7501 sequence:
-
-```text
-ESC ] 7501 ; state=blocked:app=claude ESC \
-```
-
-The agents send this sequence themselves, so the sandbox adds nothing for it. Claude, Pi and Oh My Pi first send the query `ESC ] 7501 ; ? ESC \` and report only when the terminal replies. The report and the reply go through `docker exec -it` like other terminal output, so an agent in the container gets the same status in Herdr as an agent on the host.
-
-| Agent    | Version | Seen in Herdr on 2026-12-10                                |
-| -------- | ------- | ---------------------------------------------------------- |
-| Claude   | 2.1.341 | `blocked` at a question prompt                             |
-| Codex    | 0.174.0 | `idle`, `working`, `done`, and `blocked` at a start prompt |
-| Pi       | 1.8.0   | `idle`, `working`, `done`                                  |
-| Oh My Pi | 19.4.6  | `idle`, `working`, `done`                                  |
-
-Herdr removes the status when the agent ends and the shell comes back to the foreground. In the Agents panel, `done` has the same gray circle as `idle`. At a start prompt, Codex reports `blocked` only in the `records` of `hc get`, and its `status` stays `null`.
-
-Herdr posts a toast when an agent turns `blocked` or `done`, but only inside its window. For a macOS banner while you work in another app, the chezmoi repository has the `agent-notify` Herdr mod (`~/.config/herdr-app/mods/agent-notify/`).

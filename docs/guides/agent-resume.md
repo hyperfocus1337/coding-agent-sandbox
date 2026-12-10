@@ -40,11 +40,4 @@ After a stop, ⌘⇧T runs the command in a container that is down, and `cas` as
 
 The image has `hc` (herdr-core), but the container has no access to the Herdr socket of the host, so only `exec.sh` on the host sets the label. `reopen-tab` runs only a label that starts with `cas resume `.
 
-A host Herdr that adds the container as a machine (`hc machine add --via 'docker exec -i -u user <container> sh -c'`) starts a core in the container and connects to it. Checked with `hc` 0.1.23 on 2026-12-10, a process in the container then has this access to the host core:
-
-| Host terminal                                  | `get`, `read`, `send`, `wait` | `label` and other commands |
-| ---------------------------------------------- | ----------------------------- | -------------------------- |
-| Started a terminal in the container (a parent) | Allowed                       | Denied                     |
-| Other terminals                                | Denied                        | Denied                     |
-
-So the label stays safe, but an agent in the container can read the screen of a parent terminal and type into it. A parent keeps this access after its container terminal ends. A terminal started with `hc run --on <machine> --no-parent` gives its host terminal no parent role, so the container cannot reach that host terminal. Use `--no-parent`, or start container terminals only from a host terminal that you accept this access for.
+A host Herdr that adds the container as a machine also gives the container no `label` access, but it can give the container access to a host terminal. See [Herdr: Security](herdr.md#security).
