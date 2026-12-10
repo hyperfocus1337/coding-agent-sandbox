@@ -171,13 +171,15 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
 # Chromium: the distro browser puppeteer-based tools (mermaid-cli in Dockerfile.node,
 # chrome-devtools-mcp in Dockerfile.node) drive headlessly. Installed via apt so it is
 # arch-correct (puppeteer's own download previously grabbed an amd64 binary on arm64 and
-# crashed with "Dynamic loader not found: /lib64/ld-linux-x86-64.so.2"). The Debian package
-# ships a SUID chrome-sandbox, so it runs headless as the non-root user WITHOUT --no-sandbox.
+# crashed with "Dynamic loader not found: /lib64/ld-linux-x86-64.so.2"). chromium-sandbox
+# ships the SUID chrome-sandbox, so it runs headless as the non-root user WITHOUT --no-sandbox.
+# chromium only recommends that package, so --no-install-recommends needs it named: without it
+# Chromium stops with "No usable sandbox!", because the container cannot make user namespaces.
 # PUPPETEER_EXECUTABLE_PATH points tools here; see Dockerfile.node. fonts-liberation covers
 # common diagram/page text so rendered output is not tofu boxes.
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends chromium fonts-liberation
+    apt-get update && apt-get install -y --no-install-recommends chromium chromium-sandbox fonts-liberation
 
 # OpenTofu from the official apt repository (Debian/Ubuntu install method).
 # https://opentofu.org/docs/intro/install/deb/
