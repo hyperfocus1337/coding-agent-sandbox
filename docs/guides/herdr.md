@@ -20,7 +20,7 @@ The host Herdr then starts a core in the container and connects to it. Three mou
 
 Without the state volume, a recreated container gets a new identity, and the host Herdr refuses it with "a different core answers there". With the volume, the machine reconnected within 5 seconds in a test. The volume is external, so `just init-volumes` must create it before you recreate a container that was made without it.
 
-Without the fixed machine id, the core of a container from a newer image logs "this disk came from another machine: a new identity, its terminals forgotten", and the host Herdr refuses it in the same way. This occurred on 2026-12-10 after an image update. To repair it, run `hc machine rm sandbox` and add the machine again.
+Without the fixed machine id, the core of a container from a newer image logs "this disk came from another machine: a new identity, its terminals forgotten", and the host Herdr refuses it in the same way. This occurred on 2026-12-10 after an image update. With the fixed id, the machine stayed `connected` with the same core id through the next image update on the same day. To repair a refused core, run `hc machine rm sandbox` and add the machine again.
 
 ## Environment of the terminals
 
@@ -87,7 +87,6 @@ Herdr posts a toast when an agent turns `blocked` or `done`, but only inside its
 
 Postponed on 2026-12-10. Remove a row when its check passes, and record a failure in the section that it belongs to.
 
-| Open check                                                                  | How to check                                                                                                                                                                                                                                           |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The machine reconnects after a real image update, with the fixed machine id | After Watchtower recreates the container from a new build, `hc machine ls` shows `connected`, and `default/core.log` in the state volume has no "this disk came from another machine" line. A recreate on the same image kept the machine `connected`. |
-| The container core after an update of `hc` on the host                      | Run `hc update` on the host, then `hc machine ls`. If the versions differ, try `hc machine update sandbox`. The image has the `hc` version of its build day.                                                                                           |
+| Open check                                             | How to check                                                                                                                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The container core after an update of `hc` on the host | Run `hc update` on the host, then `hc machine ls`. If the versions differ, try `hc machine update sandbox`. The image has the `hc` version of its build day. |
