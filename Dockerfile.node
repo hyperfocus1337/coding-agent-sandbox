@@ -37,11 +37,11 @@ RUN mkdir -p "$pnpm_config_store_dir"
 
 # ----- JS dev tooling -----
 
-# The JS developer CLIs (TypeScript, typescript-language-server, Prettier, markdownlint-cli2,
+# The JS developer CLIs (TypeScript, Prettier, markdownlint-cli2,
 # ESLint, Oxlint, Biome, knip, depcheck, ts-prune, neonctl, cf, chrome-devtools-mcp) via mise's
 # npm backend, each in its own folder under MISE_DATA_DIR. Versions and the reason for each tool
 # are in the mise.toml baked into the base image.
-RUN mise install npm:typescript npm:typescript-language-server npm:prettier npm:markdownlint-cli2 npm:eslint npm:oxlint npm:@biomejs/biome npm:knip npm:depcheck npm:ts-prune npm:neonctl npm:cf npm:chrome-devtools-mcp
+RUN mise install npm:typescript npm:prettier npm:markdownlint-cli2 npm:eslint npm:oxlint npm:@biomejs/biome npm:knip npm:depcheck npm:ts-prune npm:neonctl npm:cf npm:chrome-devtools-mcp
 
 # Mermaid CLI (mmdc): render .mmd diagrams to SVG/PNG/PDF via a headless browser (puppeteer).
 # PUPPETEER_SKIP_DOWNLOAD stops puppeteer's postinstall from fetching its own Chromium (which

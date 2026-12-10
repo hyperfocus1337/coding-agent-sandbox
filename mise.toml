@@ -31,10 +31,9 @@ uv = "0.13.13"
 # its built-in installer, which does not run the build scripts of dependencies. A tool that
 # needs one gets allow_builds = ["<package>"].
 # @mermaid-js/mermaid-cli is not here and stays on pnpm: see Dockerfile.node.
+# No typescript-language-server here: the typescript6-lsp mod of coding-agent-config installs its
+# own copy, with a typescript 6, because typescript 7 has no tsserver.js.
 "npm:typescript" = "7.0.2"
-# The LSP server behind the typescript-lsp plugin and any editor client. It ships no tsserver
-# and needs a typescript 6 or older in the workspace: typescript 7 has no tsserver.js.
-"npm:typescript-language-server" = "6.1.0"
 "npm:prettier" = "3.10.2"
 "npm:markdownlint-cli2" = "0.24.2"
 "npm:eslint" = "10.16.0"
