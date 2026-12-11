@@ -99,6 +99,7 @@ How-to and reference guides for building, configuring, and running the sandbox.
 | [sudo-password.md](docs/guides/sudo-password.md)                   | Enabling `sudo` for ad-hoc package installs by setting a password at runtime                                    |
 | [watchtower.md](docs/guides/watchtower.md)                         | Auto-updating containers from GHCR with Watchtower                                                              |
 | [docker.md](docs/guides/docker.md)                                 | Running Docker in the sandbox through the privileged `docker:dind` sidecar, and its limits                      |
+| [docker-sandboxes.md](docs/guides/docker-sandboxes.md)             | Experiment: running the agent image as a Docker Sandboxes (`sbx`) template, and what it costs                   |
 | [sharing-claude-history.md](docs/guides/sharing-claude-history.md) | Migrating Claude Code conversation history across machines or Docker volumes                                    |
 | [nvim.md](docs/guides/nvim.md)                                     | Minimal Neovim setup for editing in-container, with yank landing on the host clipboard                          |
 | [agent-notifications.md](docs/guides/agent-notifications.md)       | Desktop notifications from Claude and Pi in the container                                                       |

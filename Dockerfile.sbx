@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+# Experiment, next to the devcontainer: run the devcontainer-agent image as a Docker Sandboxes
+# (sbx) template. The compose setup does not use this image. See docs/guides/docker-sandboxes.md.
+#
+# sbx expects a user named agent with UID 1000, passwordless sudo, the proxy variables kept across
+# sudo, and a real /home/agent directory: sbx refuses to start when /home/agent is a symlink. The
+# layers below create user with UID 1000 and bake /home/user paths into ENV (PATH,
+# UV_TOOL_BIN_DIR, the pnpm store). So this layer renames the account, moves the home to
+# /home/agent and links /home/user to it.
+#
+# The move copies the home into this layer. ~/.cache (3.5 GB of mise, uv and pnpm download
+# caches) stays behind, so the layer adds about 1.3 GB.
+
+ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent:latest
+FROM ${BASE_IMAGE}
+
+USER root
+
+# Passwordless sudo removes the password guard of the devcontainer (docs/guides/sudo-password.md).
+# In sbx the microVM is the isolation boundary, and the sandbox proxy needs the proxy variables
+# in root commands such as `sudo apt-get install`.
+RUN usermod --login agent --home /home/agent user && \
+    groupmod --new-name agent user && \
+    install -d -o agent -g agent -m 700 /home/agent /home/agent/.cache && \
+    find /home/user -mindepth 1 -maxdepth 1 ! -name .cache -exec mv -t /home/agent {} + && \
+    rm -rf /home/user && \
+    ln -s /home/agent /home/user && \
+    printf '%s\n' \
+        'agent ALL=(ALL) NOPASSWD:ALL' \
+        'Defaults env_keep += "HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy"' \
+        > /etc/sudoers.d/agent && \
+    chmod 440 /etc/sudoers.d/agent && \
+    visudo --check --file=/etc/sudoers.d/agent
+
+USER agent

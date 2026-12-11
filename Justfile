@@ -29,6 +29,9 @@ IMAGE_TOOLING := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-tooli
 IMAGE_PYTHON := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python"
 # Adds script-based AI agent installers + agent config (Claude Code, Tessl, apm) on top of python. This is the image the devcontainer runs.
 IMAGE_AGENT := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent"
+# Experiment: the agent image with the Docker Sandboxes (sbx) adapter of Dockerfile.sbx. Local
+# only, not published. See docs/guides/docker-sandboxes.md.
+IMAGE_SBX := "coding-agent-sandbox/devcontainer-sbx:local"
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Default
@@ -591,6 +594,28 @@ build-agent:
         --tag "{{ IMAGE_AGENT }}:latest" \
         --file Dockerfile.agent \
         .
+
+# sbx template load reads a tar file. A named pipe streams the image into it, so no 17 GB tar
+# lands on disk. docker image save refuses a pipe as -o, but writes to one on stdout.
+# Experiment: build the sbx adapter on {{ IMAGE_AGENT }}:latest and load it into Docker Sandboxes.
+[group('build')]
+build-sbx:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    docker build \
+        --build-arg BASE_IMAGE="{{ IMAGE_AGENT }}:latest" \
+        --tag "{{ IMAGE_SBX }}" \
+        --file Dockerfile.sbx \
+        .
+    fifo="$(mktemp -u)"
+    mkfifo "$fifo"
+    docker image save "{{ IMAGE_SBX }}" > "$fifo" &
+    writer=$!
+    # When sbx fails before it opens the pipe, the writer stays blocked in its open of the pipe.
+    trap 'kill "$writer" 2>/dev/null || true; rm -f "$fifo"' EXIT
+    sbx template load "$fifo"
+    wait "$writer"
+    echo "Run: sbx run --pull never -t {{ IMAGE_SBX }} claude <project-dir>"
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Mise (tool versions in mise.toml)
