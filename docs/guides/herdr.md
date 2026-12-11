@@ -7,14 +7,14 @@ The agent image has herdr-core (`hc`). With it, an agent can start terminals in 
 Run this on the host:
 
 ```sh
-hc machine add --via 'docker exec -i -u user coding-agent-sandbox-devcontainer sh -c'
+hc machine add --via 'docker exec -i -u agent coding-agent-sandbox-devcontainer sh -c'
 ```
 
 The host Herdr then starts a core in the container and connects to it. Three mounts of [`.devcontainer/docker-compose.yml`](../../.devcontainer/docker-compose.yml) keep the core usable:
 
 | Mount                             | Source                                                      | Purpose                                                                                                            |
 | --------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `~/.config/herdr-core`, read-only | [`config/herdr-core/`](../../config/herdr-core/config.toml) | New terminals and recovery start fish, as `just cd` does. The login shell of `user` is bash.                       |
+| `~/.config/herdr-core`, read-only | [`config/herdr-core/`](../../config/herdr-core/config.toml) | New terminals and recovery start fish, as `just cd` does. The login shell of `agent` is bash.                      |
 | `~/.local/state/herdr-core`       | Volume `coding-agent-sandbox-herdr-core-state`              | Keeps the identity of the core in `default/core.json`, so the machine reconnects after the container is recreated. |
 | `/etc/machine-id`, read-only      | [`config/machine-id`](../../config/machine-id)              | Keeps the machine id that the core compares with the one in `core.json`. Each image build makes a new id.          |
 

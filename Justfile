@@ -134,8 +134,8 @@ up-dev:
 # Shell access
 # ──────────────────────────────────────────────────────────────────────────────
 
-# -u user: the container runs `user: root` so entrypoint.sh can seed the sudo
-# password, but exec sessions must land as user (docker exec defaults to root).
+# -u agent: the container runs `user: root` so entrypoint.sh can seed the sudo
+# password, but exec sessions must land as agent (docker exec defaults to root).
 #
 # -e COLORTERM copies the host value (truecolor in Ghostty and Herdr). Without it the
 # container has TERM=xterm and 8 colors, so a Claude started here maps its theme to ANSI
@@ -148,7 +148,7 @@ up-dev:
 [group('access')]
 [no-exit-message]
 cd PROJECT_NAME=".":
-    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && docker exec -it -u user -e COLORTERM -w "/workspaces/$p" {{ CONTAINER }} fish
+    @p="$(just resolve-project '{{ PROJECT_NAME }}')" && docker exec -it -u agent -e COLORTERM -w "/workspaces/$p" {{ CONTAINER }} fish
 
 # The script is passed as the bash -c argument, so it needs no mount of this repo inside
 # the container and keeps stdin free for the tools it runs. The report names accounts
@@ -156,7 +156,7 @@ cd PROJECT_NAME=".":
 # Write a Markdown overview of the access glab, gh, aws, az, oci and SSH have in the container.
 [group('access')]
 access-overview:
-    @mkdir -p docs/host && docker exec -u user {{ CONTAINER }} bash -c "$(cat scripts/container/access-overview.sh)" > docs/host/access-overview.md && echo "wrote docs/host/access-overview.md"
+    @mkdir -p docs/host && docker exec -u agent {{ CONTAINER }} bash -c "$(cat scripts/container/access-overview.sh)" > docs/host/access-overview.md && echo "wrote docs/host/access-overview.md"
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Agent sessions
@@ -307,7 +307,7 @@ stats *ARGS:
 # container. watch runs in the container, since macOS has none. -x runs python3 without
 # a shell, so the script text is not parsed again. -t hides the title, which would print
 # that whole script. Ctrl-C stops it.
-# It runs as root, not as user: PSS comes from /proc/<pid>/smaps_rollup, which only the
+# It runs as root, not as agent: PSS comes from /proc/<pid>/smaps_rollup, which only the
 # owner can read, and PID 1 is root's. The monitor writes no files, so root is safe.
 # Show the CPU and memory of the agents, the devcontainer, and the Docker VM, live.
 [group('monitor')]
@@ -335,7 +335,7 @@ ps:
 # Open htop in the devcontainer (F5 toggles the process tree).
 [group('monitor')]
 top:
-    @docker exec -it -u user {{ CONTAINER }} htop
+    @docker exec -it -u agent {{ CONTAINER }} htop
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Setup (fresh machine, after a rebuild)
@@ -356,7 +356,7 @@ init-volumes:
         fi
     done
 
-# Chown all named-volume mount targets back to user:user (fresh volumes are root-owned).
+# Chown all named-volume mount targets back to agent:agent (fresh volumes are root-owned).
 [group('setup')]
 fix-volume-permissions:
     bash scripts/container/fix-volume-permissions.sh
@@ -366,7 +366,7 @@ fix-volume-permissions:
 # Install agent extensions (Claude plugins/skills/MCP servers) in the running devcontainer.
 [group('setup')]
 install-extensions:
-    docker exec -it -u user {{ CONTAINER }} bash -lc "cd ~/repositories/coding-agent-config && ./extensions/install.sh"
+    docker exec -it -u agent {{ CONTAINER }} bash -lc "cd ~/repositories/coding-agent-config && ./extensions/install.sh"
 
 # Update Pi, Oh My Pi, Claude Code, and Codex locally and, from the host, in the devcontainer.
 [group('setup')]
@@ -379,7 +379,7 @@ update-agents:
     fi
     bash scripts/agents/update.sh || status=1
     if [[ "${DEVCONTAINER:-}" != true ]]; then
-        docker exec -e UPDATE_AGENTS_COLOR -u user {{ CONTAINER }} bash {{ SANDBOX_DIR }}/scripts/agents/update.sh || status=1
+        docker exec -e UPDATE_AGENTS_COLOR -u agent {{ CONTAINER }} bash {{ SANDBOX_DIR }}/scripts/agents/update.sh || status=1
     fi
     exit "$status"
 
@@ -388,7 +388,7 @@ update-agents:
 # Bump the mise.toml pins and update the agents, in the devcontainer (rebuild afterwards).
 [group('setup')]
 update:
-    @if [ "${DEVCONTAINER:-}" = true ]; then just bump && just update-agents; else docker exec -it -u user -w {{ SANDBOX_DIR }} {{ CONTAINER }} just update; fi
+    @if [ "${DEVCONTAINER:-}" = true ]; then just bump && just update-agents; else docker exec -it -u agent -w {{ SANDBOX_DIR }} {{ CONTAINER }} just update; fi
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Backup (the named config volumes)
@@ -639,7 +639,7 @@ outdated:
 [group('mise')]
 [no-exit-message]
 bump *ARGS:
-    @if [ "${DEVCONTAINER:-}" = true ]; then set -x; mise upgrade --bump --local {{ ARGS }}; else docker exec -i $([ -t 0 ] && echo -t) -u user -w {{ SANDBOX_DIR }} {{ CONTAINER }} just bump {{ ARGS }}; fi
+    @if [ "${DEVCONTAINER:-}" = true ]; then set -x; mise upgrade --bump --local {{ ARGS }}; else docker exec -i $([ -t 0 ] && echo -t) -u agent -w {{ SANDBOX_DIR }} {{ CONTAINER }} just bump {{ ARGS }}; fi
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Registry

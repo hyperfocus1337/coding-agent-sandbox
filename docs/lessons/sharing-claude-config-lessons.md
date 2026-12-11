@@ -5,7 +5,7 @@
 Bind-mounting the host `~/.claude` directory into a devcontainer:
 
 ```json
-"source=${localEnv:HOME}/.claude,target=/home/user/.claude,type=bind"
+"source=${localEnv:HOME}/.claude,target=/home/agent/.claude,type=bind"
 ```
 
 The intent was to share Claude settings, MCP server configs, and installed plugins between the host machine and the container without duplication.
@@ -24,7 +24,7 @@ Plugin entries reference Node.js, npx, or npm binaries via their host paths. The
 
 ### 3. Filesystem UID/GID Mismatches
 
-The bind mount shares ownership from the host. If the container user (`node`, uid 1000) differs from the host user's uid, Claude config files may be read-only or cause permission errors when Claude tries to write session state or update settings.
+The bind mount shares ownership from the host. If the container user (`agent`, uid 1000) differs from the host user's uid, Claude config files may be read-only or cause permission errors when Claude tries to write session state or update settings.
 
 ### 4. Config Is Tightly Coupled to the Environment
 

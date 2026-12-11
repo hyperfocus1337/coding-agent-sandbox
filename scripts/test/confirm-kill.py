@@ -79,7 +79,7 @@ class GuardTests(unittest.TestCase):
         result = self.run_guard(answer="n\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("  coding-agent-config: pi\n  chezmoi: claude\n", result.stderr)
-        self.assertEqual(self.calls()[-1][:4], ["exec", "-u", "user", "sandbox"])
+        self.assertEqual(self.calls()[-1][:4], ["exec", "-u", "agent", "sandbox"])
 
     def test_yes_lets_the_kill_go_on(self):
         self.assertEqual(self.run_guard(answer="y\n").returncode, 0)

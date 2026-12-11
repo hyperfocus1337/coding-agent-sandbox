@@ -37,7 +37,7 @@ tilde="~"
 
 # Both empty when the container is down. find prints the mounts that exist, and fails
 # on a missing groups or projects dir, which is not an error here.
-in_container="$(docker exec -u user -w /workspaces "$container" \
+in_container="$(docker exec -u agent -w /workspaces "$container" \
   find groups projects -mindepth 1 -maxdepth 1 2>/dev/null || true)"
 paths="$(bash "$(dirname "${BASH_SOURCE[0]}")/list.sh" "$container" --paths 2>/dev/null || true)"
 

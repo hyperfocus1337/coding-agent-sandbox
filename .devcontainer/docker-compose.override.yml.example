@@ -14,12 +14,12 @@ services:
     volumes:
       # Personal state injected at RUNTIME so the published images stay clean.
       # These files are gitignored; ../ is relative to this .devcontainer/ directory.
-      - ../config/.gitconfig:/home/user/.gitconfig:ro
-      - ../config/.ssh/config:/home/user/.ssh/config:ro
+      - ../config/.gitconfig:/home/agent/.gitconfig:ro
+      - ../config/.ssh/config:/home/agent/.ssh/config:ro
       # SSH private keys (mount whichever you use; keys never enter the image).
-      - ${HOME}/.ssh/your-key:/home/user/.ssh/your-key:ro
-      # Sudo password seed (one-line file). Mounted into /root (mode 0700) so node/the
-      # agent cannot read the plaintext; entrypoint.sh applies it to node as root at
+      - ${HOME}/.ssh/your-key:/home/agent/.ssh/your-key:ro
+      # Sudo password seed (one-line file). Mounted into /root (mode 0700) so the account
+      # agent cannot read the plaintext; entrypoint.sh applies it to agent as root at
       # startup. Create it first: printf '%s\n' 'your-dev-secret' > config/.sudo-password
       - ../config/.sudo-password:/root/.sudo-password:ro
       # Pasted screenshots (macOS). The terminal saves a pasted image in the per-user
@@ -33,7 +33,7 @@ services:
       # Agent change logs. The track-session-changes hook of coding-agent-config
       # writes the files each session changed here, for the host to read. Create
       # the host dir first: mkdir -p ~/.local/state/agent-changes/containers/coding-agent-sandbox-devcontainer
-      - ${HOME}/.local/state/agent-changes/containers/coding-agent-sandbox-devcontainer:/home/user/.local/state/agent-changes
+      - ${HOME}/.local/state/agent-changes/containers/coding-agent-sandbox-devcontainer:/home/agent/.local/state/agent-changes
 
       # Groups and projects to edit from inside the container.
       - ${HOME}/Repositories/your-org:/workspaces/groups/your-org:delegated

@@ -23,7 +23,7 @@ usage="usage: sessions.sh <container> <resume-command>"
 container="${1?$usage}"
 resume="${2?$usage}"
 
-sessions="$(docker exec -u user "$container" claude agents --json 2>/dev/null)" || {
+sessions="$(docker exec -u agent "$container" claude agents --json 2>/dev/null)" || {
   echo "sessions: could not list the Claude sessions in $container" >&2
   exit 1
 }
@@ -40,7 +40,7 @@ sessions="$(docker exec -u user "$container" claude agents --json 2>/dev/null)" 
 #
 # Prints nothing for a session that has no prompt yet, or when the file cannot be read.
 first_prompt() {
-  docker exec -u user "$container" sh -c "grep -m1 -F $1 ~/.claude/history.jsonl 2>/dev/null" |
+  docker exec -u agent "$container" sh -c "grep -m1 -F $1 ~/.claude/history.jsonl 2>/dev/null" |
     jq -r '.display | split("\n")[0] // empty' | cut -c1-50
 }
 
@@ -51,7 +51,7 @@ first_prompt() {
 #
 # Prints nothing for a session without a title yet, or when the transcript cannot be read.
 title() {
-  docker exec -u user "$container" sh -c \
+  docker exec -u agent "$container" sh -c \
     "grep -hE '\"type\":\"(custom-title|ai-title)\"' ~/.claude/projects/*/$1.jsonl 2>/dev/null" |
     jq -rs '(map(.customTitle // empty) | last) // (map(.aiTitle // empty) | last) // empty' |
     cut -c1-50

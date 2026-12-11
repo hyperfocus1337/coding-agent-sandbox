@@ -8,8 +8,8 @@ FROM debian:trixie-slim
 ARG TZ
 ENV TZ="$TZ"
 
-# Username for the non-root user
-ARG USERNAME=user
+# Username for the non-root user. Docker Sandboxes (sbx) needs this name: see Dockerfile.sbx.
+ARG USERNAME=agent
 ARG USER_UID=1000
 ARG USER_GID=1000
 
@@ -20,6 +20,10 @@ ARG TARGETARCH
 # ourselves so the uid/gid the devcontainer expects (1000:1000) exists.
 RUN groupadd --gid "$USER_GID" "$USERNAME" \
     && useradd --uid "$USER_UID" --gid "$USER_GID" --create-home --shell /bin/bash "$USERNAME"
+
+# The account had the name user before. Files in the named volumes hold absolute /home/user
+# paths, and an older compose file mounts its volumes there. The link keeps both in use.
+RUN ln -s "/home/$USERNAME" /home/user
 
 # debian:*-slim ships /etc/dpkg/dpkg.cfg.d/docker, which path-excludes /usr/share/man
 # from every apt install. Drop that line so man pages land in the layers below (git's pages
@@ -110,8 +114,8 @@ WORKDIR /workspaces
 # a rogue agent, since the user can neither read the plaintext nor sudo without it.
 RUN usermod -aG sudo "$USERNAME"
 
-# Runtime entrypoint (generic, no personal data). Seeds user's sudo password from a
-# root-only mount if present, then drops to user to run the compose command.
+# Runtime entrypoint (generic, no personal data). Seeds the sudo password of agent from a
+# root-only mount if present, then drops to agent to run the compose command.
 COPY --chmod=0755 scripts/image/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 # No browser runs in the container. xdg-open, glab, gh and Python's webbrowser all call

@@ -4,24 +4,12 @@
 #
 # sbx expects a user named agent with UID 1000, passwordless sudo, the proxy variables kept across
 # sudo, and a real /home/agent directory: sbx refuses to start when /home/agent is a symlink. The
-# layers below create user with UID 1000 and bake /home/user paths into ENV (PATH,
-# UV_TOOL_BIN_DIR, the pnpm store). So this layer renames the account, moves the home to
-# /home/agent and links /home/user to it.
-#
-# The move copies the home into this layer. ~/.cache (3.5 GB of mise, uv and pnpm download
-# caches) stays behind, so the layer adds about 1.3 GB.
+# layers below create that user and that home, so this file adds only the sudo rule.
 
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent:latest
 FROM ${BASE_IMAGE}
 
 USER root
-
-RUN usermod --login agent --home /home/agent user && \
-    groupmod --new-name agent user && \
-    install -d -o agent -g agent -m 700 /home/agent /home/agent/.cache && \
-    find /home/user -mindepth 1 -maxdepth 1 ! -name .cache -exec mv -t /home/agent {} + && \
-    rm -rf /home/user && \
-    ln -s /home/agent /home/user
 
 # Passwordless sudo removes the password guard of the devcontainer (docs/guides/sudo-password.md).
 # In sbx the microVM is the isolation boundary, and the sandbox proxy needs the proxy variables

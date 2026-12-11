@@ -29,7 +29,7 @@ assert "/proc/self/environ" in STEP, (
 )
 
 VALUES = {
-    "EXAMPLE_PLAIN": "/home/user/.example",
+    "EXAMPLE_PLAIN": "/home/agent/.example",
     "EXAMPLE_QUOTES": """it's "a" $HOME `id` & \\ value""",
     "EXAMPLE_LINES": "first\nexport PATH=example\nlast",
     "EXAMPLE_EMPTY": "",

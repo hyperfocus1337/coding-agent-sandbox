@@ -40,9 +40,9 @@ if (($#)); then
   [[ "$built" != "$wanted" ]] || exit 0
 fi
 
-# Runs as user: root in the container cannot read the environ of the processes of user.
+# Runs as agent: root in the container cannot read the environ of the processes of agent.
 # shellcheck disable=SC2016
-sessions="$(docker exec -u user "$container" sh -c '
+sessions="$(docker exec -u agent "$container" sh -c '
 for environ in /proc/[0-9]*/environ; do
     grep -qz "^AGENT_EXEC_ID=" "$environ" 2>/dev/null || continue
     dir="${environ%/environ}"

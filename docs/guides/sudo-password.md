@@ -1,8 +1,8 @@
 # Sudo password for ad-hoc package installs
 
-The base image adds `node` to the `sudo` group but bakes in **no** password, so nothing personal ships in the published images. Instead the password is seeded at **runtime**: `entrypoint.sh` (running as root) reads a mounted file and applies it to `node` before dropping to `node` to run the container.
+The base image adds `agent` to the `sudo` group but bakes in **no** password, so nothing personal ships in the published images. Instead the password is seeded at **runtime**: `entrypoint.sh` (running as root) reads a mounted file and applies it to `agent` before dropping to `agent` to run the container.
 
-This password is the privilege boundary that protects the container from a rogue agent: the agent runs as `node`, and without the password it cannot `sudo` to root. The plaintext is mounted into `/root` (mode `0700`), so `node` — and the agent — can neither read it nor reset `node`'s password.
+This password is the privilege boundary that protects the container from a rogue agent: the agent runs as `agent`, and without the password it cannot `sudo` to root. The plaintext is mounted into `/root` (mode `0700`), so `agent` — and the agent — can neither read it nor reset `agent`'s password.
 
 ## Setting the password
 
@@ -23,7 +23,7 @@ CR/LF is stripped from the file, so a Windows-style `CRLF` save does not change 
 
 ## Checking / skipping
 
-To confirm the password is set: `docker exec -u root -it coding-agent-sandbox-devcontainer passwd -S node` (`P` means set; `NP` / locked means no seed file was mounted). If you never need password `sudo`, omit the mount and run one-off root commands with `docker exec -u root` instead.
+To confirm the password is set: `docker exec -u root -it coding-agent-sandbox-devcontainer passwd -S agent` (`P` means set; `NP` / locked means no seed file was mounted). If you never need password `sudo`, omit the mount and run one-off root commands with `docker exec -u root` instead.
 
 ## GitHub Actions
 

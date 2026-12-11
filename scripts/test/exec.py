@@ -136,7 +136,7 @@ class ExecTests(unittest.TestCase):
         [call] = self.calls()
         self.assertEqual(
             call[:8],
-            ["exec", "-it", "-u", "user", "-e", "TERM_PROGRAM", "-e", "COLORTERM"],
+            ["exec", "-it", "-u", "agent", "-e", "TERM_PROGRAM", "-e", "COLORTERM"],
         )
         self.assertRegex(call[9], r"^AGENT_EXEC_ID=[0-9A-Fa-f-]{36}$")
         self.assertEqual(
@@ -152,7 +152,7 @@ class ExecTests(unittest.TestCase):
         self.assertEqual(wrapper.wait(timeout=10), 129)
         self.assertLess(time.monotonic() - started, 5)
         launch, stop = self.calls()
-        self.assertEqual(stop[:6], ["exec", "-d", "-u", "user", "sandbox", "sh"])
+        self.assertEqual(stop[:6], ["exec", "-d", "-u", "agent", "sandbox", "sh"])
         self.assertEqual(stop[6], "-c")
         self.assertIn("kill -HUP", stop[7])
         self.assertEqual(stop[8:], ["sh", launch[9].removeprefix("AGENT_EXEC_ID=")])
@@ -184,7 +184,7 @@ class ExecTests(unittest.TestCase):
         self.assertEqual(self.labels()[1], f"cas resume claude {self.UUID} p")
         # The probe has the options of the session, but not its mark, which stop() kills
         probe = next(call for call in self.calls() if "-c" in call and "-d" not in call)
-        self.assertEqual(probe[:5], ["exec", "-u", "user", "-e", "EXTRA=1"])
+        self.assertEqual(probe[:5], ["exec", "-u", "agent", "-e", "EXTRA=1"])
         self.assertFalse(any(arg.startswith("AGENT_EXEC_ID=") for arg in probe))
         # A hangup is a closed tab: the label stays for reopen-tab
         wrapper.send_signal(signal.SIGHUP)

@@ -3,7 +3,7 @@
 [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh), which starts every agent recipe, passes the host `TERM_PROGRAM` into the container:
 
 ```text
-docker exec -it -u user -e TERM_PROGRAM ...
+docker exec -it -u agent -e TERM_PROGRAM ...
 ```
 
 That flag is what makes Claude show a desktop notification when it finishes a turn. Pi needs an extension as well; see [Pi](#pi) below. Both send the notification as terminal output, so the host terminal must show OSC 777 notifications, as Ghostty does.

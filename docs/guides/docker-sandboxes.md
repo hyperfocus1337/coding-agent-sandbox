@@ -45,12 +45,12 @@ sbx run --pull never -t coding-agent-sandbox/devcontainer-sbx:local claude \
 
 ## What the adapter changes
 
-`sbx` needs a user `agent` with UID 1000, a real `/home/agent` directory, passwordless sudo, and the proxy variables kept across sudo. `Dockerfile.sbx` adds one layer that does this:
+`sbx` needs a user `agent` with UID 1000, a real `/home/agent` directory, passwordless sudo, and the proxy variables kept across sudo. The agent image has the user and the home, so `Dockerfile.sbx` adds one layer of 116 bytes with the sudo rule:
 
-- It renames `user` to `agent`. The UID stays 1000.
-- It moves the home to `/home/agent` and links `/home/user` to it, so the `/home/user` paths in the image ENV still work. `sbx` refuses to start when `/home/agent` is the symlink.
-- It leaves `~/.cache` (3.5 GB of download caches) out of the move.
 - It gives `agent` passwordless sudo. This removes the guard of [sudo-password.md](sudo-password.md). In `sbx`, the microVM is the isolation boundary.
+- It keeps the proxy variables across sudo, because root commands such as `sudo apt-get install` go through the sandbox proxy.
+
+The agent image links `/home/user` to `/home/agent`, for paths from before the user got the name `agent`. `sbx` accepts this link. It refuses to start only when `/home/agent` is the symlink.
 
 ## Measured cost
 
@@ -58,11 +58,13 @@ Measured on 2026-12-11 with `sbx` 0.56.0, on a Mac with 10 CPUs:
 
 | Step                                   | Cost                                      |
 | -------------------------------------- | ----------------------------------------- |
-| Build of `Dockerfile.sbx`              | 16 s, one layer of 1.36 GB                |
+| Build of `Dockerfile.sbx`              | 9 s, one layer of 116 bytes               |
 | `sbx template load` of the 17 GB image | 5 min                                     |
 | Disk that `sbx` uses for the template  | 32 GB, in addition to the image in Docker |
 | First `sbx create` from the template   | 26 s                                      |
 | Sandbox resources                      | 10 CPUs and 8 GiB of memory, by default   |
+
+The load, disk and create values are from the adapter before the user got the name `agent`. That adapter had one more layer of 1.36 GB.
 
 Repeat the load after each new agent image. The old image stays in the `sbx` image store, also as a `sandbox-kit-assembled` tag after a sandbox used it, and `sbx template prune` without `--all` does not remove tagged images. To get the disk space back, list the unused images, then remove the old ones by name:
 

@@ -145,7 +145,7 @@ watch() {
   while true; do
     sleep 5 &
     wait $!
-    probe="$(docker exec -u user "$@" "$container" sh -c "$probe_script" sh "$id" 2>/dev/null)"
+    probe="$(docker exec -u agent "$@" "$container" sh -c "$probe_script" sh "$id" 2>/dev/null)"
     {
       read -r state
       read -r found
@@ -182,7 +182,7 @@ stop() {
   trap '' HUP TERM
   kill "${client-}" "${watcher-}" 2>/dev/null
   # -d: the cleanup goes on in the container after this host process is gone.
-  docker exec -d -u user "$container" sh -c "$stop_script" sh "$id" >/dev/null 2>&1
+  docker exec -d -u agent "$container" sh -c "$stop_script" sh "$id" >/dev/null 2>&1
   exit "$1"
 }
 
@@ -190,7 +190,7 @@ trap 'stop 129' HUP
 trap 'stop 143' TERM
 watch "$@" &
 watcher=$!
-docker exec -it -u user -e TERM_PROGRAM -e COLORTERM -e "AGENT_EXEC_ID=$id" "$@" "$container" fish -C "$command" 0<&0 &
+docker exec -it -u agent -e TERM_PROGRAM -e COLORTERM -e "AGENT_EXEC_ID=$id" "$@" "$container" fish -C "$command" 0<&0 &
 client=$!
 wait "$client"
 status=$?

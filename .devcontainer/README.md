@@ -134,7 +134,7 @@ The file must exist on disk — `devcontainer.json` references it explicitly, so
   "dockerComposeFile": ["docker-compose.yml", "docker-compose.override.yml"],
   "service": "sandbox",
   "workspaceFolder": "/workspaces/groups/agents/coding-agent-sandbox",
-  "remoteUser": "user",
+  "remoteUser": "agent",
   "forwardPorts": [ … ],
   "portsAttributes": { … },
   "customizations": { "vscode": { … } }

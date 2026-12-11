@@ -84,7 +84,7 @@ KEYS = [
 HEADER = """services:
   sandbox:
     volumes:
-      - ../config/.gitconfig:/home/user/.gitconfig:ro
+      - ../config/.gitconfig:/home/agent/.gitconfig:ro
 """
 
 

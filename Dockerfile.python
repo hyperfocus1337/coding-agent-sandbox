@@ -4,8 +4,8 @@
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-tooling:latest
 FROM ${BASE_IMAGE}
 
-# Base image declares ARG USERNAME=user but does not export it as ENV, so re-declare here.
-ARG USERNAME=user
+# Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.
+ARG USERNAME=agent
 
 # Numeric uid/gid for the pnpm `--mount=type=cache` in the Playwright section — must match
 # the non-root user so pnpm store writes are owned correctly.
@@ -23,7 +23,7 @@ RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install pytho
 ENV UV_TOOL_BIN_DIR="/home/$USERNAME/.local/bin"
 
 # Copy instead of hardlink: the uv cache and the venvs are on different filesystems.
-# Cache: /home/user/.cache/uv on /. Projects: each one is its own virtiofs mount under /workspaces.
+# Cache: /home/agent/.cache/uv on /. Projects: each one is its own virtiofs mount under /workspaces.
 ENV UV_LINK_MODE=copy
 
 # Python CLIs from PyPI via mise's pypi backend, which installs each one with uv into its own

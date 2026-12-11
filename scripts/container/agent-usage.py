@@ -168,7 +168,7 @@ def size(n):
 # name, cwd and status: the index `claude agents` reads. The file stays after the process
 # exits, so procStart, the start time from /proc/<pid>/stat, tells a live session from a
 # reused pid. Codex, Pi and Oh My Pi keep no such index, so their rows have no name.
-CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", "/home/user/.claude"))
+CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", "/home/agent/.claude"))
 
 
 def claude_session(pid, start):

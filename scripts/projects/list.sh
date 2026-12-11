@@ -24,7 +24,7 @@ set -euo pipefail
 
 container="${1?usage: list.sh <container> [--paths]}"
 paths="$(
-  docker exec -i -u user "$container" bash -s <<'EOF'
+  docker exec -i -u agent "$container" bash -s <<'EOF'
 cd /workspaces || exit
 walk() {
     local d

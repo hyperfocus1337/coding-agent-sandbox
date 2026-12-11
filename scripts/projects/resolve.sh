@@ -120,7 +120,7 @@ if [[ "/$rest/" != */./* && "/$rest/" != */../* ]]; then
 fi
 if [[ -n "$candidates" ]]; then
   found="$(
-    docker exec -i -u user "$container" bash -s <<EOF
+    docker exec -i -u agent "$container" bash -s <<EOF
 cd /workspaces || exit 1
 while IFS= read -r p; do
     [[ -n "\$p" && -d "\$p" ]] && { echo "\$p"; break; }

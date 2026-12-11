@@ -30,9 +30,9 @@ Find the folder corresponding to your project. The name reflects its absolute pa
 
 The folder must match the project's absolute path on the **target** machine. Derive the folder name by replacing every `/` with `-` in the absolute path.
 
-| Source path                           | Target path                                                              |
-| ------------------------------------- | ------------------------------------------------------------------------ |
-| `/Users/user/.claude/projects/myrepo` | `/home/user/.claude/projects/-workspace-${localWorkspaceFolderBasename}` |
+| Source path                           | Target path                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------- |
+| `/Users/user/.claude/projects/myrepo` | `/home/agent/.claude/projects/-workspace-${localWorkspaceFolderBasename}` |
 
 ### 4. Copy and rename in one step
 
@@ -63,7 +63,7 @@ Your sessions should now appear in the resume picker.
 ### Restart again
 
 ```bash
-docker exec -it -u root coding-agent-sandbox-devcontainer rm -rf /home/user/.claude/projects/-workspace-${localWorkspaceFolderBasename}
+docker exec -it -u root coding-agent-sandbox-devcontainer rm -rf /home/agent/.claude/projects/-workspace-${localWorkspaceFolderBasename}
 ```
 
 ## What to copy and what not to
