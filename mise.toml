@@ -37,16 +37,16 @@ uv = "0.13.13"
 "npm:prettier" = "3.10.2"
 "npm:markdownlint-cli2" = "0.24.2"
 "npm:eslint" = "10.16.0"
-"npm:oxlint" = "1.96.0"
+"npm:oxlint" = "1.97.0"
 "npm:@biomejs/biome" = "2.6.10"
 # Finders of dead code and unused dependencies.
-"npm:knip" = "6.52.0"
+"npm:knip" = "6.54.0"
 "npm:depcheck" = "1.4.7"
 "npm:ts-prune" = "0.10.3"
 # Neon serverless Postgres CLI.
 "npm:neonctl" = "9.15.0"
 # Cloudflare CLI, also installed as cloudflare. Its workerd dependency runs with no build script.
-"npm:cf" = "1.0.0-rc.7"
+"npm:cf" = "1.0.0"
 # Chrome DevTools MCP server and CLI; drives the apt chromium of Dockerfile.tooling.
 "npm:chrome-devtools-mcp" = "1.15.0"
 # Microsoft Playwright agent CLI and skills bundle (Dockerfile.python).
@@ -61,7 +61,7 @@ glab = "1.136.0"
 just = "1.59.0"
 terraform = "1.17.3"
 tflint = "0.66.0"
-rumdl = "0.4.0"
+rumdl = "0.4.1"
 kubectl = "1.37.3"
 helm = "4.3.3"
 kustomize = "5.8.3"
@@ -116,9 +116,9 @@ yt-dlp = { version = "2026.12.06", rename_exe = "yt-dlp", os = ["linux"] }
 # semgrep is not here and stays a uv tool in Dockerfile.python: it starts itself again as
 # osemgrep through the first semgrep on PATH, and a mise shim refuses that name.
 # ansible-core is the tool, so that its commands (ansible, ansible-playbook, ansible-galaxy, ...)
-# are exposed; `with` adds the community collections to the same environment. pypi:ansible
-# alone exposes only ansible-community.
-"pypi:ansible-core" = { version = "2.22.1", with = ["ansible"] }
+# are exposed; `with` adds the community collections and passlib to the same environment.
+# pypi:ansible alone exposes only ansible-community.
+"pypi:ansible-core" = { version = "2.22.1", with = ["ansible", "passlib"] }
 "pypi:ansible-lint" = "26.11.1"
 # Structural code search; the commands are ast-grep and sg.
 "pypi:ast-grep-cli" = "0.51.3"
@@ -132,7 +132,7 @@ yt-dlp = { version = "2026.12.06", rename_exe = "yt-dlp", os = ["linux"] }
 # Oracle Cloud CLI. Not the vendor install.sh: it pulls an old virtualenv that fails on
 # Python 3.13 and later. Config: ~/.oci/config, made with `oci setup config`.
 "pypi:oci-cli" = "3.97.1"
-"pypi:pyrefly" = "1.5.2"
+"pypi:pyrefly" = "1.5.3"
 "pypi:pyright" = "1.1.414"
 "pypi:pytest" = "9.2.0"
 # Ships the gitlab command.
