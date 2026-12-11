@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Adds general (non-node) developer tooling on top of the node devcontainer image:
-# GitHub CLI, GitLab CLI, OpenTofu, Docker, cloud CLIs (Azure/AWS), git-delta, just, just-lsp,
+# GitHub CLI, GitLab CLI, OpenTofu, Docker, cloud CLIs (Azure/AWS), git-delta, git-lfs, just, just-lsp,
 # shfmt, gitleaks, betterleaks, dcg, rclone, chezmoi, Emacs, git (built from the official source
 # tarball, newer than trixie apt). Node packages live in Dockerfile.node; AI agent installers in
 # Dockerfile.agent.
@@ -238,6 +238,15 @@ RUN ARCH=$(uname -m) && \
     curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip && \
     unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/awscliv2.zip /tmp/aws
 
+# The git-lfs filter, in the system git config (/usr/local/etc/gitconfig): the devcontainer can
+# bind mount a ~/.gitconfig, which replaces a filter that `git lfs install` writes for the user.
+# These are the 4 values that `git lfs install --system` writes. mise installs the git-lfs binary
+# in the step below.
+RUN git config --system filter.lfs.clean 'git-lfs clean -- %f' && \
+    git config --system filter.lfs.smudge 'git-lfs smudge -- %f' && \
+    git config --system filter.lfs.process 'git-lfs filter-process' && \
+    git config --system filter.lfs.required true
+
 # ----- User: user-local binaries (~/.local/bin) -----
 USER $USERNAME
 
@@ -248,7 +257,7 @@ USER $USERNAME
 # backend too, which fetches the Perl script from the release. dcg (destructive
 # command guard) also uses the github backend. rclone syncs files to and from cloud storage.
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
-RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone conda:ffmpeg yt-dlp
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone conda:ffmpeg yt-dlp
 
 # tflint plugins (aws, azurerm, google) for the lint-code hook, in ~/.tflint.d. That dir is not a
 # volume, so a `tflint --init` at runtime is lost on each container recreate. The versions in

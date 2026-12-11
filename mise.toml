@@ -5,7 +5,7 @@
 # from here:
 #   Dockerfile.base       -> yq, starship
 #   Dockerfile.node       -> node, pnpm, yarn, npm:oxfmt, the other npm: tools except @playwright/cli (mermaid-cli and the AI CLIs via `pnpm add -g`; not mise)
-#   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp
+#   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, git-lfs, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp
 #   Dockerfile.python     -> python, uv, the pypi: tools, npm:@playwright/cli (also installs semgrep via `uv tool`, Chromium via `uv run`; not mise)
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
 #
@@ -68,6 +68,9 @@ kustomize = "5.8.3"
 # k3s ships Linux binaries only, so a host `mise install` on macOS skips it.
 k3s = { version = "1.37.3+k3s1", os = ["linux"] }
 "aqua:dandavison/delta" = "0.23.0"
+# Git extension for large files. Dockerfile.tooling sets its filter in the system git config,
+# because a mounted ~/.gitconfig replaces the user config.
+git-lfs = "3.8.1"
 "github:terror/just-lsp" = "0.13.0"
 # Perl script (runs on the system perl); makes fixup! commits that target the
 # commits that last changed each hunk.
