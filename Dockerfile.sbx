@@ -16,20 +16,21 @@ FROM ${BASE_IMAGE}
 
 USER root
 
-# Passwordless sudo removes the password guard of the devcontainer (docs/guides/sudo-password.md).
-# In sbx the microVM is the isolation boundary, and the sandbox proxy needs the proxy variables
-# in root commands such as `sudo apt-get install`.
 RUN usermod --login agent --home /home/agent user && \
     groupmod --new-name agent user && \
     install -d -o agent -g agent -m 700 /home/agent /home/agent/.cache && \
     find /home/user -mindepth 1 -maxdepth 1 ! -name .cache -exec mv -t /home/agent {} + && \
     rm -rf /home/user && \
-    ln -s /home/agent /home/user && \
-    printf '%s\n' \
-        'agent ALL=(ALL) NOPASSWD:ALL' \
-        'Defaults env_keep += "HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy"' \
-        > /etc/sudoers.d/agent && \
-    chmod 440 /etc/sudoers.d/agent && \
-    visudo --check --file=/etc/sudoers.d/agent
+    ln -s /home/agent /home/user
+
+# Passwordless sudo removes the password guard of the devcontainer (docs/guides/sudo-password.md).
+# In sbx the microVM is the isolation boundary, and the sandbox proxy needs the proxy variables
+# in root commands such as `sudo apt-get install`.
+COPY --chmod=440 <<EOF /etc/sudoers.d/agent
+agent ALL=(ALL) NOPASSWD:ALL
+Defaults env_keep += "HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy"
+EOF
+
+RUN visudo --check --file=/etc/sudoers.d/agent
 
 USER agent
