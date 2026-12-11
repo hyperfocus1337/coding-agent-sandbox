@@ -23,7 +23,25 @@ The `allow-all` network policy is global: every local sandbox can reach every ho
 sbx run --pull never -t coding-agent-sandbox/devcontainer-sbx:local claude ~/Repositories/acme/example
 ```
 
-`sbx` mounts the project at its host path. Add more projects as more arguments, with `:ro` for read-only. A stopped sandbox keeps its state. `sbx rm <name>` deletes the sandbox and keeps the project files on the host.
+`sbx` mounts the project at its host path, and the agent starts there. A stopped sandbox keeps its state. `sbx rm <name>` deletes the sandbox and keeps the project files on the host.
+
+### More folders
+
+A sandbox can mount more than one folder. The first path is the project. Add each other folder as one more argument:
+
+```bash
+sbx run --pull never -t coding-agent-sandbox/devcontainer-sbx:local claude \
+  ~/Repositories/acme/example ~/Repositories/acme/docs:ro ~/Repositories/acme/data:/workspace/data
+```
+
+| Argument         | Mount in the sandbox            |
+| ---------------- | ------------------------------- |
+| `PATH`           | At the host path, writable      |
+| `PATH:ro`        | At the host path, read-only     |
+| `PATH:TARGET`    | At the path `TARGET`, writable  |
+| `PATH:TARGET:ro` | At the path `TARGET`, read-only |
+
+`TARGET` is an absolute path in the sandbox, and each folder needs its own. The project does not accept a `TARGET`. Without a path argument, the sandbox mounts no host folder and the agent works in the filesystem of the sandbox.
 
 ## What the adapter changes
 
