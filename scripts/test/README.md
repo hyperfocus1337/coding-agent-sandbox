@@ -10,6 +10,7 @@ python3 scripts/test/entrypoint.py
 python3 scripts/test/exec.py
 python3 scripts/test/hc-awake.py
 python3 scripts/test/projects.py
+python3 scripts/test/sbx.py
 python3 scripts/test/transcript.py
 ```
 
@@ -22,4 +23,5 @@ python3 scripts/test/transcript.py
 | `exec.py`         | `../agents/exec.sh`            |
 | `hc-awake.py`     | `../agents/hc-awake.sh`        |
 | `projects.py`     | `../projects/*.sh`             |
+| `sbx.py`          | `../../sbx/mod.just`           |
 | `transcript.py`   | `../agents/transcript.py`      |
