@@ -143,17 +143,16 @@ The agent image links `/home/user` to `/home/agent`, for paths from before the u
 
 ## Measured cost
 
-Measured on 2026-12-11 with `sbx` 0.56.0, on a Mac with 10 CPUs:
+Measured on 2026-12-12 with `sbx` 0.56.0, on a Mac with 10 CPUs:
 
-| Step                                   | Cost                                      |
-| -------------------------------------- | ----------------------------------------- |
-| Build of `Dockerfile.sbx`              | 9 s, one layer of 116 bytes               |
-| `sbx template load` of the 17 GB image | 5 min                                     |
-| Disk that `sbx` uses for the template  | 32 GB, in addition to the image in Docker |
-| First `sbx create` from the template   | 26 s                                      |
-| Sandbox resources                      | 10 CPUs and 8 GiB of memory, by default   |
-
-The load, disk and create values are from the adapter before the user got the name `agent`. That adapter had one more layer of 1.36 GB.
+| Step                                    | Cost                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Build of `Dockerfile.sbx`               | 9 s, one layer of 116 bytes                                                                |
+| `sbx template load` of the 17 GB image  | 4 min 32 s                                                                                 |
+| Disk that `sbx` uses for the template   | 16 GB after the load and 30 GB after the first sandbox, in addition to the image in Docker |
+| First `sbx create` from the template    | 4 min 43 s, with the `shell` agent                                                         |
+| Each later `sbx create` with that agent | 18 s                                                                                       |
+| Sandbox resources                       | 10 CPUs and 8 GiB of memory, by default                                                    |
 
 Repeat the load after each new agent image. The old image stays in the `sbx` image store, also as a `sandbox-kit-assembled` tag after a sandbox used it, and `sbx template prune` without `--all` does not remove tagged images. To get the disk space back, list the unused images, then remove the old ones by name:
 
