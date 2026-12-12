@@ -14,6 +14,9 @@ DOCKER_SIDECAR := "coding-agent-sandbox-docker"
 # .devcontainer/docker-compose.yml also mounts it. Used by Agent sessions and Setup.
 SANDBOX_DIR := "/workspaces/groups/agents/coding-agent-sandbox"
 
+# The coding-agent-config repo inside the container, in the same group mount. Used by Setup.
+CONFIG_DIR := "/workspaces/groups/agents/coding-agent-config"
+
 # Both compose files, in override-last order. Used by Container lifecycle and Watchtower.
 # The override is also read and written by scripts/projects/lib.sh, which has the path.
 COMPOSE_FILES := "-f .devcontainer/docker-compose.yml -f .devcontainer/docker-compose.override.yml"
@@ -364,12 +367,12 @@ init-volumes:
 fix-volume-permissions:
     bash scripts/container/fix-volume-permissions.sh
 
-# Runs extensions/install.sh from the coding-agent-config repo cloned in ~/repositories.
+# Runs `just extensions` of the coding-agent-config repo in the container.
 # Skipped during the image build (the ~/.claude dir is a mounted volume); run once the container is up.
 # Install agent extensions (Claude plugins/skills/MCP servers) in the running devcontainer.
 [group('setup')]
 install-extensions:
-    docker exec -it -u agent {{ CONTAINER }} bash -lc "cd ~/repositories/coding-agent-config && ./extensions/install.sh"
+    docker exec -it -u agent -w {{ CONFIG_DIR }} {{ CONTAINER }} just extensions
 
 # Update Pi, Oh My Pi, Claude Code, and Codex locally and, from the host, in the devcontainer.
 [group('setup')]
