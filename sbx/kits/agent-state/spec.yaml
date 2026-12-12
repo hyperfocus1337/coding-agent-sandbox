@@ -1,0 +1,128 @@
+# syntax=docker/sandbox-kit:3
+# Mixin for Docker Sandboxes (sbx): keeps the state of the agents across sandboxes, as the named
+# volumes of .devcontainer/docker-compose.yml do for the devcontainer. See
+# docs/guides/docker-sandboxes.md.
+#
+# Each path is a host mount: one folder on the host that all sandboxes with this kit share, and
+# that stays after `sbx rm`. sbx finds the folders by the path of this kit folder and the path in
+# the sandbox, so a move of the kit folder, or a changed path below, starts with an empty folder.
+#
+# A mount starts empty and hides the files that the image has at that path. So the kit mounts
+# only folders where the image has no files to keep, or writes those files again: not all of
+# ~/.config (the image has ~/.config/pnpm/config.yaml there).
+schemaVersion: "3"
+kind: mixin
+displayName: Agent state
+description: Keeps the logins, settings and history of the agents across sandboxes
+
+args:
+  # Claude Code keeps .claude.json next to ~/.claude, outside the mount, unless this variable
+  # names the folder. Without it, each new sandbox shows the first-run setup. A kit can set a
+  # variable only through an argument.
+  claudeConfigDir:
+    default: /home/agent/.claude
+    description: Folder where Claude Code keeps its state
+    env: CLAUDE_CONFIG_DIR
+
+capabilities:
+  # Agents
+  - type: com.docker.sandbox/host-mount@1
+    description: Claude Code
+    config:
+      path: /home/agent/.claude
+  - type: com.docker.sandbox/host-mount@1
+    description: Codex
+    config:
+      path: /home/agent/.codex
+  - type: com.docker.sandbox/host-mount@1
+    description: Gemini CLI
+    config:
+      path: /home/agent/.gemini
+  - type: com.docker.sandbox/host-mount@1
+    description: pi
+    config:
+      path: /home/agent/.pi
+  - type: com.docker.sandbox/host-mount@1
+    description: Oh My Pi
+    config:
+      path: /home/agent/.omp
+  - type: com.docker.sandbox/host-mount@1
+    description: opencode
+    config:
+      path: /home/agent/.opencode
+  - type: com.docker.sandbox/host-mount@1
+    description: opencode login
+    config:
+      path: /home/agent/.local/share/opencode
+  - type: com.docker.sandbox/host-mount@1
+    description: opencode settings
+    config:
+      path: /home/agent/.config/opencode
+  - type: com.docker.sandbox/host-mount@1
+    description: Skills that several agents read
+    config:
+      path: /home/agent/.agents
+  - type: com.docker.sandbox/host-mount@1
+    description: GitLab Duo
+    config:
+      path: /home/agent/.gitlab
+  - type: com.docker.sandbox/host-mount@1
+    description: ccstatusline
+    config:
+      path: /home/agent/.config/ccstatusline
+
+  # Command-line logins
+  - type: com.docker.sandbox/host-mount@1
+    description: glab
+    config:
+      path: /home/agent/.config/glab-cli
+  - type: com.docker.sandbox/host-mount@1
+    description: AWS CLI
+    config:
+      path: /home/agent/.aws
+  - type: com.docker.sandbox/host-mount@1
+    description: Azure CLI
+    config:
+      path: /home/agent/.azure
+  - type: com.docker.sandbox/host-mount@1
+    description: Oracle Cloud CLI
+    config:
+      path: /home/agent/.oci
+
+  # SSH. The SSH agent of the host keeps the private keys. The sandbox gets a socket to it, and
+  # can only list the public keys and ask for signatures. This entry has no limit on hosts: the
+  # sandbox can use each key that the agent has. ~/.ssh keeps the client config, the public keys
+  # and known_hosts.
+  - type: com.docker.sandbox/ssh-agent@1
+    description: Log in and sign with the keys in the SSH agent of the host
+    config:
+      phase: runtime
+  - type: com.docker.sandbox/host-mount@1
+    description: SSH client config, public keys and known_hosts
+    config:
+      path: /home/agent/.ssh
+      mode: "0700"
+  # The mount hides the known_hosts of the image. This file gives a new mount the host keys that
+  # GitHub publishes at https://api.github.com/meta. A known_hosts that is there stays as it is.
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      files:
+        - path: /home/agent/.ssh/known_hosts
+          content: "\
+            github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9\
+            GKJl\n\
+            github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmK\
+            SENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=\n\
+            "
+          mode: "0644"
+          overwrite: false
+
+  # Shell
+  - type: com.docker.sandbox/host-mount@1
+    description: fish history
+    config:
+      path: /home/agent/.local/share/fish
+  - type: com.docker.sandbox/host-mount@1
+    description: Backups
+    config:
+      path: /home/agent/backups
