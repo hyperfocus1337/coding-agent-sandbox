@@ -5,29 +5,29 @@
 # published.
 IMAGE := "coding-agent-sandbox/devcontainer-sbx:local"
 
+# The one sandbox of the recipes. It mounts the folders that the devcontainer mounts.
+NAME := "coding-agent-sandbox"
+
 # List the sbx recipes (default when running `just sbx` with no recipe).
 default:
     @just --justfile "{{ justfile() }}" --list sbx --unsorted
 
-# sbx accepts the template and the kit only when it creates a sandbox. So when a sandbox of this
-# agent on this project exists, the recipe starts that one by its name. The kit path is the one
-# in the main checkout, also from a git worktree: sbx finds the shared folders of the kit by the
-# absolute path of the kit folder. ARGS go to `sbx run`: more folders, or `-- <agent arguments>`.
+# The recipes with more than a few lines are scripts in scripts/sbx/. Each script explains
+# itself in its header comment.
 
-# Start an agent in a sandbox on a project folder, with the template and the agent-state kit.
+# Create the sandbox, when it does not exist, with the template, the kit and the folders.
+create:
+    @bash ../scripts/sbx/create.sh "{{ NAME }}" "{{ IMAGE }}"
+
+# positional-arguments: passes each argument as one word, so an agent argument with a space
+# stays whole. no-exit-message: "not mounted" is an answer, not a failed recipe. Keep the
+# description below it, just takes the last comment line as its `--list` text.
+# Start an agent in the sandbox, in a folder that the sandbox mounts (default: this folder).
 [no-cd]
-run AGENT PROJECT="." *ARGS: keys
-    #!/usr/bin/env bash
-    set -euo pipefail
-    project="$(cd "{{ PROJECT }}" && pwd)"
-    name="$(sbx ls --format json | jq -r --arg agent "{{ AGENT }}" --arg mount "$project:$project" \
-        '.[] | select(.agent == $agent and (.mounts | index($mount))) | .name' | head -n 1)"
-    if [[ -n "$name" ]]; then
-        exec sbx run --name "$name" {{ ARGS }}
-    fi
-    git_dir="$(git -C "{{ source_directory() }}" rev-parse --path-format=absolute --git-common-dir)"
-    exec sbx run --pull never --template "{{ IMAGE }}" \
-        --kit "$(dirname "$git_dir")/sbx/kits/agent-state" "{{ AGENT }}" "$project" {{ ARGS }}
+[no-exit-message]
+[positional-arguments]
+run AGENT FOLDER="." *ARGS: keys create
+    @bash "{{ source_directory() }}/../scripts/sbx/run.sh" "{{ NAME }}" "$@"
 
 # sbx forwards the SSH agent of the Mac into a sandbox, and a sandbox can use each key in that
 # agent. So this loads only the keys that SBX_SSH_KEYS names (.env): file names in ~/.ssh, or
@@ -46,10 +46,6 @@ keys:
         echo "Set SBX_SSH_KEYS in .env. See docs/guides/docker-sandboxes.md." >&2
     fi
 
-# Open a fish shell in a sandbox, by the name that `sbx ls` shows.
-shell NAME:
-    sbx exec -it "{{ NAME }}" fish
-
 # All sandboxes with the agent-state kit share one ~/.ssh folder on the Mac, for the SSH client
 # config and the public keys: cp config/.ssh/config ~/.ssh/your-key.pub "$(just sbx ssh-dir)"
 
@@ -64,7 +60,7 @@ ssh-dir:
             exit 0
         fi
     done
-    echo "No sandbox has the agent-state kit. Create one first: just sbx run <agent> <project>" >&2
+    echo "No sandbox has the agent-state kit. Create one first: just sbx create" >&2
     exit 1
 
 # sbx template load reads a tar file. A named pipe streams the image into it, so no 17 GB tar
@@ -84,4 +80,4 @@ build:
     trap 'kill "$writer" 2>/dev/null || true; rm -f "$fifo"' EXIT
     sbx template load "$fifo"
     wait "$writer"
-    echo "Run: just sbx run claude <project-dir>"
+    echo "Run: just sbx run claude <folder>"
