@@ -86,24 +86,10 @@ sessions RESUME:
 transcript PATTERN:
     @AGENT_RUNTIME=sbx python3 ../scripts/agents/transcript.py "{{ NAME }}" "$1"
 
-# run.sh starts each agent with AGENT_NAME in its environment. `sbx exec` starts a program
-# without a parent in the sandbox, so a session is a process with that mark and the parent 0.
-# The processes of root are not readable, and no agent runs as root.
-
 # List the agent sessions that run in the sandbox: the folder and the agent of each.
 [no-exit-message]
 agents:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    sbx exec "{{ NAME }}" sh -c '
-    for environ in /proc/[0-9]*/environ; do
-        name="$({ tr "\0" "\n" <"$environ" | sed -n "s/^AGENT_NAME=//p"; } 2>/dev/null)"
-        [ -n "$name" ] || continue
-        dir="${environ%/environ}"
-        [ "$(sed -n "s/^PPid:[[:space:]]*//p" "$dir/status")" = 0 ] || continue
-        echo "  $(readlink "$dir/cwd"): $name"
-    done
-    true'
+    @bash ../scripts/sbx/agents.sh "{{ NAME }}"
 
 # A closed terminal stops the view in the sandbox too. See the header of top.sh.
 
@@ -112,6 +98,33 @@ agents:
 [positional-arguments]
 top VIEW="":
     @bash ../scripts/sbx/top.sh "{{ NAME }}" "$@"
+
+# restic writes encrypted snapshots of the shared folders of the kit to
+# ~/Backups/coding-agent-sandbox-sbx (or SANDBOX_BACKUP_REPO), with the password of
+# config/.restic-password. The project folders are not in the backup. See the header of
+# backup.sh.
+
+# Back up the shared folders of the kit, then keep 7 daily, 4 weekly and 6 monthly snapshots.
+backup:
+    @bash ../scripts/sbx/backup.sh backup "{{ NAME }}"
+
+# List the backup snapshots.
+backups:
+    @bash ../scripts/sbx/backup.sh snapshots
+
+# FOLDER is a path below the home of the sandbox, such as .claude or .config/gh, or `all`. For
+# a sandbox that runs, it lists the agent sessions, asks, and stops the sandbox. It starts the
+# sandbox again after the restore.
+
+# Restore a shared folder of the kit, or all of them, from a backup snapshot.
+[no-exit-message]
+[positional-arguments]
+restore FOLDER SNAPSHOT="latest":
+    @bash ../scripts/sbx/backup.sh restore "{{ NAME }}" "$@"
+
+# Verify the backup repository.
+backup-check:
+    @bash ../scripts/sbx/backup.sh check
 
 # positional-arguments: passes each argument as one word, so an agent argument with a space
 # stays whole. no-exit-message: "not mounted" is an answer, not a failed recipe. Keep the

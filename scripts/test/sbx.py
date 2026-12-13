@@ -32,7 +32,8 @@ CONTAINER = "coding-agent-sandbox-devcontainer"
 # `claude agents --json` with STUB_AGENTS. docker answers
 # `exec` with a token, as `gh auth token` does, and `cp` writes STUB_CP as history.jsonl into
 # the target. ssh-add answers `-l` with status 1, as an agent without keys does, when
-# STUB_AGENT_EMPTY is set. With STUB_HOLD, an `sbx exec -it` runs until a signal stops it.
+# STUB_AGENT_EMPTY is set. With STUB_HOLD, an `sbx exec -it` runs until a signal stops it. docker
+# answers the `ls` of restic with a snapshot that holds the folders in STUB_STORED.
 STUB = """#!/usr/bin/env python3
 import json, os, sys, time
 name, args = os.path.basename(sys.argv[0]), sys.argv[1:]
@@ -51,6 +52,11 @@ if name == "sbx" and args[0] == "exec" and args[-2:] == ["agents", "--json"]:
     print(os.environ["STUB_AGENTS"])
 if name == "sbx" and args[0] == "inspect":
     print(os.environ["STUB_INSPECT"])
+if name == "docker" and args[0] == "run" and "ls" in args:
+    print(json.dumps({"struct_type": "snapshot", "id": "abcdef0123456789"}))
+    for stored in os.environ["STUB_STORED"].split():
+        node = {"struct_type": "node", "type": "dir", "path": "/data/" + stored, "name": stored}
+        print(json.dumps(node))
 if name == "docker" and args[0] == "exec":
     print("example-token")
 if name == "docker" and args[0] == "cp" and "STUB_CP" in os.environ:
@@ -328,6 +334,57 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(launch[6:], [NAME, "vmstat", "-w", "-S", "M", "2"])
         self.assertEqual(stop[:6], ["exec", "-u", "root", NAME, "sh", "-c"])
         self.assertEqual(stop[7:], ["sh", launch[5].removeprefix("TOP_VIEW_ID=")])
+
+    def backup(self, *args, **options):
+        """Run a backup recipe on a sandbox with two shared folders and a snapshot of both."""
+        password = self.home / "password"
+        password.write_text("example\n")
+        mounts = {"/home/agent/.claude": "/kit/a b", "/home/agent/.config/gh": "/kit/c"}
+        env = {
+            **self.env,
+            "SANDBOX_BACKUP_REPO": str(self.home / "repo"),
+            "SANDBOX_BACKUP_PASSWORD_FILE": str(password),
+            "STUB_INSPECT": json.dumps({"mounts": mounts}),
+            "STUB_LS": json.dumps([{"name": NAME, "status": "running"}]),
+            "STUB_STORED": ".claude .config-gh",
+        }
+        return subprocess.run(
+            ["just", "--justfile", str(self.root / "Justfile"), "sbx", *args],
+            check=False,
+            capture_output=True,
+            text=True,
+            env=env,
+            **options,
+        )
+
+    def test_backup_mounts_each_shared_folder_at_its_name(self):
+        result = self.backup("backup")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        commands = [call for call in self.calls("docker") if "backup" in call]
+        mounts = [c[i + 1] for c in commands for i, arg in enumerate(c) if arg == "-v"]
+        self.assertIn("/kit/a b:/data/.claude:ro", mounts)
+        self.assertIn("/kit/c:/data/.config-gh:ro", mounts)
+
+    def test_restore_takes_a_path_and_runs_between_stop_and_start(self):
+        result = self.backup("restore", ".config/gh", input="y\n")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = [json.loads(line) for line in self.log.read_text().splitlines()]
+        stop = lines.index(["sbx", "stop", NAME])
+        restore = next(i for i, call in enumerate(lines) if "restore" in call)
+        self.assertLess(stop, restore)
+        self.assertIn("/kit/c:/data/.config-gh", lines[restore])
+        # restic cannot set the macOS attributes again on a read-only file
+        self.assertEqual(lines[restore][-2:], ["--exclude-xattr", "com.apple.*"])
+        self.assertEqual(lines[-1], ["sbx", "exec", NAME, "true"])
+
+    def test_restore_without_a_yes_stops_nothing(self):
+        result = self.backup("restore", "all", input="n\n")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(["stop", NAME], self.calls("sbx"))
+        self.assertEqual([c for c in self.calls("docker") if "restore" in c], [])
 
     def test_sessions_end_each_resume_command_in_the_folder_of_the_session(self):
         agents = json.dumps(
