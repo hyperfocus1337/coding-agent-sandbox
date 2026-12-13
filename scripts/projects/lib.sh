@@ -126,6 +126,37 @@ find_mount() {
   printf '%s\n' "$lines"
 }
 
+# --- The table ---
+
+# Print the mounts as a table, or with --group as one heading per mount with its project
+# keys below. Shared by table.sh of the devcontainer and scripts/sbx/projects.sh.
+#
+# A row is five fields with a tab between: the dir groups or projects, the name, the
+# state, the repo count and the source. `paths` holds the project paths below
+# /workspaces, such as groups/acme/renovate, one per line.
+print_mounts() {
+  local mode="$1" rows="$2" paths="$3" first=true kind name state repos src
+  # Sorted on the dir names groups and projects, then shown as the kinds group and project
+  rows="$(LC_ALL=C sort -t$'\t' -k1,1 -k2,2 <<<"$rows" | awk -F'\t' -v OFS='\t' 'NF { sub(/s$/, "", $1); print }')"
+  [[ -n "$rows" ]] || return 0
+
+  if [[ -z "$mode" ]]; then
+    printf 'KIND\tNAME\tSTATE\tREPOS\tSOURCE\n%s\n' "$rows" | column -t -s$'\t'
+    return 0
+  fi
+
+  while IFS=$'\t' read -r kind name state repos src; do
+    [[ "$first" == true ]] || echo
+    first=false
+    if [[ "$repos" == - ]]; then
+      echo "$name ($kind, $state)  $src"
+    else
+      echo "$name ($kind, $state, repos: $repos)  $src"
+    fi
+    awk -v d="${kind}s/$name" 'index($0, d "/") == 1 || $0 == d { print "  " substr($0, index($0, "/") + 1) }' <<<"$paths"
+  done <<<"$rows"
+}
+
 # --- Writing ---
 
 # Replace one whole line in the override. Read whole, then written back with `>`, which

@@ -64,23 +64,4 @@ while IFS= read -r dest; do
   [[ -n "$(mount_lines "$dest")" ]] || rows+=$'\n'"${dest%%/*}"$'\t'"${dest#*/}"$'\t'unlisted$'\t'-$'\t'-
 done <<<"$in_container"
 
-# Sorted on the dir names groups and projects, then shown as the kinds group and project
-rows="$(LC_ALL=C sort -t$'\t' -k1,1 -k2,2 <<<"$rows" | awk -F'\t' -v OFS='\t' 'NF { sub(/s$/, "", $1); print }')"
-[[ -n "$rows" ]] || exit 0
-
-if [[ -z "$mode" ]]; then
-  printf 'KIND\tNAME\tSTATE\tREPOS\tSOURCE\n%s\n' "$rows" | column -t -s$'\t'
-  exit 0
-fi
-
-first=true
-while IFS=$'\t' read -r kind name state repos src; do
-  [[ "$first" == true ]] || echo
-  first=false
-  if [[ "$repos" == - ]]; then
-    echo "$name ($kind, $state)  $src"
-  else
-    echo "$name ($kind, $state, repos: $repos)  $src"
-  fi
-  awk -v d="${kind}s/$name" 'index($0, d "/") == 1 || $0 == d { print "  " substr($0, index($0, "/") + 1) }' <<<"$paths"
-done <<<"$rows"
+print_mounts "$mode" "$rows" "$paths"
