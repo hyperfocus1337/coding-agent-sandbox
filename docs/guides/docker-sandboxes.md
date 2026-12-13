@@ -28,7 +28,7 @@ The recipes use one sandbox, `coding-agent-sandbox`, for all folders and all age
 
 1. It loads your SSH keys into the SSH agent of the Mac. See [SSH keys](#ssh-keys).
 2. When the sandbox does not exist, it creates the sandbox from the template, with the kit of [Agent state](#agent-state) and the folders of [Folders](#folders).
-3. It starts the agent in the sandbox, at the path where the sandbox mounts the folder. A stopped sandbox starts first.
+3. It starts the agent in the sandbox, in that folder. A stopped sandbox starts first.
 
 The agent is a command in the sandbox. `claude`, `codex`, `pi` and `omp` get the flag that skips their approval prompts, and each other command, such as `gemini` or `fish`, runs as it is. The arguments after the folder go to the agent, for example `just sbx run claude . --continue`. Without a folder, the agent starts in the current folder.
 
@@ -53,15 +53,16 @@ The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/s
 
 ## Folders
 
-The sandbox mounts the group and project mounts of `.devcontainer/docker-compose.override.yml`, at the same paths as the devcontainer. See [mounting-projects.md](mounting-projects.md).
+The sandbox mounts the folders of the group and project mounts of `.devcontainer/docker-compose.override.yml`. See [mounting-projects.md](mounting-projects.md). Each folder has the same path in the sandbox as on the Mac, which is the default of `sbx`.
 
-| Folder on the Mac               | Path in the sandbox           |
-| ------------------------------- | ----------------------------- |
-| `~/Repositories/<org>`, a group | `/workspaces/groups/<org>`    |
-| A project folder                | `/workspaces/projects/<name>` |
-| This repository                 | Its host path                 |
+| Folder on the Mac               | Path in the devcontainer      | Path in the sandbox    |
+| ------------------------------- | ----------------------------- | ---------------------- |
+| `~/Repositories/<org>`, a group | `/workspaces/groups/<org>`    | `~/Repositories/<org>` |
+| A project folder                | `/workspaces/projects/<name>` | The path on the Mac    |
 
-The same paths keep the settings and the history of the agents valid in both setups, because Claude Code finds the sessions of a project by its path. `sbx` mounts its first folder only at the host path, and the recipes give it this repository. `just sbx run` starts the agent below `/workspaces`, also for this repository.
+An agent finds the sessions and the settings of a project by its path. With the paths of the Mac, a session of the sandbox and a session of an agent on the Mac name the same project path. A path that an agent prints is also valid on the Mac. The state that comes from the devcontainer names the `/workspaces` paths, so `just sbx seed` changes them in its copy. See [Paths in the copy](#paths-in-the-copy).
+
+The first folder that `sbx` gets is the main workspace of the sandbox. The recipes give it the mount that holds this repository, or this repository when no mount holds it.
 
 `sbx` accepts folders only when it creates a sandbox. To add a folder, add it to the override, then delete the sandbox. The next run creates the sandbox again:
 
@@ -80,7 +81,7 @@ With one sandbox, each agent can read and write each mounted folder, as in the d
 The kit in `sbx/kits/agent-state` keeps the logins, settings and history of the agents, as the named volumes of compose do for the devcontainer. A kit is a YAML file that adds settings to a sandbox. `just sbx create` adds the kit when it creates the sandbox, with this command:
 
 ```bash
-sbx create --pull never --template coding-agent-sandbox/devcontainer-sbx:local --kit <repo>/sbx/kits/agent-state --name coding-agent-sandbox -e MISE_TRUSTED_CONFIG_PATHS=/workspaces shell <repo> <folders>
+sbx create --pull never --template coding-agent-sandbox/devcontainer-sbx:local --kit <repo>/sbx/kits/agent-state --name coding-agent-sandbox -e MISE_TRUSTED_CONFIG_PATHS=<folder>:<folder> shell <folder> <folder>
 ```
 
 `sbx` applies a kit only when it creates the sandbox. An existing sandbox does not get the kit, and it does not get a path that you add to the kit later.
@@ -109,7 +110,7 @@ The folders start empty. `just sbx seed` fills them from the devcontainer and fr
 
 | Data         | Source                                                                 | Target                                                           | On a second run                      |
 | ------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
-| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh`             | The folder of that path                                          | Only an empty folder gets the files. |
+| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh`             | The folder of that path, with the paths of the Mac               | Only an empty folder gets the files. |
 | Git identity | `config/.gitconfig`                                                    | `~/.config/git/gitconfig`, which `~/.config/git/config` includes | Written again.                       |
 | SSH files    | `config/.ssh/config`, and the public key of each key in `SBX_SSH_KEYS` | `~/.ssh`                                                         | Written again.                       |
 | GitHub token | `gh auth token` in the devcontainer, which must run                    | The `sbx` secret store, for all sandboxes                        | Written again.                       |
@@ -117,6 +118,26 @@ The folders start empty. `just sbx seed` fills them from the devcontainer and fr
 A folder with files stays as it is, so a second run does not put old files over the work of the sandbox. To copy a folder again, empty it first. Run the seed while no agent works in the devcontainer, because a file that changes during the copy can be incomplete. The seed does not copy `~/.ssh`, because the devcontainer has private keys there.
 
 After the seed, each setup has its own copy of the state, and a session of one setup does not show in the other. Both copies hold the same login tokens. When an agent renews its token in one setup, the other setup can lose that login. Log in again there.
+
+### Paths in the copy
+
+The seed runs `scripts/sbx/paths.py` on each folder that it copied. For each group and project mount of the compose override, the script changes the `/workspaces` path to the folder on the Mac. It changes only the copy, not the devcontainer.
+
+| Agent    | What changes                                                                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude   | The project folders in `projects/`, with the sessions and the memory. The project paths in `.claude.json`, `history.jsonl` and `installed_plugins.json`. |
+| Codex    | The project paths in `config.toml`, and the `cwd` column of the session index in `state_<n>.sqlite`.                                                     |
+| Pi       | The session folders in `agent/sessions/`.                                                                                                                |
+| Oh My Pi | The session folders in `agent/sessions/`, and the `cwd` columns of `agent/history.db`.                                                                   |
+| All four | In each transcript, the fields `cwd`, `original_cwd`, `workingDirectory`, `project` and `projectPath`.                                                   |
+
+These parts keep the `/workspaces` paths:
+
+- The text of the messages, the tool calls and their results. A message can hold a thinking block with a signature, and the model provider refuses a changed block. So a resumed session can name a file at its old path.
+- The file backups of Claude. Do not rewind an old session to a point from before the seed.
+- A path of an older layout, such as `/workspaces/<repo>`, and a mount that is not in the override.
+
+A changed file keeps its modification time, because the agents sort the sessions on it. A second run changes nothing. A session from the sandbox does not show in the devcontainer, because it names a path that the devcontainer does not have.
 
 Two paths of the table follow from what `sbx` does in a sandbox:
 
