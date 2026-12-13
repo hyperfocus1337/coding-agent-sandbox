@@ -106,10 +106,10 @@ A path in the sandbox is the path on the Mac, so the folder does not show where 
 | Where                                           | Mark                                                                          | Written by                                             |
 | ----------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |
 | The shell prompt                                | The prompt character is `sbx ❯`, in yellow, or in red after a failed command. | The kit, in `~/.config/starship.toml`, at each create. |
-| The status line of Claude Code (`ccstatusline`) | `sbx` in black on yellow, at the start of the first line.                     | `just sbx seed`, in the copy of the config.            |
-| The footer of Pi (`pi-footer`)                  | `sbx` in black on yellow, at the start of the first line.                     | `just sbx seed`, in the copy of the config.            |
+| The status line of Claude Code (`ccstatusline`) | `sbx` in black on yellow, at the start of the first line.                     | chezmoi of coding-agent-config, in a sandbox.          |
+| The footer of Pi (`pi-footer`)                  | `sbx` in black on yellow, at the start of the first line.                     | chezmoi of coding-agent-config, in a sandbox.          |
 
-The rest of the prompt is the default of Starship. The sandbox has its own copy of the two status line configs, so the configs of the devcontainer and of the Mac do not change. Codex and Oh My Pi have no mark.
+The rest of the prompt is the default of Starship. The two status line configs are chezmoi templates of coding-agent-config, which add the mark where `SANDBOX_VM_ID` is set. So `just sbx install-extensions`, which applies chezmoi in the sandbox, writes the marks, and the configs of the devcontainer and of the Mac do not get them. Codex and Oh My Pi have no mark.
 
 ## Folders
 
@@ -187,15 +187,14 @@ The host mounts differ from the named volumes of compose:
 
 The folders start empty. `just sbx seed` fills them from the devcontainer and from `config/`, so the sandbox needs no new logins. It creates the sandbox when it does not exist.
 
-| Data         | Source                                                                                       | Target                                                                                                   | On a second run                      |
-| ------------ | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh` and the two folders of herdr-core | The folder of that path, with the paths of the Mac                                                       | Only an empty folder gets the files. |
-| Git identity | `config/.gitconfig`                                                                          | `~/.config/git/gitconfig`, which `~/.config/git/config` includes                                         | Written again.                       |
-| SSH files    | `config/.ssh/config`, and the public key of each key in `SBX_SSH_KEYS`                       | `~/.ssh`                                                                                                 | Written again.                       |
-| GitHub token | `gh auth token` in the devcontainer, which must run                                          | The `sbx` secret store, for all sandboxes                                                                | Written again.                       |
-| herdr-core   | `config/herdr-core/config.toml`                                                              | `~/.config/herdr-core`                                                                                   | Written again.                       |
-| direnv       | The seed script, with the folders of the sandbox                                             | `~/.config/direnv/direnv.toml`                                                                           | Written again.                       |
-| Sandbox mark | The seed script                                                                              | The status line configs of Claude Code and Pi, see [The marks of the sandbox](#the-marks-of-the-sandbox) | Added when it is not there.          |
+| Data         | Source                                                                                       | Target                                                           | On a second run                      |
+| ------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
+| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh` and the two folders of herdr-core | The folder of that path, with the paths of the Mac               | Only an empty folder gets the files. |
+| Git identity | `config/.gitconfig`                                                                          | `~/.config/git/gitconfig`, which `~/.config/git/config` includes | Written again.                       |
+| SSH files    | `config/.ssh/config`, and the public key of each key in `SBX_SSH_KEYS`                       | `~/.ssh`                                                         | Written again.                       |
+| GitHub token | `gh auth token` in the devcontainer, which must run                                          | The `sbx` secret store, for all sandboxes                        | Written again.                       |
+| herdr-core   | `config/herdr-core/config.toml`                                                              | `~/.config/herdr-core`                                           | Written again.                       |
+| direnv       | The seed script, with the folders of the sandbox                                             | `~/.config/direnv/direnv.toml`                                   | Written again.                       |
 
 A folder with files stays as it is, so a second run does not put old files over the work of the sandbox. To copy a folder again, empty it first. Run the seed while no agent works in the devcontainer, because a file that changes during the copy can be incomplete. The seed does not copy `~/.ssh`, because the devcontainer has private keys there. It does not copy the folders of herdr-core, because a Herdr on the Mac refuses two machines with the identity of one core.
 
