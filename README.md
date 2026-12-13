@@ -4,7 +4,7 @@ A secure, containerized sandbox for running coding agents (Claude Code, Codex, G
 
 ## Quick start
 
-Prerequisites: Docker (Docker Desktop or OrbStack) and [`just`](https://github.com/casey/just). Optionally VS Code or Cursor with the Dev Containers extension.
+Prerequisites: Docker (Docker Desktop or OrbStack) and [`just`](https://github.com/casey/just). The `cas` command also needs fish, fzf and fd. Optionally VS Code or Cursor with the Dev Containers extension.
 
 1. **Get the image.** Pull the prebuilt images from GHCR, or build them locally:
 
@@ -14,59 +14,106 @@ Prerequisites: Docker (Docker Desktop or OrbStack) and [`just`](https://github.c
    just build     # build all five layers locally
    ```
 
-2. **Start the container:**
+2. **Install `cas`**, the fish command for the container. It expects this repository at `~/Repositories/agents/coding-agent-sandbox`:
 
    ```bash
-   just up
+   ln -s ~/Repositories/agents/coding-agent-sandbox/host/fish/functions/cas.fish ~/.config/fish/functions/cas.fish
+   ln -s ~/Repositories/agents/coding-agent-sandbox/host/fish/completions/cas.fish ~/.config/fish/completions/cas.fish
    ```
 
-3. **Install the agent extensions** (Claude plugins, skills, MCP servers) once the container is running:
+3. **Start the container:**
+
+   ```bash
+   cas --start
+   ```
+
+4. **Install the agent extensions** (Claude plugins, skills, MCP servers) once the container is running:
 
    ```bash
    just install-extensions
    ```
 
-4. **Get a shell inside**, then run an agent in one of your project directories:
+5. **Mount a project**, then run an agent in it or get a shell inside:
 
    ```bash
-   just cd                    # fish shell in the container, in /workspaces
-   just claude my-project     # cd into my-project and start Claude Code
+   cas add ~/Repositories/acme   # mount every repo of the org acme, then restart to apply
+   cas claude my-project         # start Claude Code in my-project
+   cas claude                    # pick the project with fzf
+   cas cd                        # fish shell in the container, in /workspaces
    ```
 
-Alternatively, open the repo in VS Code or Cursor and choose **Reopen in Container** to use it as an editor dev container.
+Without fish, use the recipe of each command: `just up`, `just add-project`, `just claude my-project`, `just cd`. Alternatively, open the repo in VS Code or Cursor and choose **Reopen in Container** to use it as an editor dev container.
 
 ## Everyday commands
 
+`cas` runs from any directory, picks a project with fzf when you name none, and has completions. `cas -h` lists its commands, and [cas.md](docs/guides/cas.md) describes them. Each command runs a recipe of the `Justfile`, which you can also run directly from the repository root.
+
+### Agents
+
+Name the project by its repo, by `org/repo` or by `.` inside it. With no project, `cas` opens an fzf pick.
+
+| Command                        | Recipe                         | What it does                                                 |
+| ------------------------------ | ------------------------------ | ------------------------------------------------------------ |
+| `cas claude my-project`        | `just claude my-project`       | Start Claude Code inside a project directory                 |
+| `cas codex my-project`         | `just codex my-project`        | Start Codex inside a project directory                       |
+| `cas pi my-project`            | `just pi my-project`           | Start Pi inside a project directory                          |
+| `cas omp my-project`           | `just omp my-project`          | Start Oh My Pi inside a project directory                    |
+| `cas resume claude my-project` | `just resume my-project`       | Continue that project's most recent Claude session           |
+| `cas resume codex my-project`  | `just codex-resume my-project` | Continue that project's most recent Codex session            |
+| `cas resume claude <id>`       | `just resume-session <id>`     | Resume one exact session by id, as `just sessions` prints it |
+| `cas transcript <pattern>`     | `just transcript <pattern>`    | Copy a session to /tmp/copied-sessions on the other side     |
+
+### Projects
+
+A project is a repo in a mounted org dir, or a dir that is mounted on its own. See [Mounting host projects](docs/guides/mounting-projects.md).
+
+| Command                          | Recipe                                    | What it does                                                   |
+| -------------------------------- | ----------------------------------------- | -------------------------------------------------------------- |
+| `cas projects`                   | `just projects`                           | List the projects (repos in group mounts, and project mounts)  |
+| `cas projects --table`           | `just projects-table`                     | Show the mounts as a table: kind, state, repos, host directory |
+| `cas projects --group`           | `just projects-grouped`                   | Show each mount as a heading, with its projects below it       |
+| `cas add acme`                   | `just add-project acme`                   | Mount the org dir `~/Repositories/acme` as a group             |
+| `cas rename my-project new-name` | `just rename-project my-project new-name` | Rename a repo, or a mount, on the host and in `/workspaces`    |
+| `cas cd my-project`              | `just cd my-project`                      | Open a fish shell in a project directory (bare: /workspaces)   |
+
+### Monitoring
+
+Each view is live until you press Ctrl-C, except `--ps`, which prints one time.
+
+| Command              | Recipe                | What it does                                                  |
+| -------------------- | --------------------- | ------------------------------------------------------------- |
+| `cas top`            | `just agent-usage`    | Live CPU and memory of the agents, the container, and the VM  |
+| `cas top --sessions` | `just agent-sessions` | Live list of agent sessions: name, status, CPU, memory, title |
+| `cas top --htop`     | `just top`            | Open htop in the container                                    |
+| `cas top --stats`    | `just stats`          | Show the container's load                                     |
+| `cas top --ps`       | `just ps`             | Show the container's processes as a tree                      |
+
+### Container
+
+You seldom need `cas --start`: a command that needs the container asks to start a stopped one.
+
+| Command          | Recipe          | What it does                                           |
+| ---------------- | --------------- | ------------------------------------------------------ |
+| `cas --start`    | `just up`       | Start the devcontainer (compose stack)                 |
+| `cas --stop`     | `just stop`     | Stop the container                                     |
+| `cas --restart`  | `just restart`  | Bring the container back on the current compose config |
+| `cas --recreate` | `just recreate` | Delete the container and start a fresh one             |
+
+`stop`, `rm`, `restart`, `recreate` and `up` list the agent sessions running in the container and ask before they kill them. They ask nothing when no session runs, and `up` asks only when compose will recreate the container. The `cas` commands for them ask the same question once.
+
+### Recipes without a `cas` command
+
 Run `just` with no arguments to list every recipe. The common ones:
 
-| Command                        | What it does                                                     |
-| ------------------------------ | ---------------------------------------------------------------- |
-| `just up`                      | Start the devcontainer (compose stack)                           |
-| `just stop` / `just rm`        | Stop / remove the container                                      |
-| `just restart`                 | Bring the container back on the current compose config           |
-| `just recreate`                | Delete the container and start a fresh one                       |
-| `just projects`                | List the projects (repos in group mounts, and project mounts)    |
-| `just projects-table`          | Show the mounts as a table: kind, state, repos, host directory   |
-| `just projects-grouped`        | Show each mount as a heading, with its projects below it         |
-| `just cd my-project`           | Open a fish shell in a project directory (bare: /workspaces)     |
-| `just claude my-project`       | Start Claude Code inside a project directory                     |
-| `just sessions`                | List the Claude sessions running in the container                |
-| `just resume my-project`       | Continue that project's most recent Claude session               |
-| `just resume-session <id>`     | Resume one exact session by id, as `just sessions` prints it     |
-| `just codex my-project`        | Start Codex inside a project directory                           |
-| `just codex-resume my-project` | Continue that project's most recent Codex session                |
-| `just transcript <pattern>`    | Copy a session to /tmp/copied-sessions on the other side         |
-| `just stats` / `just ps`       | Show the container's load / its processes as a tree              |
-| `just agent-usage`             | Live CPU and memory of the agents, the container, and the VM     |
-| `just agent-sessions`          | Live list of agent sessions: name, status, CPU, memory, title    |
-| `just top`                     | Open htop in the container                                       |
-| `just install-extensions`      | Install Claude plugins/skills/MCP servers (run once, after `up`) |
-| `just update`                  | Bump the mise.toml pins and update the agents                    |
-| `just build`                   | Build all five image layers locally                              |
-| `just pull`                    | Pull the prebuilt images from GHCR                               |
-| `just watchtower-update`       | One-shot Watchtower pull + recreate now                          |
-
-`stop`, `rm`, `restart`, `recreate` and `up` list the agent sessions running in the container and ask before they kill them. They ask nothing when no session runs, and `up` asks only when compose will recreate the container.
+| Recipe                    | What it does                                                     |
+| ------------------------- | ---------------------------------------------------------------- |
+| `just sessions`           | List the Claude sessions running in the container                |
+| `just rm`                 | Remove the container                                             |
+| `just install-extensions` | Install Claude plugins/skills/MCP servers (run once, after `up`) |
+| `just update`             | Bump the mise.toml pins and update the agents                    |
+| `just build`              | Build all five image layers locally                              |
+| `just pull`               | Pull the prebuilt images from GHCR                               |
+| `just watchtower-update`  | One-shot Watchtower pull + recreate now                          |
 
 ## What's inside
 
