@@ -142,6 +142,7 @@ How-to and reference guides for building, configuring, and running the sandbox.
 | Doc                                                                | Covers                                                                                                          |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | [cas.md](docs/guides/cas.md)                                       | The `cas` fish function: install it, its commands, and what it asks before it stops agent sessions              |
+| [cbx.md](docs/guides/cbx.md)                                       | The `cbx` fish function: the commands of `cas` for the sandbox of Docker Sandboxes                              |
 | [building-images.md](docs/guides/building-images.md)               | Building the image layers: single-layer builds, `BASE_IMAGE`, CI, runtime personal state, overridable variables |
 | [version-management.md](docs/guides/version-management.md)         | How languages and pinned tools are installed and versioned via mise                                             |
 | [timezone.md](docs/guides/timezone.md)                             | Setting the container timezone via the `TZ` build variable (default `Europe/Amsterdam`, UTC+2)                  |
