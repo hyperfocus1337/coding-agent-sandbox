@@ -312,6 +312,26 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(self.just("status", STUB_LS=stopped).stdout, "stopped\n")
         self.assertEqual(self.just("status").stdout, "missing\n")
 
+    def test_herdr_runs_its_command_only_in_a_sandbox_that_runs(self):
+        def herdr(status):
+            return subprocess.run(
+                ["bash", self.root / "scripts/sbx/herdr.sh", NAME, "sh", "-c", "true"],
+                check=False,
+                capture_output=True,
+                text=True,
+                env={
+                    **self.env,
+                    "STUB_LS": json.dumps([{"name": NAME, "status": status}]),
+                },
+            )
+
+        self.assertEqual(herdr("stopped").returncode, 1)
+        self.assertEqual(self.calls("sbx"), [["ls", "--format", "json"]])
+        self.assertEqual(herdr("running").returncode, 0)
+        self.assertEqual(
+            self.calls("sbx")[-1], ["exec", "-i", NAME, "sh", "-c", "true"]
+        )
+
     def test_top_stops_the_view_in_the_sandbox_when_the_terminal_closes(self):
         def wait_for_calls(count):
             end = time.monotonic() + 10

@@ -186,6 +186,14 @@ disk-usage:
 prune:
     sbx exec "{{ NAME }}" docker system prune -f
 
+# Herdr reaches the sandbox through scripts/sbx/herdr.sh, which does not start a stopped sandbox.
+# The machine has the name `sbx`. A machine that was added with `sbx exec` as its command starts
+# the sandbox again after each stop: remove it first with `hc machine rm sbx`.
+
+# Add the sandbox to the machines of the Herdr on the Mac.
+herdr-add:
+    hc machine add --via '{{ ROOT }}/scripts/sbx/herdr.sh {{ NAME }} sh -c' --name sbx
+
 # positional-arguments: passes each argument as one word, so an agent argument with a space
 # stays whole. no-exit-message: "not mounted" is an answer, not a failed recipe. Keep the
 # description below it, just takes the last comment line as its `--list` text.
