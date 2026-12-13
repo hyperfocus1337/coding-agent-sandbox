@@ -17,6 +17,8 @@ While the state is `working`, `exec.sh` runs `caffeinate -i -w <pid of exec.sh>`
 
 The same probe gives the session id for the [resume label](agent-resume.md) in Herdr.
 
+For a session in a sandbox of Docker Sandboxes (`just sbx run`), `exec.sh` asks the sandbox with `sbx exec`, and the rest is the same. The behavior of a sandbox during a sleep of the Mac is not checked yet.
+
 ## Check it
 
 While an agent works, run this on the Mac:

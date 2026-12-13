@@ -1,6 +1,6 @@
 # Herdr and the container
 
-The agent image has herdr-core (`hc`). With it, an agent can start terminals in the container, and a Herdr on the host can add the container as a machine. This guide covers that machine setup, what the container can then do on the host, and the agent status that Herdr shows. Two `exec.sh` features also use Herdr: the [resume label](agent-resume.md) of a tab, and the session probe that [keeps the Mac awake](agent-sleep.md).
+The agent image has herdr-core (`hc`). With it, an agent can start terminals in the container, and a Herdr on the host can add the container as a machine. This guide covers that machine setup, what the container can then do on the host, and the agent status that Herdr shows. For a sandbox of Docker Sandboxes as a machine, see [docker-sandboxes.md](docker-sandboxes.md#herdr). Two `exec.sh` features also use Herdr: the [resume label](agent-resume.md) of a tab, and the session probe that [keeps the Mac awake](agent-sleep.md).
 
 ## Add the container as a machine
 

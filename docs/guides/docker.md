@@ -1,6 +1,6 @@
 # Docker in the sandbox
 
-The sandbox has the Docker CLI with the Buildx and Compose plugins. The daemon runs in a separate `docker:dind` container, `coding-agent-sandbox-docker`, which `.devcontainer/docker-compose.yml` starts next to the sandbox. Only that container is privileged. The sandbox container, where the agents run, keeps its unprivileged setup.
+The sandbox has the Docker CLI with the Buildx and Compose plugins. The daemon runs in a separate `docker:dind` container, `coding-agent-sandbox-docker`, which `.devcontainer/docker-compose.yml` starts next to the sandbox. Only that container is privileged. The sandbox container, where the agents run, keeps its unprivileged setup. A sandbox of Docker Sandboxes has an engine of its own, see [docker-sandboxes.md](docker-sandboxes.md#docker).
 
 ## How it connects
 

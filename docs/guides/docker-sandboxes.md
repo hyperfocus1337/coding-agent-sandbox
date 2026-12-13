@@ -32,7 +32,18 @@ The recipes use one sandbox, `coding-agent-sandbox`, for all folders and all age
 
 The agent is a command in the sandbox. `claude`, `codex`, `pi` and `omp` get the flag that skips their approval prompts, and each other command, such as `gemini` or `fish`, runs as it is. The arguments after the folder go to the agent, for example `just sbx run claude . --continue`. Without a folder, the agent starts in the current folder.
 
-`sbx stop coding-agent-sandbox` stops the sandbox, and it keeps its state. `sbx rm coding-agent-sandbox` deletes the sandbox and keeps the files on the host.
+The sandbox runs until `sbx stop coding-agent-sandbox`, also with no session in it, because the kit asks for that. A stopped sandbox keeps its state. `sbx rm coding-agent-sandbox` deletes the sandbox and keeps the files on the host.
+
+### Sessions
+
+`just sbx run` starts each session through [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh), the script that starts the agents of the devcontainer. So a session in the sandbox has these functions:
+
+| Function              | Behavior                                                                                                                                                             |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Closed terminal       | `sbx exec` leaves the program running after a hangup. `exec.sh` stops each process of the session in the sandbox.                                                    |
+| Sleep of the Mac      | While the agent works, `caffeinate` holds off idle sleep. See [agent-sleep.md](agent-sleep.md).                                                                      |
+| Notifications         | The agent gets the `TERM_PROGRAM` of the host terminal, and Pi starts with its notify extension. See [agent-notifications.md](agent-notifications.md).               |
+| Resume label in Herdr | `exec.sh` keeps the commands of `AGENT_RESUME` and `AGENT_RESUME_ID` on the terminal. No recipe sets them for a sandbox yet. See [agent-resume.md](agent-resume.md). |
 
 ### Another sandbox
 
@@ -96,7 +107,21 @@ sbx rm coding-agent-sandbox
 just sbx run claude ~/Repositories/acme/example
 ```
 
-A new repository in a mounted group needs no new sandbox. The agent state stays after `sbx rm`, because it is in the shared folders of the kit. The other mounts of the override, such as the folder for pasted screenshots, are not in the sandbox.
+A new repository in a mounted group needs no new sandbox. The agent state stays after `sbx rm`, because it is in the shared folders of the kit.
+
+### Other folders
+
+`just sbx create` also mounts these folders, as the compose override does for the devcontainer:
+
+| Folder on the Mac                          | Path in the sandbox            | Purpose                                                                      |
+| ------------------------------------------ | ------------------------------ | ---------------------------------------------------------------------------- |
+| `$TMPDIR`, read-only                       | The path on the Mac            | The terminal saves a pasted image here and pastes its path.                  |
+| The clipboard folder of Raycast, read-only | The path on the Mac            | The terminal pastes the path of an image from the Raycast history.           |
+| `~/.local/state/agent-changes`             | `~/.local/state/agent-changes` | The `track-session-changes` hook writes the files that each session changed. |
+
+The change logs of a sandbox session go into the folder of the host sessions, not into `containers/<name>`. Their paths are paths on the Mac, so a reader on the Mac needs no path change. A session in the sandbox can read and change the logs of the host sessions.
+
+The sandbox does not use the other mounts of the override: the SSH keys, the sudo password and the files of `config/`. See [SSH keys](#ssh-keys) and [Fill the folders](#fill-the-folders).
 
 With one sandbox, each agent can read and write each mounted folder, as in the devcontainer. A sandbox for each project isolates the projects from each other, but each sandbox takes 8 GiB of memory and 10 CPUs by default. The recipes do not make such sandboxes.
 
@@ -105,8 +130,10 @@ With one sandbox, each agent can read and write each mounted folder, as in the d
 The kit in `sbx/kits/agent-state` keeps the logins, settings and history of the agents, as the named volumes of compose do for the devcontainer. A kit is a YAML file that adds settings to a sandbox. `just sbx create` adds the kit when it creates the sandbox, with this command:
 
 ```bash
-sbx create --pull never --template coding-agent-sandbox/devcontainer-sbx:local --kit <repo>/sbx/kits/agent-state --name coding-agent-sandbox -e MISE_TRUSTED_CONFIG_PATHS=<folder>:<folder> shell <folder> <folder>
+sbx create --pull never --template coding-agent-sandbox/devcontainer-sbx:local --kit <repo>/sbx/kits/agent-state --name coding-agent-sandbox -e MISE_TRUSTED_CONFIG_PATHS=<folder>:<folder> -e NODE_OPTIONS=--max-old-space-size=4096 -e PI_OAUTH_CALLBACK_HOST=0.0.0.0 shell <folder> <folder> <other folder>
 ```
+
+`NODE_OPTIONS` and `PI_OAUTH_CALLBACK_HOST` have the values of `.devcontainer/docker-compose.yml`. For the second one, see [Ports](#ports).
 
 `sbx` applies a kit only when it creates the sandbox. An existing sandbox does not get the kit, and it does not get a path that you add to the kit later.
 
@@ -115,16 +142,19 @@ Each path of the kit is a host mount: a folder on the Mac that all sandboxes wit
 | Group               | Paths below `/home/agent`                                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Agents              | `.claude`, `.codex`, `.gemini`, `.pi`, `.omp`, `.opencode`, `.local/share/opencode`, `.config/opencode`, `.agents`, `.gitlab`, `.config/ccstatusline` |
-| Command-line logins | `.config/glab-cli`, `.aws`, `.azure`, `.oci`                                                                                                          |
+| Command-line logins | `.config/glab-cli`, `.config/gh`, `.config/neon`, `.config/cloudflare`, `.config/.wrangler`, `.config/context7`, `.aws`, `.azure`, `.oci`             |
+| Tools               | `.config/dcg`, `.config/vale`, `.config/direnv`, `.config/chezmoi`, `.config/herdr-app`, `.config/watch`, `.config/astro`                             |
+| Herdr               | `.config/herdr-core`, `.local/state/herdr-core`. See [Herdr](#herdr).                                                                                 |
 | Git                 | `.config/git`                                                                                                                                         |
 | SSH                 | `.ssh`                                                                                                                                                |
 | Shell               | `.local/share/fish`, `backups`                                                                                                                        |
 
-The kit also sets `CLAUDE_CONFIG_DIR` to `/home/agent/.claude`, as compose does. Claude Code then keeps `.claude.json` in the mount and does not show its first-run setup in each new sandbox.
+The kit also sets `CLAUDE_CONFIG_DIR` to `/home/agent/.claude`, as compose does. Claude Code then keeps `.claude.json` in the mount and does not show its first-run setup in each new sandbox. Without the kit entry `long-running@1`, `sbx` stops a sandbox a short time after its last session disconnects, and a program in the background stops with it.
 
 The host mounts differ from the named volumes of compose:
 
-- A host mount starts empty and hides the files that the image has at its path. A named volume copies those files on its first use. So the kit does not mount all of `~/.config`, where the image has `pnpm/config.yaml`. The logins of other tools in `~/.config`, such as `wrangler`, do not stay after `sbx rm`. In `~/.ssh`, the kit writes `known_hosts` again.
+- A host mount starts empty and hides the files that the image has at its path. A named volume copies those files on its first use. So the kit does not mount all of `~/.config`, where the image has `pnpm/config.yaml`. In `~/.ssh`, the kit writes `known_hosts` again.
+- The kit mounts one folder in `~/.config` for each tool of the table. A tool that is not in the table loses its files there at `sbx rm`.
 - The login files are on the Mac as plain files that your macOS user can read. With compose they are in the Docker VM.
 - `sbx` finds the folders by the absolute path of the kit folder and the path in the sandbox. `just sbx create` uses the kit folder of the main checkout, also from a git worktree of this repo. After a move of the repo, a sandbox starts with empty folders.
 
@@ -132,15 +162,19 @@ The host mounts differ from the named volumes of compose:
 
 The folders start empty. `just sbx seed` fills them from the devcontainer and from `config/`, so the sandbox needs no new logins. It creates the sandbox when it does not exist.
 
-| Data         | Source                                                                 | Target                                                                                                   | On a second run                      |
-| ------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh`             | The folder of that path, with the paths of the Mac                                                       | Only an empty folder gets the files. |
-| Git identity | `config/.gitconfig`                                                    | `~/.config/git/gitconfig`, which `~/.config/git/config` includes                                         | Written again.                       |
-| SSH files    | `config/.ssh/config`, and the public key of each key in `SBX_SSH_KEYS` | `~/.ssh`                                                                                                 | Written again.                       |
-| GitHub token | `gh auth token` in the devcontainer, which must run                    | The `sbx` secret store, for all sandboxes                                                                | Written again.                       |
-| Sandbox mark | The seed script                                                        | The status line configs of Claude Code and Pi, see [The marks of the sandbox](#the-marks-of-the-sandbox) | Added when it is not there.          |
+| Data         | Source                                                                                       | Target                                                                                                   | On a second run                      |
+| ------------ | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh` and the two folders of herdr-core | The folder of that path, with the paths of the Mac                                                       | Only an empty folder gets the files. |
+| Git identity | `config/.gitconfig`                                                                          | `~/.config/git/gitconfig`, which `~/.config/git/config` includes                                         | Written again.                       |
+| SSH files    | `config/.ssh/config`, and the public key of each key in `SBX_SSH_KEYS`                       | `~/.ssh`                                                                                                 | Written again.                       |
+| GitHub token | `gh auth token` in the devcontainer, which must run                                          | The `sbx` secret store, for all sandboxes                                                                | Written again.                       |
+| herdr-core   | `config/herdr-core/config.toml`                                                              | `~/.config/herdr-core`                                                                                   | Written again.                       |
+| direnv       | The seed script, with the folders of the sandbox                                             | `~/.config/direnv/direnv.toml`                                                                           | Written again.                       |
+| Sandbox mark | The seed script                                                                              | The status line configs of Claude Code and Pi, see [The marks of the sandbox](#the-marks-of-the-sandbox) | Added when it is not there.          |
 
-A folder with files stays as it is, so a second run does not put old files over the work of the sandbox. To copy a folder again, empty it first. Run the seed while no agent works in the devcontainer, because a file that changes during the copy can be incomplete. The seed does not copy `~/.ssh`, because the devcontainer has private keys there.
+A folder with files stays as it is, so a second run does not put old files over the work of the sandbox. To copy a folder again, empty it first. Run the seed while no agent works in the devcontainer, because a file that changes during the copy can be incomplete. The seed does not copy `~/.ssh`, because the devcontainer has private keys there. It does not copy the folders of herdr-core, because a Herdr on the Mac refuses two machines with the identity of one core.
+
+direnv approves each `.envrc` below the folders of the sandbox, as it does below `/workspaces` in the devcontainer. An `.envrc` that loads a `.env` file thus puts those values into the shells of the sandbox.
 
 After the seed, each setup has its own copy of the state, and a session of one setup does not show in the other. Both copies hold the same login tokens. When an agent renews its token in one setup, the other setup can lose that login. Log in again there.
 
@@ -213,12 +247,56 @@ sbx daemon restart
 
 A sandbox without the kit gets the SSH agent only when its own kit asks for it. The stock `shell` kit does not.
 
+## Docker
+
+The template has Docker Engine, and `sbx` starts it in each sandbox. The devcontainer has a `docker:dind` sidecar in its place, see [docker.md](docker.md).
+
+| Topic           | Behavior                                                                                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engine          | `sbx` starts `dockerd` for an image with the label `com.docker.sandboxes.start-docker`, before the startup commands of the kit. `agent` is in the group `docker`.                  |
+| Privilege       | With the label, the sandbox is a privileged container in its microVM. The microVM stays the isolation boundary.                                                                    |
+| Data            | Images, containers and volumes are on a disk of 10 GB at `/var/lib/docker`. `sbx rm` deletes it. `sbx settings set sandbox.disk.dockerVolume 20g` sets the size for new sandboxes. |
+| Bind mounts     | The engine is in the sandbox, so `docker run -v "$PWD:/src"` shows the files of a mounted folder.                                                                                  |
+| Published ports | A port of an inner container opens on `localhost` of the sandbox. For the Mac, publish it also with `sbx port publish`, see [Ports](#ports).                                       |
+
+The label is the mechanism of `sbx` 0.56.0, which refuses the kit capability `dockerd@1` as unsupported. When `sbx` supports that capability, it takes the place of the label.
+
+## Ports
+
+A sandbox has no published ports at its start. Publish a port when a program needs it, for example a development server on port 3000:
+
+```bash
+sbx port publish coding-agent-sandbox 3000:3000
+```
+
+The port opens on `127.0.0.1` of the Mac. A published port does not reach a program that listens only on `127.0.0.1` in the sandbox: the connection is reset. The program must listen on `0.0.0.0`. So `just sbx create` sets `PI_OAUTH_CALLBACK_HOST=0.0.0.0` for the OAuth callback of Pi, as compose does.
+
+## Herdr
+
+The image has herdr-core (`hc`), so a Herdr on the Mac can add the sandbox as a machine, as it can add the devcontainer. See [herdr.md](herdr.md). The command is the one of the devcontainer with `sbx exec`, and it is not tested yet:
+
+```sh
+hc machine add --via 'sbx exec -i coding-agent-sandbox sh -c'
+```
+
+The kit and the seed give the sandbox what compose gives the devcontainer:
+
+| Part                         | In the devcontainer                                         | In the sandbox                                                                                         |
+| ---------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Settings                     | A mount of `config/herdr-core`                              | `just sbx seed` copies `config/herdr-core/config.toml` to the shared folder at `~/.config/herdr-core`. |
+| Identity of the core         | A named volume                                              | The shared folder at `~/.local/state/herdr-core`. It starts empty, so the sandbox is a new machine.    |
+| `/etc/machine-id`            | A mount of `config/machine-id`                              | The kit writes a fixed id when `sbx` creates the sandbox. It is not the id of the devcontainer.        |
+| Environment of the terminals | `entrypoint.sh` writes `/etc/profile.d/10-container-env.sh` | The kit runs `entrypoint.sh` at each start of the sandbox, which writes the same file.                 |
+
+All sandboxes with the kit share the identity folder and the machine id. Add only one of them as a machine.
+
 ## What the adapter changes
 
-`sbx` needs a user `agent` with UID 1000, a real `/home/agent` directory, passwordless sudo, and the proxy variables kept across sudo. The agent image has the user and the home, so `Dockerfile.sbx` adds one layer of 116 bytes with the sudo rule:
+`sbx` needs a user `agent` with UID 1000, a real `/home/agent` directory, passwordless sudo, and the proxy variables kept across sudo. The agent image has the user and the home, so `Dockerfile.sbx` adds these parts:
 
 - It gives `agent` passwordless sudo. This removes the guard of [sudo-password.md](sudo-password.md). In `sbx`, the microVM is the isolation boundary.
 - It keeps the proxy variables across sudo, because root commands such as `sudo apt-get install` go through the sandbox proxy.
+- It installs Docker Engine in a layer of 206 MB, puts `agent` in the group `docker`, and sets the label that starts the engine. See [Docker](#docker).
 
 The agent image links `/home/user` to `/home/agent`, for paths from before the user got the name `agent`. `sbx` accepts this link. It refuses to start only when `/home/agent` is the symlink.
 
@@ -236,6 +314,8 @@ Measured on 2026-12-12 with `sbx` 0.56.0, on a Mac with 10 CPUs:
 | Each later `sbx create` with that agent | 18 s                                                                                       |
 | Sandbox resources                       | 10 CPUs and 8 GiB of memory, by default                                                    |
 
+On 2026-12-13, with Docker Engine in the template, the build took 38 s and the load took 4 min 11 s.
+
 Repeat the load after each new agent image. The old image stays in the `sbx` image store, also as a `sandbox-kit-assembled` tag after a sandbox used it, and `sbx template prune` without `--all` does not remove tagged images. To get the disk space back, list the unused images, then remove the old ones by name:
 
 ```bash
@@ -245,10 +325,10 @@ sbx template rm <image>
 
 ## Limits
 
-| Topic                 | Behavior                                                                                                                                |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Docker in the sandbox | No Docker daemon. The template is not based on a `-docker` image of `sbx`, and the `docker:dind` sidecar of compose is not there.       |
-| Agent login and state | The shared folders of [Agent state](#agent-state) start empty. Fill them with `just sbx seed`, or log in to each agent in the sandbox.  |
-| Folders               | The sandbox gets its folders when `sbx` creates it. A new mount in the compose override needs a new sandbox. See [Folders](#folders).   |
-| Devcontainer recipes  | `just sessions`, `just agent-usage`, and the sleep guard and resume labels of `exec.sh` use `docker exec`. They do not see the sandbox. |
-| Compose features      | Published ports, herdr-core, Watchtower and the `entrypoint.sh` steps do not apply.                                                     |
+| Topic                 | Behavior                                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent login and state | The shared folders of [Agent state](#agent-state) start empty. Fill them with `just sbx seed`, or log in to each agent in the sandbox. |
+| Folders               | The sandbox gets its folders when `sbx` creates it. A new mount in the compose override needs a new sandbox. See [Folders](#folders).  |
+| Devcontainer recipes  | `just sessions` and `just agent-usage` use `docker exec`. They do not see the sandbox.                                                 |
+| Compose features      | Watchtower and the sudo password of `entrypoint.sh` do not apply. A new agent image needs `just sbx build` and a new sandbox.          |
+| Memory                | A sandbox that runs keeps its memory, 8 GiB by default, until `sbx stop`.                                                              |

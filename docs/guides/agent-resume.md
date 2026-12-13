@@ -4,6 +4,8 @@ A closed terminal tab hangs up the agent, so [`scripts/agents/exec.sh`](../../sc
 
 Herdr keeps its terminals running when it quits, so a Herdr quit does not hang up the agent. Outside Herdr (`HC_TERMINAL_ID` is not set), `exec.sh` keeps nothing.
 
+`exec.sh` also starts the sessions of a sandbox of Docker Sandboxes (`just sbx run`), and keeps the label for them in the same way. No recipe sets `AGENT_RESUME` for a sandbox yet, so such a tab keeps no command.
+
 ## What the label keeps
 
 The caller names up to two host commands in the environment of `exec.sh`. A plain `just claude` sets neither and keeps nothing.

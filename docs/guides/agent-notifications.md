@@ -48,3 +48,7 @@ Two differences from Claude:
 
 - The extension does not check `TERM_PROGRAM`. It writes the sequence in every terminal. Terminals that do not know OSC 777 drop it, so there is nothing to see and nothing to clean up. `just pi` still passes `TERM_PROGRAM`, because Pi reads it to decide about images, true color and hyperlinks.
 - Do not also put a copy of `notify.ts` in `~/.pi/agent/extensions/`. Pi would load both copies and send two notifications per turn.
+
+## Sandbox of Docker Sandboxes
+
+`just sbx run` starts an agent in a sandbox through the same `exec.sh`, with `sbx exec` in the place of `docker exec`. The agent gets the `TERM_PROGRAM` of the host terminal, and Pi starts with the same extension. `sbx exec -it` passes an OSC 777 sequence on unchanged, in a check on 2026-12-13. The banner in Ghostty is not checked yet. See [docker-sandboxes.md](docker-sandboxes.md#sessions).
