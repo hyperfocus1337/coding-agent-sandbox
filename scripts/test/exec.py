@@ -5,6 +5,7 @@
 # Imports
 # Docker, hc and caffeinate stubs
 # Exit status and hangup tests
+# Sandbox runtime tests
 # Herdr resume tests
 # Sleep prevention tests
 # Container probe tests
@@ -72,6 +73,7 @@ class ExecTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         for name, text in (
             ("docker", STUB),
+            ("sbx", STUB),
             ("hc", HC_STUB),
             ("caffeinate", CAFFEINATE_STUB),
         ):
@@ -156,6 +158,38 @@ class ExecTests(unittest.TestCase):
         self.assertEqual(stop[6], "-c")
         self.assertIn("kill -HUP", stop[7])
         self.assertEqual(stop[8:], ["sh", launch[9].removeprefix("AGENT_EXEC_ID=")])
+
+    # --- Sandbox runtime tests ---
+    def test_sbx_runtime_starts_the_program_in_the_folder_and_stops_it_at_a_hangup(
+        self,
+    ):
+        wrapper = subprocess.Popen(
+            ["bash", str(EXEC), "example", "/data/example", "claude", "--continue"],
+            stdin=subprocess.DEVNULL,
+            env={
+                **self.env,
+                "AGENT_RUNTIME": "sbx",
+                "COLORTERM": "truecolor",
+                "TERM_PROGRAM": "ghostty",
+            },
+        )
+        self.wait_for(lambda: self.calls())
+        wrapper.send_signal(signal.SIGHUP)
+        self.assertEqual(wrapper.wait(timeout=10), 129)
+        # sbx exec has no -d, so the stop goes on after the wrapper is gone
+        self.wait_for(lambda: len(self.calls()) == 2)
+        launch, stop = self.calls()
+        self.assertEqual(
+            launch[:6],
+            ["exec", "-it", "-e", "COLORTERM=truecolor", "-e", "TERM_PROGRAM=ghostty"],
+        )
+        self.assertRegex(launch[7], r"^AGENT_EXEC_ID=[0-9A-Fa-f-]{36}$")
+        self.assertEqual(
+            launch[8:], ["-w", "/data/example", "example", "claude", "--continue"]
+        )
+        self.assertEqual(stop[:4], ["exec", "example", "sh", "-c"])
+        self.assertIn("kill -HUP", stop[4])
+        self.assertEqual(stop[5:], ["sh", launch[7].removeprefix("AGENT_EXEC_ID=")])
 
     # --- Herdr resume tests ---
     HERDR: ClassVar[dict[str, str]] = {

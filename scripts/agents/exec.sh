@@ -4,6 +4,12 @@
 # you reopen a closed tab.
 #
 # Usage: exec.sh <container> <fish-command> [docker-exec-option...]
+#        AGENT_RUNTIME=sbx exec.sh <sandbox> <folder> <program> [argument...]
+#
+# With AGENT_RUNTIME=sbx, the session is in a sandbox of Docker Sandboxes: sbx exec takes the
+# place of docker exec, and the program starts in the folder, without fish around it. sbx exec
+# leaves the program running after a hangup, as docker exec does. See
+# docs/guides/docker-sandboxes.md.
 #
 # When a terminal window closes, the docker exec client gets SIGHUP and exits, but
 # Docker does not pass the signal to the process it started in the container (moby
@@ -39,6 +45,32 @@ shift 2
 # A Linux host can be without uuidgen. An empty mark would be the mark of each session.
 id="$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)"
 
+# --- Runtime ---
+
+# The command that runs a probe, and the command of the session in the terminal. For a sandbox,
+# <fish-command> holds the folder, and the other arguments are the program and its arguments.
+sbx=
+[[ "${AGENT_RUNTIME:-}" == sbx ]] && sbx=1
+if [[ -n "$sbx" ]]; then
+  short=(sbx exec "$container")
+  launch=(sbx exec -it -e "COLORTERM=${COLORTERM:-}" -e "TERM_PROGRAM=${TERM_PROGRAM:-}"
+    -e "AGENT_EXEC_ID=$id" -w "$command" "$container" "$@")
+else
+  short=(docker exec -u agent "$@" "$container")
+  launch=(docker exec -it -u agent -e TERM_PROGRAM -e COLORTERM -e "AGENT_EXEC_ID=$id" "$@"
+    "$container" fish -C "$command")
+fi
+
+# True while the container, or the sandbox, runs.
+running() {
+  if [[ -n "$sbx" ]]; then
+    sbx ls --format json 2>/dev/null |
+      jq -e --arg name "$container" 'any(.[]; .name == $name and .status == "running")' >/dev/null
+  else
+    [[ "$(docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null)" == true ]]
+  fi
+}
+
 # Runs in the container. $1 is the id. The sh that runs it does not have the mark.
 # shellcheck disable=SC2016
 stop_script='
@@ -57,7 +89,7 @@ true'
 
 # --- Session state: sleep prevention, and resume after a reopened Herdr tab ---
 
-# Runs in the container, with the docker exec options of the session. $1 is the mark. Prints
+# Runs in the container, with the exec options of the session. $1 is the mark. Prints
 # two lines: "working" while the agent works, else "idle"; then the id of the saved session
 # that the agent is in now, else nothing. A session with no message has nothing to resume, so
 # after a /clear or a /new the binding keeps the old session until the next message.
@@ -129,7 +161,7 @@ hold_awake() {
 
 # Every 5 seconds, asks the container what the agent does: holds the Mac awake while it works,
 # and keeps the binding up to date, because the session id changes on /clear, and when the
-# agent switches to another session. "$@" is the docker exec options.
+# agent switches to another session.
 #
 # The id comes from the container, and Herdr runs the binding on the host. So only a
 # strict UUID gets into the command: anything else would let the container choose what
@@ -144,9 +176,10 @@ watch() {
   fi
   [[ -n "$awake" || (-n "$resume" && -n "${AGENT_RESUME_ID:-}") ]] || return 0
   while true; do
-    sleep 5 &
+    # No output, so the sleep that stays after a kill of this function holds no pipe of the caller
+    sleep 5 >/dev/null 2>&1 &
     wait $!
-    probe="$(docker exec -u agent "$@" "$container" sh -c "$probe_script" sh "$id" 2>/dev/null)"
+    probe="$("${short[@]}" sh -c "$probe_script" sh "$id" 2>/dev/null)"
     {
       read -r state
       read -r found
@@ -171,7 +204,7 @@ forget() {
   wait "$watcher" 2>/dev/null
   [[ -n "$resume" ]] || return 0
   (($1 < 128)) || return 0
-  [[ "$(docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null)" == true ]] || return 0
+  running || return 0
   drop
 }
 
@@ -182,16 +215,22 @@ forget() {
 stop() {
   trap '' HUP TERM
   kill "${client-}" "${watcher-}" 2>/dev/null
-  # -d: the cleanup goes on in the container after this host process is gone.
-  docker exec -d -u agent "$container" sh -c "$stop_script" sh "$id" >/dev/null 2>&1
+  if [[ -n "$sbx" ]]; then
+    # sbx exec has no -d. In the background, with the hangup ignored as the trap above sets it,
+    # the cleanup goes on after this host process is gone.
+    sbx exec "$container" sh -c "$stop_script" sh "$id" </dev/null >/dev/null 2>&1 &
+  else
+    # -d: the cleanup goes on in the container after this host process is gone.
+    docker exec -d -u agent "$container" sh -c "$stop_script" sh "$id" >/dev/null 2>&1
+  fi
   exit "$1"
 }
 
 trap 'stop 129' HUP
 trap 'stop 143' TERM
-watch "$@" &
+watch &
 watcher=$!
-docker exec -it -u agent -e TERM_PROGRAM -e COLORTERM -e "AGENT_EXEC_ID=$id" "$@" "$container" fish -C "$command" 0<&0 &
+"${launch[@]}" 0<&0 &
 client=$!
 wait "$client"
 status=$?

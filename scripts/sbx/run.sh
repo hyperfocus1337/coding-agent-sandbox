@@ -10,8 +10,9 @@
 # devcontainer: the microVM is the isolation boundary. Another name, such as fish, runs as it
 # is. The arguments go to the agent.
 #
-# COLORTERM and TERM_PROGRAM are the values of the host terminal, for the colors and the
-# notifications of the agent.
+# scripts/agents/exec.sh starts the session, as it does for the devcontainer: it gives the agent
+# the COLORTERM and TERM_PROGRAM of the host terminal, for its colors and notifications, stops
+# the agent when the terminal closes, and keeps the Mac awake while the agent works.
 #
 # Run via: just sbx run <agent> [folder] [arguments]
 set -euo pipefail
@@ -21,6 +22,7 @@ name="${1?usage: $PROG <name> <agent> <folder> [argument...]}"
 agent="${2?usage: $PROG <name> <agent> <folder> [argument...]}"
 folder="$(cd "${3?usage: $PROG <name> <agent> <folder> [argument...]}" && pwd)"
 shift 3
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # A mount of the kit has another path in the sandbox than on the Mac, so it does not count.
 if ! sbx ls --format json | jq -e --arg name "$name" --arg folder "$folder" '
@@ -39,5 +41,4 @@ case "$agent" in
   omp) set -- omp --auto-approve "$@" ;;
   *) set -- "$agent" "$@" ;;
 esac
-exec sbx exec -it -e "COLORTERM=${COLORTERM:-}" -e "TERM_PROGRAM=${TERM_PROGRAM:-}" \
-  -w "$folder" "$name" "$@"
+AGENT_RUNTIME=sbx exec bash "$here/../agents/exec.sh" "$name" "$folder" "$@"

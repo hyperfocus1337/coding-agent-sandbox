@@ -66,7 +66,7 @@ class SbxRecipeTests(unittest.TestCase):
         self.root.mkdir(parents=True)
         shutil.copy(ROOT / "Justfile", self.root)
         shutil.copytree(ROOT / "sbx", self.root / "sbx")
-        for folder in ("projects", "sbx"):
+        for folder in ("agents", "projects", "sbx"):
             shutil.copytree(ROOT / "scripts" / folder, self.root / "scripts" / folder)
         subprocess.run(["git", "init", "--quiet", str(self.root)], check=True)
         self.project = self.home / "Repositories" / "acme" / "example"
@@ -86,7 +86,8 @@ class SbxRecipeTests(unittest.TestCase):
             "COLORTERM": "truecolor",
             "TERM_PROGRAM": "ghostty",
         }
-        for name in ("SBX_NAME", "SBX_SSH_KEYS"):
+        # The tests run in Herdr too, so no test keeps a resume command on its terminal
+        for name in ("SBX_NAME", "SBX_SSH_KEYS", "AGENT_RESUME", "AGENT_RESUME_ID"):
             self.env.pop(name, None)
         # The sandbox as `sbx ls` shows it: the group at its host path, and a folder of the kit
         self.sandbox = json.dumps(
@@ -185,17 +186,15 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls("sbx")
         self.assertEqual([call[0] for call in calls], ["ls", "create", "ls", "exec"])
+        # exec.sh starts the session, with its mark on the processes of the agent
         self.assertEqual(
-            calls[-1],
+            calls[-1][:6],
+            ["exec", "-it", "-e", "COLORTERM=truecolor", "-e", "TERM_PROGRAM=ghostty"],
+        )
+        self.assertRegex(calls[-1][7], r"^AGENT_EXEC_ID=[0-9A-Fa-f-]{36}$")
+        self.assertEqual(
+            calls[-1][8:],
             [
-                *(
-                    "exec",
-                    "-it",
-                    "-e",
-                    "COLORTERM=truecolor",
-                    "-e",
-                    "TERM_PROGRAM=ghostty",
-                ),
                 *("-w", str(self.project), NAME),
                 *("claude", "--dangerously-skip-permissions", "--continue"),
             ],
@@ -206,7 +205,7 @@ class SbxRecipeTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
-            self.calls("sbx")[-1][6:],
+            self.calls("sbx")[-1][8:],
             ["-w", str(self.root / "sbx"), NAME, "fish"],
         )
 
@@ -221,7 +220,7 @@ class SbxRecipeTests(unittest.TestCase):
         calls = self.calls("sbx")
         self.assertEqual([call[0] for call in calls], ["ls", "create", "ls", "exec"])
         self.assertEqual(calls[1][calls[1].index("--name") + 1], "example")
-        self.assertEqual(calls[-1][6:], ["-w", str(self.project), "example", "fish"])
+        self.assertEqual(calls[-1][8:], ["-w", str(self.project), "example", "fish"])
 
     def test_run_refuses_a_folder_that_the_sandbox_does_not_mount_at_its_host_path(
         self,
