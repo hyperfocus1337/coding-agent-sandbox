@@ -13,6 +13,7 @@ The scripts behind the larger `just sbx` recipes of [`sbx/mod.just`](../../sbx/m
 | `top.sh`        | `top`                                          | Host                        |
 | `agents.sh`     | `agents`                                       | Host                        |
 | `herdr.sh`      | `herdr-add`, then the Herdr on the Mac         | Host                        |
+| `home.sh`       | `home`, `create`                               | Host                        |
 | `backup.sh`     | `backup`, `backups`, `restore`, `backup-check` | Host, restic in a container |
 
 `create.sh` and `seed.sh` find the repository through git and not through `../..`: from a git worktree they use the kit folder, the compose override and `config/` of the main checkout. `seed.sh` runs `paths.py` on the folders that it copied. Tests: [`../test/sbx.py`](../test/sbx.py).

@@ -51,7 +51,7 @@ if name == "sbx" and args[0] == "ls":
 if name == "sbx" and args[0] == "exec" and args[-2:] == ["agents", "--json"]:
     print(os.environ["STUB_AGENTS"])
 if name == "sbx" and args[0] == "inspect":
-    print(os.environ["STUB_INSPECT"])
+    print(os.environ.get("STUB_INSPECT", '{"mounts": {}}'))
 if name == "docker" and args[0] == "run" and "ls" in args:
     print(json.dumps({"struct_type": "snapshot", "id": "abcdef0123456789"}))
     for stored in os.environ["STUB_STORED"].split():
@@ -175,12 +175,14 @@ class SbxRecipeTests(unittest.TestCase):
         result = self.just("create")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        ls, create, git = self.calls("sbx")
+        ls, create, git, inspect = self.calls("sbx")
         self.assertEqual(ls, ["ls", "--format", "json"])
         # The new sandbox moves the git settings that sbx wrote into a shared folder
         self.assertEqual(
             git, ["exec", NAME, "bash", f"{self.root}/scripts/sbx/git-config.sh"]
         )
+        # It then links the shared folders of the kit below one folder on the Mac
+        self.assertEqual(inspect, ["inspect", NAME, "--format", "json"])
         self.assertEqual(
             create,
             [
@@ -214,7 +216,8 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls("sbx")
         self.assertEqual(
-            [call[0] for call in calls], ["ls", "create", "exec", "ls", "exec"]
+            [call[0] for call in calls],
+            ["ls", "create", "exec", "inspect", "ls", "exec"],
         )
         # exec.sh starts the session, with its mark on the processes of the agent
         self.assertEqual(
@@ -443,7 +446,8 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls("sbx")
         self.assertEqual(
-            [call[0] for call in calls], ["ls", "create", "exec", "ls", "exec"]
+            [call[0] for call in calls],
+            ["ls", "create", "exec", "inspect", "ls", "exec"],
         )
         self.assertEqual(calls[1][calls[1].index("--name") + 1], "example")
         self.assertEqual(calls[-1][8:], ["-w", str(self.project), "example", "fish"])
@@ -540,6 +544,24 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual((kit / ".ssh" / "config").read_text(), "Host example.com\n")
         self.assertEqual(sorted(os.listdir(kit / ".ssh")), ["config", "work-key.pub"])
         self.assertIn("other-key.pub. Make it with", result.stderr)
+
+    def test_home_links_each_shared_folder_at_its_path_below_the_home(self):
+        kit = self.home / "kit"
+        mounts = {
+            "/home/agent/.claude": str(kit / "claude"),
+            "/home/agent/.config/git": str(kit / "git"),
+        }
+        (kit / "claude" / "projects").mkdir(parents=True)
+
+        self.just("home", STUB_INSPECT=json.dumps({"mounts": mounts}))
+        result = self.just("home", STUB_INSPECT=json.dumps({"mounts": mounts}))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        links = self.home / ".local" / "state" / "coding-agent-sandbox" / "home"
+        self.assertEqual(result.stdout, f"{links}\n")
+        self.assertTrue((links / ".claude" / "projects").is_dir())
+        self.assertEqual(os.readlink(links / ".config" / "git"), str(kit / "git"))
 
     def test_git_config_moves_the_lines_of_the_sandbox_to_its_own_file(self):
         shared = self.home / ".config" / "git" / "config"

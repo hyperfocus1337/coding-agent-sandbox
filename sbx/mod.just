@@ -225,6 +225,13 @@ keys:
 seed: create
     @bash ../scripts/sbx/seed.sh "{{ NAME }}" "{{ CONTAINER }}"
 
+# A tool on the Mac reads the sessions of the sandbox below this folder, as below a home folder.
+# `create` makes the links. Run this after a change of the kit.
+
+# Link the shared folders of the kit below one folder on the Mac, and print that folder.
+home:
+    @bash ../scripts/sbx/home.sh "{{ NAME }}"
+
 # All sandboxes with the agent-state kit share one ~/.ssh folder on the Mac, for the SSH client
 # config and the public keys. `seed` fills it.
 
