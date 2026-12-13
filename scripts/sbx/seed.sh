@@ -14,7 +14,8 @@
 #     the Mac. So paths.py changes the paths of the group and project mounts in each copy.
 #   - config/.gitconfig, with the git identity, goes to ~/.config/git/gitconfig. The ~/.gitconfig
 #     of the sandbox includes it: see git-config.sh, which the create runs.
-#   - ~/.ssh gets config/.ssh/config and the public keys of SBX_SSH_KEYS (.env).
+#   - ~/.ssh gets config/.ssh/config and the public keys of SBX_SSH_KEYS (.env), and the folder
+#     of each ControlPath in that config.
 #   - ~/.config/herdr-core gets config/herdr-core/config.toml, the settings of herdr-core.
 #   - direnv approves each .envrc below the folders of the sandbox, as it does below /workspaces
 #     in the devcontainer.
@@ -110,6 +111,10 @@ fi
 if [[ -f "$root/config/.ssh/config" ]]; then
   cp "$root/config/.ssh/config" "$ssh/"
   echo "Copied config/.ssh/config."
+  # ssh does not make the folder of a ControlPath, and each login to a host with one fails without
+  # it. shortcut: only a ControlPath below ~/.ssh, upgrade when a config has one in another folder.
+  sed -n 's|^[[:space:]]*ControlPath[[:space:]]\{1,\}~/\.ssh/\(.*\)/[^/]*$|\1|p' "$ssh/config" |
+    while read -r dir; do mkdir -p "$ssh/$dir"; done
 fi
 for key in ${SBX_SSH_KEYS:-}; do
   case "$key" in /*) ;; *) key="$HOME/.ssh/$key" ;; esac

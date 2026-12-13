@@ -480,7 +480,8 @@ class SbxRecipeTests(unittest.TestCase):
         (self.root / "config" / "herdr-core").mkdir()
         (self.root / "config" / "herdr-core" / "config.toml").write_text("shell = []\n")
         (self.root / "config" / ".gitconfig").write_text("[user]\n\tname = Example\n")
-        (self.root / "config" / ".ssh" / "config").write_text("Host example.com\n")
+        ssh_config = "Host example.com\n  ControlPath ~/.ssh/sockets/%r@%h:%p\n"
+        (self.root / "config" / ".ssh" / "config").write_text(ssh_config)
         (self.home / ".ssh").mkdir()
         (self.home / ".ssh" / "work-key.pub").write_text("ssh-ed25519 AAAA example\n")
         self.write_override()
@@ -541,8 +542,11 @@ class SbxRecipeTests(unittest.TestCase):
             (kit / ".config-git" / "gitconfig").read_text(),
             "[user]\n\tname = Example\n",
         )
-        self.assertEqual((kit / ".ssh" / "config").read_text(), "Host example.com\n")
-        self.assertEqual(sorted(os.listdir(kit / ".ssh")), ["config", "work-key.pub"])
+        self.assertEqual((kit / ".ssh" / "config").read_text(), ssh_config)
+        # The folder of the ControlPath, which ssh does not make
+        self.assertEqual(
+            sorted(os.listdir(kit / ".ssh")), ["config", "sockets", "work-key.pub"]
+        )
         self.assertIn("other-key.pub. Make it with", result.stderr)
 
     def test_home_links_each_shared_folder_at_its_path_below_the_home(self):
