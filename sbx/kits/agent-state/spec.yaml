@@ -25,6 +25,10 @@ args:
     env: CLAUDE_CONFIG_DIR
 
 capabilities:
+  # A sandbox stops a short time after its last session disconnects. With this entry it runs
+  # until `sbx stop`, as the devcontainer does, so an agent in the background goes on.
+  - type: com.docker.sandbox/long-running@1
+
   # Agents
   - type: com.docker.sandbox/host-mount@1
     description: Claude Code
