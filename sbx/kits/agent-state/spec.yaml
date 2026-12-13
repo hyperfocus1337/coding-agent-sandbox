@@ -123,6 +123,16 @@ capabilities:
             "
           mode: "0644"
           overwrite: false
+        # A kit can have one lifecycle entry, so this file of the shell is here. The image has
+        # no Starship config, so the prompt in a sandbox does not show that the shell is in one.
+        # This file puts `sbx` in front of the prompt character.
+        - path: /home/agent/.config/starship.toml
+          content: |
+            [character]
+            success_symbol = '[sbx ❯](bold yellow)'
+            error_symbol = '[sbx ❯](bold red)'
+          mode: "0644"
+          overwrite: true
 
   # Shell
   - type: com.docker.sandbox/host-mount@1
