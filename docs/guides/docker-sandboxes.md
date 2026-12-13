@@ -63,6 +63,10 @@ The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/s
 
 `sbx` has its own `claude` agent, and the recipes do not use it. The kit of that agent writes `~/.claude/settings.json` again at each create, with hooks of a program that this template does not have. It also mounts an empty folder at `~/.claude/skills`. `sbx` has no agent for Pi or Oh My Pi. So the sandbox has the `shell` agent, which changes no agent files, and `sbx exec` starts each agent.
 
+### The prompt
+
+The prompt character in the sandbox is `sbx ❯`, in yellow, or in red after a command that failed. So a shell in the sandbox differs from a shell on the Mac. The kit writes `~/.config/starship.toml` for this when `sbx` creates the sandbox. The rest of the prompt is the default of Starship.
+
 ## Folders
 
 The sandbox mounts the folders of the group and project mounts of `.devcontainer/docker-compose.override.yml`. See [mounting-projects.md](mounting-projects.md). Each folder has the same path in the sandbox as on the Mac, which is the default of `sbx`.
