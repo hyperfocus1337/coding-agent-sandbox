@@ -78,10 +78,12 @@ class SbxRecipeTests(unittest.TestCase):
             stub.write_text(STUB)
             stub.chmod(0o755)
         self.log = self.home / "log"
+        (self.home / "tmp").mkdir()
         self.env = {
             **os.environ,
             "PATH": f"{bin_dir}:{os.environ['PATH']}",
             "HOME": str(self.home),
+            "TMPDIR": f"{self.home}/tmp/",
             "STUB_LOG": str(self.log),
             "COLORTERM": "truecolor",
             "TERM_PROGRAM": "ghostty",
@@ -154,6 +156,7 @@ class SbxRecipeTests(unittest.TestCase):
         self,
     ):
         self.write_override()
+        changes = self.home / ".local" / "state" / "agent-changes"
 
         result = self.just("create")
 
@@ -168,9 +171,16 @@ class SbxRecipeTests(unittest.TestCase):
                 # The mount that holds the repository of the recipes is the first folder
                 "-e",
                 f"MISE_TRUSTED_CONFIG_PATHS={self.home}/Repositories/acme:/data/example",
+                *("-e", "NODE_OPTIONS=--max-old-space-size=4096"),
+                *("-e", "PI_OAUTH_CALLBACK_HOST=0.0.0.0"),
                 *("shell", f"{self.home}/Repositories/acme", "/data/example"),
+                # The folder of pasted images, read-only, and the change logs of the agents.
+                # This home has no clipboard folder of Raycast.
+                f"{self.home}/tmp:{self.home}/tmp:ro",
+                f"{changes}:/home/agent/.local/state/agent-changes",
             ],
         )
+        self.assertTrue(changes.is_dir())
 
     def test_create_keeps_the_sandbox_that_exists(self):
         result = self.just("create", STUB_LS=self.sandbox)

@@ -14,6 +14,17 @@
 # override is only in the main checkout.
 #
 # mise trusts each mise.toml below the folders, as it does below /workspaces in the devcontainer.
+# NODE_OPTIONS and PI_OAUTH_CALLBACK_HOST are the values of .devcontainer/docker-compose.yml: a
+# published port of a sandbox, as one of the devcontainer, does not reach a callback server that
+# listens only on 127.0.0.1.
+#
+# The sandbox also gets the other folders that the compose override gives the devcontainer:
+#   - The temp folder of the macOS user and the clipboard folder of Raycast, read-only. The
+#     terminal pastes the path of a pasted image, which is in one of them.
+#   - ~/.local/state/agent-changes, where the track-session-changes hook of coding-agent-config
+#     writes the files that each session changed. A path in the sandbox is the path on the Mac,
+#     so the sandbox writes into the folder of the host sessions, not into containers/<name>.
+#
 # The agent is `shell`:
 # the kit of the stock `claude` agent writes ~/.claude/settings.json again at each create, and
 # that file is in a shared folder.
@@ -47,9 +58,20 @@ done < <([[ ! -f "$OVERRIDE" ]] || all_mounts)
 # bash 3.2 of macOS fails on an empty array with `set -u`.
 folders=("$first" ${rest[@]+"${rest[@]}"})
 
+# The target is the path as the terminal pastes it: sbx mounts a folder at its physical path
+# without it, and the temp folder is behind the symlink /var.
+others=()
+for folder in "${TMPDIR:-}" "$HOME/Library/Application Support/com.raycast.macos/clipboard"; do
+  folder="${folder%/}"
+  [[ ! -d "$folder" ]] || others+=("$folder:$folder:ro")
+done
+mkdir -p "$HOME/.local/state/agent-changes"
+others+=("$HOME/.local/state/agent-changes:/home/agent/.local/state/agent-changes")
+
 sbx create --pull never --template "$image" --kit "$root/sbx/kits/agent-state" \
   --name "$name" -e "MISE_TRUSTED_CONFIG_PATHS=$(
     IFS=:
     printf '%s' "${folders[*]}"
   )" \
-  shell "${folders[@]}"
+  -e NODE_OPTIONS=--max-old-space-size=4096 -e PI_OAUTH_CALLBACK_HOST=0.0.0.0 \
+  shell "${folders[@]}" "${others[@]}"
