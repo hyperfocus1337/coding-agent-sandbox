@@ -14,7 +14,7 @@ python3 scripts/test/sbx.py
 python3 scripts/test/transcript.py
 ```
 
-`cas-resume.sh` and `cbx-resume.sh` are bash scripts that need fish. Each runs its function, `cas` or `cbx`, against stubs of `just` and `fzf`, and `cas-resume.sh` also against a stub of `docker`:
+`cas-resume.sh` and `cbx-resume.sh` are bash scripts that need fish. Each runs its function, `cas` or `cbx`, against stubs of `just` and `fzf`. `cas-resume.sh` also has a stub of `docker`, and `cbx-resume.sh` one of `pbcopy`:
 
 ```sh
 scripts/test/cas-resume.sh

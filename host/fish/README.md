@@ -7,7 +7,7 @@ The `cas` and `cbx` commands for the fish shell of the host: `cas` drives the de
 | [`functions/cas.fish`](functions/cas.fish)     | The `cas` function and its `_cas_*` helpers. fish loads the file on the first use of `cas`. |
 | [`completions/cas.fish`](completions/cas.fish) | The completions: commands, agents, projects in the container, and orgs to mount.            |
 | [`functions/cbx.fish`](functions/cbx.fish)     | The `cbx` function and its `_cbx_*` helpers.                                                |
-| [`completions/cbx.fish`](completions/cbx.fish) | The completions: commands, agents, and projects.                                            |
+| [`completions/cbx.fish`](completions/cbx.fish) | The completions: commands, agents, projects, and orgs to mount.                             |
 
 ## Install
 
