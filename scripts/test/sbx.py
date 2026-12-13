@@ -175,8 +175,12 @@ class SbxRecipeTests(unittest.TestCase):
         result = self.just("create")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        ls, create = self.calls("sbx")
+        ls, create, git = self.calls("sbx")
         self.assertEqual(ls, ["ls", "--format", "json"])
+        # The new sandbox moves the git settings that sbx wrote into a shared folder
+        self.assertEqual(
+            git, ["exec", NAME, "bash", f"{self.root}/scripts/sbx/git-config.sh"]
+        )
         self.assertEqual(
             create,
             [
@@ -209,7 +213,9 @@ class SbxRecipeTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls("sbx")
-        self.assertEqual([call[0] for call in calls], ["ls", "create", "ls", "exec"])
+        self.assertEqual(
+            [call[0] for call in calls], ["ls", "create", "exec", "ls", "exec"]
+        )
         # exec.sh starts the session, with its mark on the processes of the agent
         self.assertEqual(
             calls[-1][:6],
@@ -436,7 +442,9 @@ class SbxRecipeTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls("sbx")
-        self.assertEqual([call[0] for call in calls], ["ls", "create", "ls", "exec"])
+        self.assertEqual(
+            [call[0] for call in calls], ["ls", "create", "exec", "ls", "exec"]
+        )
         self.assertEqual(calls[1][calls[1].index("--name") + 1], "example")
         self.assertEqual(calls[-1][8:], ["-w", str(self.project), "example", "fish"])
 
@@ -525,23 +533,49 @@ class SbxRecipeTests(unittest.TestCase):
             self.calls("sbx")[-1],
             ["secret", "set", "github", "--force", "example-token\n"],
         )
-        name = subprocess.run(
-            [
-                "git",
-                "config",
-                "--file",
-                str(kit / ".config-git" / "config"),
-                "--includes",
-                "user.name",
-            ],
+        self.assertEqual(
+            (kit / ".config-git" / "gitconfig").read_text(),
+            "[user]\n\tname = Example\n",
+        )
+        self.assertEqual((kit / ".ssh" / "config").read_text(), "Host example.com\n")
+        self.assertEqual(sorted(os.listdir(kit / ".ssh")), ["config", "work-key.pub"])
+        self.assertIn("other-key.pub. Make it with", result.stderr)
+
+    def test_git_config_moves_the_lines_of_the_sandbox_to_its_own_file(self):
+        shared = self.home / ".config" / "git" / "config"
+        shared.parent.mkdir(parents=True)
+        managed = '[hook "example"]\n\tevent = pre-commit\n'
+        shared.write_text(managed)
+        for key, value in (
+            ("include.path", "gitconfig"),
+            ("safe.directory", "/data/example"),
+            ("core.checkStat", "minimal"),
+        ):
+            subprocess.run(["git", "config", "--file", shared, key, value], check=True)
+
+        for _ in range(2):
+            subprocess.run(
+                ["bash", ROOT / "scripts" / "sbx" / "git-config.sh"],
+                check=True,
+                env=self.env,
+            )
+
+        # The shared file is again the file that chezmoi wrote
+        self.assertEqual(shared.read_text(), managed)
+        own = subprocess.run(
+            ["git", "config", "--file", self.home / ".gitconfig", "--list"],
             check=True,
             capture_output=True,
             text=True,
         )
-        self.assertEqual(name.stdout, "Example\n")
-        self.assertEqual((kit / ".ssh" / "config").read_text(), "Host example.com\n")
-        self.assertEqual(sorted(os.listdir(kit / ".ssh")), ["config", "work-key.pub"])
-        self.assertIn("other-key.pub. Make it with", result.stderr)
+        self.assertEqual(
+            sorted(own.stdout.splitlines()),
+            [
+                "core.checkstat=minimal",
+                f"include.path={self.home}/.config/git/gitconfig",
+                "safe.directory=/data/example",
+            ],
+        )
 
     def test_seed_refuses_a_sandbox_from_before_the_git_mount(self):
         result = self.just("seed", STUB_LS=self.sandbox, STUB_INSPECT='{"mounts": {}}')

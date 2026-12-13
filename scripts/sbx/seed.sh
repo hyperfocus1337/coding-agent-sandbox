@@ -12,8 +12,8 @@
 #     herdr-core: a host Herdr refuses two machines with the identity of one core.
 #   - The devcontainer has a project below /workspaces, and the sandbox has it at its path on
 #     the Mac. So paths.py changes the paths of the group and project mounts in each copy.
-#   - git reads ~/.config/git/config and ~/.gitconfig, and sbx writes the second file. So
-#     config/.gitconfig, with the git identity, goes next to the first file, which includes it.
+#   - config/.gitconfig, with the git identity, goes to ~/.config/git/gitconfig. The ~/.gitconfig
+#     of the sandbox includes it: see git-config.sh, which the create runs.
 #   - ~/.ssh gets config/.ssh/config and the public keys of SBX_SSH_KEYS (.env).
 #   - ~/.config/herdr-core gets config/herdr-core/config.toml, the settings of herdr-core.
 #   - direnv approves each .envrc below the folders of the sandbox, as it does below /workspaces
@@ -99,7 +99,6 @@ fi
 
 if [[ -f "$root/config/.gitconfig" ]]; then
   cp "$root/config/.gitconfig" "$git/gitconfig"
-  git config --file "$git/config" --replace-all include.path gitconfig '^gitconfig$'
   echo "Copied config/.gitconfig."
 fi
 

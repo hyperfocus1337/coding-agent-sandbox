@@ -25,6 +25,9 @@
 #     writes the files that each session changed. A path in the sandbox is the path on the Mac,
 #     so the sandbox writes into the folder of the host sessions, not into containers/<name>.
 #
+# After the create, git-config.sh moves the git settings that sbx wrote into a shared folder to
+# the ~/.gitconfig of the sandbox, with the include of the git identity.
+#
 # The agent is `shell`:
 # the kit of the stock `claude` agent writes ~/.claude/settings.json again at each create, and
 # that file is in a shared folder.
@@ -75,3 +78,4 @@ sbx create --pull never --template "$image" --kit "$root/sbx/kits/agent-state" \
   )" \
   -e NODE_OPTIONS=--max-old-space-size=4096 -e PI_OAUTH_CALLBACK_HOST=0.0.0.0 \
   shell "${folders[@]}" "${others[@]}"
+sbx exec "$name" bash "$root/scripts/sbx/git-config.sh"
