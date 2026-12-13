@@ -36,7 +36,8 @@ set -u
 container="${1?usage: exec.sh <container> <fish-command> [docker-exec-option...]}"
 command="${2?usage: exec.sh <container> <fish-command> [docker-exec-option...]}"
 shift 2
-id="$(uuidgen)"
+# A Linux host can be without uuidgen. An empty mark would be the mark of each session.
+id="$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)"
 
 # Runs in the container. $1 is the id. The sh that runs it does not have the mark.
 # shellcheck disable=SC2016
