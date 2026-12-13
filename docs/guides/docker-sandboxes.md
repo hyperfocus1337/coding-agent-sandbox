@@ -229,6 +229,12 @@ Two paths of the table follow from what `sbx` does in a sandbox:
 - `sbx` sets `safe.directory` and `core.checkStat` with `git config --global` at the create. A new sandbox has no `~/.gitconfig` then, so git writes them to `~/.config/git/config`, a file that chezmoi of coding-agent-config manages, and chezmoi then asks before each apply. So `just sbx create` runs [`git-config.sh`](../../scripts/sbx/git-config.sh) in the new sandbox. It moves these lines to `~/.gitconfig`, on the disk of the sandbox, and adds the include of the git identity there. In a check on 2026-12-13, `~/.gitconfig` stayed as it was through a stop and a start.
 - `sbx` sets `GH_TOKEN` to a placeholder, and its proxy puts in the token of the secret store (`sbx secret ls`). A `gh auth login` in the sandbox has no effect, because the variable wins.
 
+### Read the sessions on the Mac
+
+`sbx` keeps each shared folder in a folder on the Mac with a hash as its name. A tool on the Mac that lists agent sessions looks for them below a home folder, such as `~/.claude/projects`. So `just sbx home` makes `~/.local/state/coding-agent-sandbox/home`, with a link for each shared folder at its path below the home of the sandbox, and prints that folder. `just sbx create` runs it for a new sandbox.
+
+A tool reads the sessions of the sandbox with that folder as its `HOME`, also while the sandbox is stopped. A session names the folders of the Mac, so its paths need no change. The command that resumes such a session is `cbx resume <agent> <id> <folder>`. Run `just sbx home` again after a change of the kit.
+
 ### Backup
 
 `just sbx backup` writes a snapshot of the shared folders of the kit with restic, as `just backup` does for the volumes of the devcontainer. The script is [`scripts/sbx/backup.sh`](../../scripts/sbx/backup.sh), and restic runs in a container of the Docker on the Mac. The project folders are not in the backup.
