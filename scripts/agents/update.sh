@@ -6,6 +6,8 @@ if [[ "${DEVCONTAINER:-}" == true ]]; then
   # Use the container's CLI bin directory; preserve the host's pnpm settings.
   export PNPM_HOME=/usr/local/share/npm-global
   platform=devcontainer
+  # The image sets DEVCONTAINER in a sandbox of Docker Sandboxes too. sbx sets this variable.
+  [[ -z "${SANDBOX_VM_ID:-}" ]] || platform=sandbox
 else
   platform=host
 fi

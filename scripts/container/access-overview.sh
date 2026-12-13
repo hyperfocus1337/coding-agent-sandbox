@@ -87,7 +87,10 @@ ssh_table() {
   done
 }
 
-printf '# Container access overview\n\n'
+# The image sets no variable that tells a sandbox of Docker Sandboxes from the devcontainer.
+# sbx sets this one.
+if [[ -n "${SANDBOX_VM_ID:-}" ]]; then where=Sandbox; else where=Container; fi
+printf '# %s access overview\n\n' "$where"
 printf 'Generated %s on %s as %s.\n' "$(date -Is)" "$(hostname)" "$(id -un)"
 
 # ===== Source control =====

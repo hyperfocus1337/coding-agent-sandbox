@@ -12,6 +12,11 @@ NAME := env("SBX_NAME", "coding-agent-sandbox")
 # The devcontainer. `seed` copies the agent state from it.
 CONTAINER := "coding-agent-sandbox-devcontainer"
 
+# This repository and the coding-agent-config repository next to it. The sandbox mounts each
+# folder at its path on the Mac, so these are their paths in the sandbox too.
+ROOT := parent_directory(source_directory())
+CONFIG_DIR := parent_directory(ROOT) / "coding-agent-config"
+
 # List the sbx recipes (default when running `just sbx` with no recipe).
 default:
     @just --justfile "{{ justfile() }}" --list sbx --unsorted
@@ -99,6 +104,45 @@ agents:
 top VIEW="":
     @bash ../scripts/sbx/top.sh "{{ NAME }}" "$@"
 
+# The report names accounts and hosts, so it lands in docs/host/, which is gitignored. The script
+# is the one of the devcontainer, sent in as the bash -c argument.
+
+# Write a Markdown overview of the access that glab, gh, aws, az, oci and SSH have in the sandbox.
+access-overview:
+    @mkdir -p ../docs/host && sbx exec "{{ NAME }}" bash -c "$(cat ../scripts/container/access-overview.sh)" > ../docs/host/access-overview-sbx.md && echo "wrote docs/host/access-overview-sbx.md"
+
+# The recipes below run a recipe of the Justfile in the sandbox, as the devcontainer runs it.
+# The sandbox has DEVCONTAINER=true from the image, so such a recipe does its work there. What
+# they install is on the disk of the sandbox, which `rm` deletes.
+
+# Install the agent extensions (Claude plugins, skills, MCP servers) in the sandbox.
+install-extensions:
+    sbx exec -it -w "{{ CONFIG_DIR }}" "{{ NAME }}" just extensions
+
+# Update Pi, Oh My Pi, Claude Code and Codex on the Mac and in the sandbox.
+update-agents:
+    #!/usr/bin/env bash
+    status=0
+    export UPDATE_AGENTS_COLOR=0
+    if [[ -t 1 && "${TERM:-}" != dumb && -z "${NO_COLOR:-}" ]]; then
+        export UPDATE_AGENTS_COLOR=1
+    fi
+    bash ../scripts/agents/update.sh || status=1
+    sbx exec -e "UPDATE_AGENTS_COLOR=$UPDATE_AGENTS_COLOR" "{{ NAME }}" bash "{{ ROOT }}/scripts/agents/update.sh" || status=1
+    exit "$status"
+
+# ARGS go to mise, as for `just bump`. -t, on a terminal only, lets mise prompt and show progress.
+
+# Bump the mise.toml pins to their newest release, in the sandbox (build the images afterwards).
+[no-exit-message]
+[positional-arguments]
+bump *ARGS:
+    @sbx exec -i $([ -t 0 ] && echo -t) -w "{{ ROOT }}" "{{ NAME }}" just bump "$@"
+
+# Bump the mise.toml pins and update the agents, in the sandbox (build the images afterwards).
+update:
+    @sbx exec -it -w "{{ ROOT }}" "{{ NAME }}" just update
+
 # restic writes encrypted snapshots of the shared folders of the kit to
 # ~/Backups/coding-agent-sandbox-sbx (or SANDBOX_BACKUP_REPO), with the password of
 # config/.restic-password. The project folders are not in the backup. See the header of
@@ -125,6 +169,22 @@ restore FOLDER SNAPSHOT="latest":
 # Verify the backup repository.
 backup-check:
     @bash ../scripts/sbx/backup.sh check
+
+# `sbx df` is the disk that Docker Sandboxes uses on the Mac, for the templates and the
+# sandboxes. The other lines are the disks of the sandbox, and the Docker in it. `sbx exec`
+# starts a stopped sandbox, so both recipes do.
+
+# Show the disk use of Docker Sandboxes on the Mac, of the sandbox, and of the Docker in it.
+disk-usage:
+    @sbx df
+    @sbx exec "{{ NAME }}" sh -c 'df -h / /var/lib/docker && docker system df'
+
+# Safe: keeps the volumes and the images in use. The templates on the Mac are not in it, see
+# "Measured cost" in docs/guides/docker-sandboxes.md.
+
+# Remove stopped containers, unused networks, dangling images and build cache of the Docker in the sandbox.
+prune:
+    sbx exec "{{ NAME }}" docker system prune -f
 
 # positional-arguments: passes each argument as one word, so an agent argument with a space
 # stays whole. no-exit-message: "not mounted" is an answer, not a failed recipe. Keep the
