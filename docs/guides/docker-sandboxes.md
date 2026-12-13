@@ -17,58 +17,73 @@ The `allow-all` network policy is global: every local sandbox can reach every ho
 
 ## Build and run
 
-`just sbx build` builds `Dockerfile.sbx` on the local `devcontainer-agent:latest` image and loads the result into `sbx`. Run `just pull` or `just build` first to get a current agent image. Then start Claude Code in a sandbox on a project:
+`just sbx build` builds `Dockerfile.sbx` on the local `devcontainer-agent:latest` image and loads the result into `sbx`. Run `just pull` or `just build` first to get a current agent image. Then fill the shared folders of the agents one time, and start Claude Code in a folder:
 
 ```bash
+just sbx seed
 just sbx run claude ~/Repositories/acme/example
 ```
 
-The recipe does these steps:
+The recipes use one sandbox, `coding-agent-sandbox`, for all folders and all agents, as the devcontainer is one container. `just sbx run` does these steps:
 
 1. It loads your SSH keys into the SSH agent of the Mac. See [SSH keys](#ssh-keys).
-2. When a sandbox of this agent on this project exists, it starts that sandbox again.
-3. If not, it creates a sandbox from the template, with the kit of [Agent state](#agent-state).
+2. When the sandbox does not exist, it creates the sandbox from the template, with the kit of [Agent state](#agent-state) and the folders of [Folders](#folders).
+3. It starts the agent in the sandbox, at the path where the sandbox mounts the folder. A stopped sandbox starts first.
 
-`sbx` mounts the project at its host path, and the agent starts there. A stopped sandbox keeps its state. `sbx rm <name>` deletes the sandbox and keeps the project files on the host.
+The agent is a command in the sandbox. `claude`, `codex`, `pi` and `omp` get the flag that skips their approval prompts, and each other command, such as `gemini` or `fish`, runs as it is. The arguments after the folder go to the agent, for example `just sbx run claude . --continue`. Without a folder, the agent starts in the current folder.
+
+`sbx stop coding-agent-sandbox` stops the sandbox, and it keeps its state. `sbx rm coding-agent-sandbox` deletes the sandbox and keeps the files on the host.
 
 ### Recipes
 
-The recipes are in `sbx/mod.just`, and `just sbx` lists them. The other commands, such as `sbx ls`, `sbx stop` and `sbx rm`, have no recipe.
+The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/sbx/`, and `just sbx` lists them. The other commands, such as `sbx ls`, `sbx stop` and `sbx rm`, have no recipe.
 
-| Recipe                                       | Does                                                                             |
-| -------------------------------------------- | -------------------------------------------------------------------------------- |
-| `just sbx run <agent> [project] [arguments]` | Starts an agent in a sandbox. Without a project, it uses the current folder.     |
-| `just sbx keys`                              | Loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac. `run` does this. |
-| `just sbx shell <name>`                      | Opens a fish shell in a sandbox.                                                 |
-| `just sbx ssh-dir`                           | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.               |
-| `just sbx build`                             | Builds the template and loads it into `sbx`.                                     |
+| Recipe                                      | Does                                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------------------- |
+| `just sbx run <agent> [folder] [arguments]` | Starts an agent in the sandbox, in a folder that the sandbox mounts.             |
+| `just sbx create`                           | Creates the sandbox, when it does not exist. `run` and `seed` do this.           |
+| `just sbx seed`                             | Fills the shared folders of the kit from the devcontainer and from `config/`.    |
+| `just sbx keys`                             | Loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac. `run` does this. |
+| `just sbx ssh-dir`                          | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.               |
+| `just sbx build`                            | Builds the template and loads it into `sbx`.                                     |
 
-### More folders
+### The agent of the sandbox
 
-A sandbox can mount more than one folder. The first path is the project. Add each other folder as one more argument:
+`sbx` has its own `claude` agent, and the recipes do not use it. The kit of that agent writes `~/.claude/settings.json` again at each create, with hooks of a program that this template does not have. It also mounts an empty folder at `~/.claude/skills`. `sbx` has no agent for Pi or Oh My Pi. So the sandbox has the `shell` agent, which changes no agent files, and `sbx exec` starts each agent.
+
+## Folders
+
+The sandbox mounts the group and project mounts of `.devcontainer/docker-compose.override.yml`, at the same paths as the devcontainer. See [mounting-projects.md](mounting-projects.md).
+
+| Folder on the Mac               | Path in the sandbox           |
+| ------------------------------- | ----------------------------- |
+| `~/Repositories/<org>`, a group | `/workspaces/groups/<org>`    |
+| A project folder                | `/workspaces/projects/<name>` |
+| This repository                 | Its host path                 |
+
+The same paths keep the settings and the history of the agents valid in both setups, because Claude Code finds the sessions of a project by its path. `sbx` mounts its first folder only at the host path, and the recipes give it this repository. `just sbx run` starts the agent below `/workspaces`, also for this repository.
+
+`sbx` accepts folders only when it creates a sandbox. To add a folder, add it to the override, then delete the sandbox. The next run creates the sandbox again:
 
 ```bash
-just sbx run claude ~/Repositories/acme/example ~/Repositories/acme/docs:ro ~/Repositories/acme/data:/workspace/data
+just add-project ~/Repositories/acme
+sbx rm coding-agent-sandbox
+just sbx run claude ~/Repositories/acme/example
 ```
 
-| Argument         | Mount in the sandbox            |
-| ---------------- | ------------------------------- |
-| `PATH`           | At the host path, writable      |
-| `PATH:ro`        | At the host path, read-only     |
-| `PATH:TARGET`    | At the path `TARGET`, writable  |
-| `PATH:TARGET:ro` | At the path `TARGET`, read-only |
+A new repository in a mounted group needs no new sandbox. The agent state stays after `sbx rm`, because it is in the shared folders of the kit. The other mounts of the override, such as the folder for pasted screenshots, are not in the sandbox.
 
-`TARGET` is an absolute path in the sandbox, and each folder needs its own. The project does not accept a `TARGET`. Without a path argument, the sandbox mounts no host folder and the agent works in the filesystem of the sandbox.
+With one sandbox, each agent can read and write each mounted folder, as in the devcontainer. A sandbox for each project isolates the projects from each other, but each sandbox takes 8 GiB of memory and 10 CPUs by default. The recipes do not make such sandboxes.
 
 ## Agent state
 
-The kit in `sbx/kits/agent-state` keeps the logins, settings and history of the agents, as the named volumes of compose do for the devcontainer. A kit is a YAML file that adds settings to a sandbox. `just sbx run` adds the kit when it creates a sandbox, with this command:
+The kit in `sbx/kits/agent-state` keeps the logins, settings and history of the agents, as the named volumes of compose do for the devcontainer. A kit is a YAML file that adds settings to a sandbox. `just sbx create` adds the kit when it creates the sandbox, with this command:
 
 ```bash
-sbx run --pull never --template coding-agent-sandbox/devcontainer-sbx:local --kit <repo>/sbx/kits/agent-state claude ~/Repositories/acme/example
+sbx create --pull never --template coding-agent-sandbox/devcontainer-sbx:local --kit <repo>/sbx/kits/agent-state --name coding-agent-sandbox -e MISE_TRUSTED_CONFIG_PATHS=/workspaces shell <repo> <folders>
 ```
 
-`sbx` applies a kit only when it creates the sandbox. An existing sandbox does not get the kit.
+`sbx` applies a kit only when it creates the sandbox. An existing sandbox does not get the kit, and it does not get a path that you add to the kit later.
 
 Each path of the kit is a host mount: a folder on the Mac that all sandboxes with the kit share, also at the same time. The folders stay after `sbx rm`, and the next sandbox with the kit gets them again. `sbx inspect <name>` shows the folder of each path, below `~/Library/Application Support/com.docker.sandboxes/sandboxes/kit-host-mounts`.
 
@@ -76,6 +91,7 @@ Each path of the kit is a host mount: a folder on the Mac that all sandboxes wit
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Agents              | `.claude`, `.codex`, `.gemini`, `.pi`, `.omp`, `.opencode`, `.local/share/opencode`, `.config/opencode`, `.agents`, `.gitlab`, `.config/ccstatusline` |
 | Command-line logins | `.config/glab-cli`, `.aws`, `.azure`, `.oci`                                                                                                          |
+| Git                 | `.config/git`                                                                                                                                         |
 | SSH                 | `.ssh`                                                                                                                                                |
 | Shell               | `.local/share/fish`, `backups`                                                                                                                        |
 
@@ -83,9 +99,29 @@ The kit also sets `CLAUDE_CONFIG_DIR` to `/home/agent/.claude`, as compose does.
 
 The host mounts differ from the named volumes of compose:
 
-- A host mount starts empty and hides the files that the image has at its path. A named volume copies those files on its first use. So the kit does not mount all of `~/.config`, where the image has `pnpm/config.yaml`. The logins of other tools in `~/.config`, such as `gh`, do not stay after `sbx rm`. In `~/.ssh`, the kit writes `known_hosts` again.
+- A host mount starts empty and hides the files that the image has at its path. A named volume copies those files on its first use. So the kit does not mount all of `~/.config`, where the image has `pnpm/config.yaml`. The logins of other tools in `~/.config`, such as `wrangler`, do not stay after `sbx rm`. In `~/.ssh`, the kit writes `known_hosts` again.
 - The login files are on the Mac as plain files that your macOS user can read. With compose they are in the Docker VM.
-- `sbx` finds the folders by the absolute path of the kit folder and the path in the sandbox. `just sbx run` uses the kit folder of the main checkout, also from a git worktree of this repo. After a move of the repo, a sandbox starts with empty folders.
+- `sbx` finds the folders by the absolute path of the kit folder and the path in the sandbox. `just sbx create` uses the kit folder of the main checkout, also from a git worktree of this repo. After a move of the repo, a sandbox starts with empty folders.
+
+### Fill the folders
+
+The folders start empty. `just sbx seed` fills them from the devcontainer and from `config/`, so the sandbox needs no new logins. It creates the sandbox when it does not exist.
+
+| Data         | Source                                                                 | Target                                                           | On a second run                      |
+| ------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
+| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh`             | The folder of that path                                          | Only an empty folder gets the files. |
+| Git identity | `config/.gitconfig`                                                    | `~/.config/git/gitconfig`, which `~/.config/git/config` includes | Written again.                       |
+| SSH files    | `config/.ssh/config`, and the public key of each key in `SBX_SSH_KEYS` | `~/.ssh`                                                         | Written again.                       |
+| GitHub token | `gh auth token` in the devcontainer, which must run                    | The `sbx` secret store, for all sandboxes                        | Written again.                       |
+
+A folder with files stays as it is, so a second run does not put old files over the work of the sandbox. To copy a folder again, empty it first. Run the seed while no agent works in the devcontainer, because a file that changes during the copy can be incomplete. The seed does not copy `~/.ssh`, because the devcontainer has private keys there.
+
+After the seed, each setup has its own copy of the state, and a session of one setup does not show in the other. Both copies hold the same login tokens. When an agent renews its token in one setup, the other setup can lose that login. Log in again there.
+
+Two paths of the table follow from what `sbx` does in a sandbox:
+
+- `sbx` writes `~/.gitconfig`. So the git identity is in `~/.config/git`, the other folder where git reads its config.
+- `sbx` sets `GH_TOKEN` to a placeholder, and its proxy puts in the token of the secret store (`sbx secret ls`). A `gh auth login` in the sandbox has no effect, because the variable wins.
 
 ## SSH keys
 
@@ -96,15 +132,14 @@ The `agent-state` kit forwards the SSH agent of the Mac into each sandbox that y
 Do these steps one time:
 
 1. Name the keys that the agents can use in `.env`, as `SBX_SSH_KEYS`. Use file names in `~/.ssh` or absolute paths, with a space between them.
-2. Create a sandbox with `just sbx run`.
-3. Copy your SSH client config and your public keys to the folder that the sandboxes mount at `~/.ssh`.
-4. Make sure that the sandbox sees the keys.
+2. Run `just sbx seed`. It copies your SSH client config and the public key of each named key to the folder that the sandboxes mount at `~/.ssh`.
+3. Make sure that the sandbox sees the keys.
 
 ```bash
 echo 'SBX_SSH_KEYS="your-key other-key"' >> .env
-just sbx run claude ~/Repositories/acme/example
-cp config/.ssh/config ~/.ssh/your-key.pub "$(just sbx ssh-dir)"
-sbx exec -it <name> ssh-add -l
+just sbx keys
+just sbx seed
+sbx exec -it coding-agent-sandbox ssh-add -l
 ```
 
 `just sbx run` loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac before each start, because that agent has no keys after a restart of the Mac. For a key with a passphrase, `ssh-add` asks one time and keeps the passphrase in the macOS keychain. Without `SBX_SSH_KEYS`, the recipe loads no key, and it prints a warning when the agent is empty. `sbx` uses the `SSH_AUTH_SOCK` of the shell that creates, starts or joins the sandbox.
@@ -116,8 +151,8 @@ All sandboxes with the kit share one `~/.ssh` folder, and it stays after `sbx rm
 | File           | Source                                                                                                         |
 | -------------- | -------------------------------------------------------------------------------------------------------------- |
 | `known_hosts`  | The kit writes the host keys of `github.com` into a new folder. `ssh` adds each other host on the first login. |
-| `config`       | You copy it. The `config/.ssh/config` of the devcontainer works without a change.                              |
-| `your-key.pub` | You copy it, for each `IdentityFile` in `config`.                                                              |
+| `config`       | `just sbx seed` copies `config/.ssh/config`, the file of the devcontainer.                                     |
+| `your-key.pub` | `just sbx seed` copies it, for each key in `SBX_SSH_KEYS`.                                                     |
 
 An `IdentityFile ~/.ssh/your-key` line works without the private key when `your-key.pub` is in the same folder: `ssh` reads the public key and asks the agent for the signature. Without a `config`, `ssh` tries each key of the agent in turn. On a host where you have more than one account, that can select the wrong account, so give such a host an `IdentityFile` and `IdentitiesOnly yes`.
 
@@ -151,6 +186,7 @@ Measured on 2026-12-12 with `sbx` 0.56.0, on a Mac with 10 CPUs:
 | `sbx template load` of the 17 GB image  | 4 min 32 s                                                                                 |
 | Disk that `sbx` uses for the template   | 16 GB after the load and 30 GB after the first sandbox, in addition to the image in Docker |
 | First `sbx create` from the template    | 4 min 43 s, with the `shell` agent                                                         |
+| `just sbx create` with 23 folders       | 71 s                                                                                       |
 | Each later `sbx create` with that agent | 18 s                                                                                       |
 | Sandbox resources                       | 10 CPUs and 8 GiB of memory, by default                                                    |
 
@@ -163,8 +199,10 @@ sbx template rm <image>
 
 ## Limits
 
-| Topic                 | Behavior                                                                                                                                                                                                                                                                                 |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Docker in the sandbox | No Docker daemon. The template is not based on a `-docker` image of `sbx`, and the `docker:dind` sidecar of compose is not there.                                                                                                                                                        |
-| Agent login and state | Without the kit of [Agent state](#agent-state), the agent settings and history start empty in each new sandbox. An agent with a credential in the `sbx` secret store (`sbx secret ls`) needs no login, because the proxy adds the credential. Log in to the other agents in the sandbox. |
-| Compose features      | Published ports, herdr-core, Watchtower and the `entrypoint.sh` steps do not apply.                                                                                                                                                                                                      |
+| Topic                 | Behavior                                                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Docker in the sandbox | No Docker daemon. The template is not based on a `-docker` image of `sbx`, and the `docker:dind` sidecar of compose is not there.       |
+| Agent login and state | The shared folders of [Agent state](#agent-state) start empty. Fill them with `just sbx seed`, or log in to each agent in the sandbox.  |
+| Folders               | The sandbox gets its folders when `sbx` creates it. A new mount in the compose override needs a new sandbox. See [Folders](#folders).   |
+| Devcontainer recipes  | `just sessions`, `just agent-usage`, and the sleep guard and resume labels of `exec.sh` use `docker exec`. They do not see the sandbox. |
+| Compose features      | Published ports, herdr-core, Watchtower and the `entrypoint.sh` steps do not apply.                                                     |

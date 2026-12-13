@@ -8,6 +8,7 @@ The scripts behind the `Justfile` recipes and the image build. Run them through 
 | [`container/`](container/)   | Restart, volume ownership, access overview, resource view.            | Host, or sent into the container        |
 | [`image/`](image/)           | Files that `Dockerfile.base` copies into the image.                   | In the image                            |
 | [`projects/`](projects/)     | Mount, list, rename, and resolve projects under `/workspaces`.        | Host                                    |
+| [`sbx/`](sbx/)               | Create, start, and fill the Docker Sandboxes sandbox.                 | Host                                    |
 | [`watchtower/`](watchtower/) | Watchtower GHCR credentials.                                          | Host                                    |
 | [`test/`](test/)             | Tests for the Python scripts and `agents/exec.sh`.                    | Host                                    |
 
