@@ -74,7 +74,7 @@ cbx add project ~/notes --no-recreate
 | `cbx add project [<path>]` | The folder itself. Without a path, you pick a repo that no mount shows.                             |
 | `cbx add [<path>]`         | A group for a path under `~/Repositories`, a project for each other path.                           |
 
-`cbx rename <project> <new-name>` renames the folder on the Mac. It shows the old and the new path, lists the agents that run in the folder, and asks. A repo in a group needs nothing more, because the sandbox shows the new name at once. A mount, such as the group `acme`, also gets its new name in the override, and then `cbx --recreate` runs.
+`cbx rename <project> <new-name>` renames the folder on the Mac. It shows the old and the new path, lists the agents that run in the folder, and asks. A repo in a group needs nothing more, because the sandbox shows the new name at once. A mount, such as the group `acme`, also gets its new name in the override, and then `cbx --recreate` runs. `cbx rename` refuses a rename that moves this repository, see [Move the repository](docker-sandboxes.md#move-the-repository).
 
 The devcontainer reads the same override. A mount that `cbx` adds or renames is thus a mount of `cas` too, and the next `cas --restart` applies it there. `cbx` runs the recipes `just add-project` and `just rename-project` for the change, which call no Docker.
 

@@ -38,12 +38,12 @@ The sandbox runs until `sbx stop coding-agent-sandbox`, also with no session in 
 
 `just sbx run` starts each session through [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh), the script that starts the agents of the devcontainer. So a session in the sandbox has these functions:
 
-| Function              | Behavior                                                                                                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Closed terminal       | `sbx exec` leaves the program running after a hangup. `exec.sh` stops each process of the session in the sandbox.                                                    |
-| Sleep of the Mac      | While the agent works, `caffeinate` holds off idle sleep. See [agent-sleep.md](agent-sleep.md).                                                                      |
-| Notifications         | The agent gets the `TERM_PROGRAM` of the host terminal, and Pi starts with its notify extension. See [agent-notifications.md](agent-notifications.md).               |
-| Resume label in Herdr | `exec.sh` keeps the commands of `AGENT_RESUME` and `AGENT_RESUME_ID` on the terminal. No recipe sets them for a sandbox yet. See [agent-resume.md](agent-resume.md). |
+| Function              | Behavior                                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Closed terminal       | `sbx exec` leaves the program running after a hangup. `exec.sh` stops each process of the session in the sandbox.                                                                           |
+| Sleep of the Mac      | While the agent works, `caffeinate` holds off idle sleep. See [agent-sleep.md](agent-sleep.md).                                                                                             |
+| Notifications         | The agent gets the `TERM_PROGRAM` of the host terminal, and Pi starts with its notify extension. See [agent-notifications.md](agent-notifications.md).                                      |
+| Resume label in Herdr | `exec.sh` keeps the commands of `AGENT_RESUME` and `AGENT_RESUME_ID` on the terminal. [`cbx`](cbx.md#herdr) sets them, and `just sbx run` does not. See [agent-resume.md](agent-resume.md). |
 
 ### Another sandbox
 
@@ -61,20 +61,39 @@ Each sandbox with the kit has the same shared folders, so the sandbox `example` 
 
 The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/sbx/`, and `just sbx` lists them. The fish function [`cbx`](cbx.md) is a front end to them, with the command forms of `cas`: it picks a project by its name, and it asks before it stops agent sessions.
 
-| Recipe                                                 | Does                                                                                                            |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `just sbx run <agent> [folder] [arguments]`            | Starts an agent in the sandbox, in a folder that the sandbox mounts.                                            |
-| `just sbx create`                                      | Creates the sandbox, when it does not exist. `run` and `seed` do this.                                          |
-| `just sbx seed`                                        | Fills the shared folders of the kit from the devcontainer and from `config/`.                                   |
-| `just sbx keys`                                        | Loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac. `run` does this.                                |
-| `just sbx ssh-dir`                                     | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.                                              |
-| `just sbx build`                                       | Builds the template and loads it into `sbx`.                                                                    |
-| `just sbx start`, `stop`, `rm`, `status`               | Start, stop or remove the sandbox, or print its state. `stop` and `rm` do not ask.                              |
-| `just sbx projects [view]`                             | List the projects, or the mounts with their state (`--table`, `--group`).                                       |
-| `just sbx resolve-project <name>`, `mount-path <name>` | Print the folder of a project, or its path below `/workspaces` of the devcontainer.                             |
-| `just sbx transcript <pattern>`                        | Copy a session transcript to `/tmp/copied-sessions` on the other side, the Mac or the sandbox.                  |
-| `just sbx sessions <command>`, `agents`                | List the Claude sessions with the command that resumes each, or all agent sessions.                             |
-| `just sbx top [view]`                                  | Watch the agents, the sessions (`--sessions`), htop (`--htop`), the processes (`--ps`) or `vmstat` (`--stats`). |
+| Recipe                                                           | Does                                                                                                            |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `just sbx run <agent> [folder] [arguments]`                      | Starts an agent in the sandbox, in a folder that the sandbox mounts.                                            |
+| `just sbx create`                                                | Creates the sandbox, when it does not exist. `run` and `seed` do this.                                          |
+| `just sbx seed`                                                  | Fills the shared folders of the kit from the devcontainer and from `config/`.                                   |
+| `just sbx keys`                                                  | Loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac. `run` does this.                                |
+| `just sbx ssh-dir`                                               | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.                                              |
+| `just sbx build`                                                 | Builds the template and loads it into `sbx`.                                                                    |
+| `just sbx start`, `stop`, `rm`, `status`                         | Start, stop or remove the sandbox, or print its state. `stop` and `rm` do not ask.                              |
+| `just sbx projects [view]`                                       | List the projects, or the mounts with their state (`--table`, `--group`).                                       |
+| `just sbx resolve-project <name>`, `mount-path <name>`           | Print the folder of a project, or its path below `/workspaces` of the devcontainer.                             |
+| `just sbx transcript <pattern>`                                  | Copy a session transcript to `/tmp/copied-sessions` on the other side, the Mac or the sandbox.                  |
+| `just sbx sessions <command>`, `agents`                          | List the Claude sessions with the command that resumes each, or all agent sessions.                             |
+| `just sbx top [view]`                                            | Watch the agents, the sessions (`--sessions`), htop (`--htop`), the processes (`--ps`) or `vmstat` (`--stats`). |
+| `just sbx backup`, `backups`, `restore <folder>`, `backup-check` | Back up or restore the shared folders of the kit. See [Backup](#backup).                                        |
+| `just sbx update-agents`, `bump`, `update`, `install-extensions` | Update the agents or the `mise.toml` pins, or install the extensions. See [Updates](#updates).                  |
+| `just sbx access-overview`                                       | Writes the access of glab, gh, aws, az, oci and SSH in the sandbox to `docs/host/access-overview-sbx.md`.       |
+| `just sbx disk-usage`, `prune`                                   | Show the disk use of `sbx`, of the sandbox and of its Docker, or clean that Docker.                             |
+
+A view of `just sbx top` ends in the sandbox when its terminal closes. `sbx exec` leaves a program running after a hangup, so [`scripts/sbx/top.sh`](../../scripts/sbx/top.sh) marks the program of each view and stops it then.
+
+### Updates
+
+These recipes run a recipe of the Justfile in the sandbox, as the devcontainer runs it. The sandbox has `DEVCONTAINER=true` from the image, so such a recipe does its work there. The progress lines of the updates show `[sandbox]`. See [version-management.md](version-management.md).
+
+| Recipe                        | Does                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------- |
+| `just sbx update-agents`      | Updates Pi, Oh My Pi, Codex and Claude Code on the Mac, then in the sandbox.                  |
+| `just sbx bump [arguments]`   | Runs `just bump` in the sandbox, which writes the new pins to `mise.toml` of this repository. |
+| `just sbx update`             | Runs `just bump` and then `just update-agents` in the sandbox. It does not update the Mac.    |
+| `just sbx install-extensions` | Runs `just extensions` of the coding-agent-config repository in the sandbox.                  |
+
+The updated programs are on the disk of the sandbox, so `sbx rm` and `cbx --recreate` remove them. A new sandbox has the versions of the template. The extensions are in the shared folders of the kit, so they stay.
 
 ### The agent of the sandbox
 
@@ -162,7 +181,7 @@ The host mounts differ from the named volumes of compose:
 - A host mount starts empty and hides the files that the image has at its path. A named volume copies those files on its first use. So the kit does not mount all of `~/.config`, where the image has `pnpm/config.yaml`. In `~/.ssh`, the kit writes `known_hosts` again.
 - The kit mounts one folder in `~/.config` for each tool of the table. A tool that is not in the table loses its files there at `sbx rm`.
 - The login files are on the Mac as plain files that your macOS user can read. With compose they are in the Docker VM.
-- `sbx` finds the folders by the absolute path of the kit folder and the path in the sandbox. `just sbx create` uses the kit folder of the main checkout, also from a git worktree of this repo. After a move of the repo, a sandbox starts with empty folders.
+- `sbx` finds the folders by the absolute path of the kit folder and the path in the sandbox. `just sbx create` uses the kit folder of the main checkout, also from a git worktree of this repo. After a move of the repo, a sandbox starts with empty folders, see [Move the repository](#move-the-repository).
 
 ### Fill the folders
 
@@ -208,6 +227,42 @@ Two paths of the table follow from what `sbx` does in a sandbox:
 
 - `sbx` writes `~/.gitconfig`. So the git identity is in `~/.config/git`, the other folder where git reads its config.
 - `sbx` sets `GH_TOKEN` to a placeholder, and its proxy puts in the token of the secret store (`sbx secret ls`). A `gh auth login` in the sandbox has no effect, because the variable wins.
+
+### Backup
+
+`just sbx backup` writes a snapshot of the shared folders of the kit with restic, as `just backup` does for the volumes of the devcontainer. The script is [`scripts/sbx/backup.sh`](../../scripts/sbx/backup.sh), and restic runs in a container of the Docker on the Mac. The project folders are not in the backup.
+
+| Topic      | Behavior                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository | `~/Backups/coding-agent-sandbox-sbx`, or `SANDBOX_BACKUP_REPO`. It is not the repository of the devcontainer.                              |
+| Password   | `config/.restic-password`, the file of the devcontainer backup. Without it nobody can read the backups, so keep a copy on another machine. |
+| Folders    | Each path of the kit that the sandbox mounts. The sandbox must exist, because `sbx inspect` gives the folders.                             |
+| Names      | A folder has the name of its path below `/home/agent`, with `-` for each `/`: `.claude`, `.config-gh`.                                     |
+| Retention  | 7 daily, 4 weekly and 6 monthly snapshots.                                                                                                 |
+
+`just sbx restore <folder>` makes a folder equal to its copy in the newest snapshot, and deletes the files that the snapshot does not have. Give the path below the home of the sandbox, or `all`, and optionally a snapshot id of `just sbx backups`:
+
+```bash
+just sbx restore .claude
+just sbx restore .config/gh 1a2b3c4d
+```
+
+All sandboxes with the kit share the folders, and a restore under a running agent breaks its session. So for a sandbox that runs, the recipe lists the agent sessions, asks, and stops the sandbox. After the restore it starts the sandbox again. Stop each other sandbox with the kit yourself before a restore. A backup runs while the sandbox is up: a file that an agent writes at that moment, such as a SQLite database, can be stored half-written.
+
+A stopped sandbox can start again during the restore. In a check on 2026-12-13, with the sandbox as a machine of a Herdr on the Mac, the sandbox ran again 2 seconds after the stop, and `herdr-core` ran in it 1 second later. No agent runs in such a sandbox, so the restore is complete. But `herdr-core` writes its state folder, `.local/state/herdr-core`, while the restore writes it too.
+
+### Move the repository
+
+`sbx` names each shared folder with a hash of two paths: the path of `sbx/kits/agent-state` in this repository, and the path in the sandbox. So after a move or a rename of the repository, or of a folder above it, each new sandbox gets new, empty folders. The old folders stay on the Mac, and no sandbox uses them. `cbx rename` refuses such a rename for this reason, and because `cbx` reads the repository at a fixed path.
+
+A snapshot names each folder by its path in the sandbox, not by the hash. So the backup moves the state to the new folders:
+
+1. Stop the agents, and run `just sbx backup`.
+2. Remove the sandbox with `just sbx rm`, and move the repository.
+3. Change the path in `host/fish/functions/cbx.fish`, in its completions, and in the two links in `~/.config/fish`.
+4. Create the sandbox with `just sbx create`, and run `just sbx restore all`.
+
+This sequence follows from how the backup works. It was not tested with a real move.
 
 ## SSH keys
 
@@ -333,10 +388,10 @@ sbx template rm <image>
 
 ## Limits
 
-| Topic                 | Behavior                                                                                                                               |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent login and state | The shared folders of [Agent state](#agent-state) start empty. Fill them with `just sbx seed`, or log in to each agent in the sandbox. |
-| Folders               | The sandbox gets its folders when `sbx` creates it. A new mount in the compose override needs a new sandbox. See [Folders](#folders).  |
-| Devcontainer recipes  | `just sessions` and `just agent-usage` use `docker exec`. They do not see the sandbox.                                                 |
-| Compose features      | Watchtower and the sudo password of `entrypoint.sh` do not apply. A new agent image needs `just sbx build` and a new sandbox.          |
-| Memory                | A sandbox that runs keeps its memory, 8 GiB by default, until `sbx stop`.                                                              |
+| Topic                 | Behavior                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent login and state | The shared folders of [Agent state](#agent-state) start empty. Fill them with `just sbx seed`, or log in to each agent in the sandbox.      |
+| Folders               | The sandbox gets its folders when `sbx` creates it. A new mount in the compose override needs a new sandbox. See [Folders](#folders).       |
+| Devcontainer recipes  | The recipes of the Justfile, such as `just sessions` and `just backup`, use `docker`. They do not see the sandbox: use `just sbx <recipe>`. |
+| Compose features      | Watchtower and the sudo password of `entrypoint.sh` do not apply. A new agent image needs `just sbx build` and a new sandbox.               |
+| Memory                | A sandbox that runs keeps its memory, 8 GiB by default, until `sbx stop`.                                                                   |

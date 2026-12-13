@@ -41,13 +41,15 @@ Most tools resolve by short name through mise's built-in [registry](https://mise
 
 **See newer versions.** Run `just outdated`, which runs `mise outdated --bump --local`. It lists every pin in `mise.toml` that has a newer release, also across a major version.
 
-**Bump to the newest versions.** Run `just bump` to rewrite those pins in `mise.toml`, or edit them by hand, then rebuild. `just bump` installs each new version where it runs, so from the host it runs itself in the running devcontainer. On the host, `update mise` runs it after the bump of the host pins and commits `mise.toml`.
+**Bump to the newest versions.** Run `just bump` to rewrite those pins in `mise.toml`, or edit them by hand, then rebuild. `just bump` installs each new version where it runs, so from the host it runs itself in the running devcontainer. On the host, `update mise` runs it after the bump of the host pins and commits `mise.toml`. `just sbx bump` runs it in the sandbox of Docker Sandboxes.
 
 **Add a new tool.** Add a `<tool> = "<version>"` line to `mise.toml`, then add the tool name to the `mise install …` call in the appropriate layer (base for prompt/data tools, node for Node runtimes, tooling for dev binaries, python for Python tooling). If the short name is not in the registry, use an explicit backend as the key (`"aqua:owner/repo"`, `github:`, `gitlab:`, `npm:`, `pypi:`).
 
-**Update agents.** Run `just update-agents` to update Pi and its extensions, OMP, Codex, Claude Code, and Claude's plugin marketplaces and user-scope plugins. From the host, it updates the host first, then the devcontainer. Inside the devcontainer, it updates only the devcontainer.
+**Update agents.** Run `just update-agents` to update Pi and its extensions, OMP, Codex, Claude Code, and Claude's plugin marketplaces and user-scope plugins. From the host, it updates the host first, then the devcontainer. Inside the devcontainer, it updates only the devcontainer. `just sbx update-agents` updates the host and then the sandbox of Docker Sandboxes, see [docker-sandboxes.md](docker-sandboxes.md#updates).
 
-Each progress line identifies the platform and tool component, including individual Claude plugins and version checks. Terminal output uses cyan for `[host]`, magenta for `[devcontainer]`, yellow for `RUN`, green for `OK`, and red for `FAIL`. `OK` means the command succeeded; the component might already be up to date. Colors also work for the devcontainer run launched from the host. Redirected output, `TERM=dumb`, and a nonempty `NO_COLOR` disable colors. Failed steps do not stop subsequent updates; the command exits nonzero if any step fails.
+Each progress line identifies the platform and tool component, including individual Claude plugins and version checks. Terminal output uses cyan for `[host]`, magenta for `[devcontainer]` and for `[sandbox]`, yellow for `RUN`, green for `OK`, and red for `FAIL`. `OK` means the command succeeded; the component might already be up to date. Colors also work for the devcontainer run launched from the host. Redirected output, `TERM=dumb`, and a nonempty `NO_COLOR` disable colors.
+
+Failed steps do not stop subsequent updates; the command exits nonzero if any step fails.
 
 ## What is deliberately not on mise
 
