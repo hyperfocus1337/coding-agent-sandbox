@@ -5,12 +5,14 @@
 # Imports
 # Command stubs
 # Recipe tests
+# Path tests
 # Test entry point
 
 # --- Imports ---
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -24,8 +26,9 @@ CONTAINER = "coding-agent-sandbox-devcontainer"
 # --- Command stubs ---
 # Each logs its arguments, and `sbx secret` also logs its stdin. sbx answers `ls` with STUB_LS,
 # or with STUB_LS_CREATED after a `create`, and `inspect` with STUB_INSPECT. docker answers
-# `exec` with a token, as `gh auth token` does. ssh-add answers `-l` with status 1, as an agent
-# without keys does, when STUB_AGENT_EMPTY is set.
+# `exec` with a token, as `gh auth token` does, and `cp` writes STUB_CP as history.jsonl into
+# the target. ssh-add answers `-l` with status 1, as an agent without keys does, when
+# STUB_AGENT_EMPTY is set.
 STUB = """#!/usr/bin/env python3
 import json, os, sys
 name, args = os.path.basename(sys.argv[0]), sys.argv[1:]
@@ -42,6 +45,9 @@ if name == "sbx" and args[0] == "inspect":
     print(os.environ["STUB_INSPECT"])
 if name == "docker" and args[0] == "exec":
     print("example-token")
+if name == "docker" and args[0] == "cp" and "STUB_CP" in os.environ:
+    with open(os.path.join(args[-1], "history.jsonl"), "w") as file:
+        file.write(os.environ["STUB_CP"])
 if name == "ssh-add" and args == ["-l"] and os.environ.get("STUB_AGENT_EMPTY"):
     sys.exit(1)
 """
@@ -81,15 +87,14 @@ class SbxRecipeTests(unittest.TestCase):
             "TERM_PROGRAM": "ghostty",
         }
         self.env.pop("SBX_SSH_KEYS", None)
-        # The sandbox as `sbx ls` shows it: this repository at its host path, and the group
+        # The sandbox as `sbx ls` shows it: the group at its host path, and a folder of the kit
         self.sandbox = json.dumps(
             [
                 {
                     "name": NAME,
                     "agent": "shell",
                     "mounts": [
-                        f"{self.root}:{self.root}",
-                        f"{self.project.parent}:/workspaces/groups/acme",
+                        f"{self.project.parent}:{self.project.parent}",
                         f"{self.home}/kit/ssh:/home/agent/.ssh",
                     ],
                 }
@@ -131,7 +136,7 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(self.calls("ssh-add"), [["-l"]])
         self.assertIn("Warning: the SSH agent has no keys", result.stderr)
 
-    def test_create_mounts_the_folders_of_the_compose_override(self):
+    def write_override(self):
         override = self.root / ".devcontainer" / "docker-compose.override.yml"
         override.parent.mkdir()
         override.write_text(
@@ -139,9 +144,14 @@ class SbxRecipeTests(unittest.TestCase):
             "  sandbox:\n"
             "    volumes:\n"
             "      - ../config/.gitconfig:/home/agent/.gitconfig:ro\n"
-            "      - ${HOME}/Repositories/acme:/workspaces/groups/acme:delegated\n"
             "      - /data/example:/workspaces/projects/example\n"
+            "      - ${HOME}/Repositories/acme:/workspaces/groups/acme:delegated\n"
         )
+
+    def test_create_mounts_the_folders_of_the_compose_override_at_their_host_paths(
+        self,
+    ):
+        self.write_override()
 
         result = self.just("create")
 
@@ -153,14 +163,10 @@ class SbxRecipeTests(unittest.TestCase):
             [
                 *("create", "--pull", "never", "--template", IMAGE),
                 *("--kit", f"{self.root}/sbx/kits/agent-state", "--name", NAME),
-                *(
-                    "-e",
-                    "MISE_TRUSTED_CONFIG_PATHS=/workspaces",
-                    "shell",
-                    str(self.root),
-                ),
-                f"{self.home}/Repositories/acme:/workspaces/groups/acme",
-                "/data/example:/workspaces/projects/example",
+                # The mount that holds the repository of the recipes is the first folder
+                "-e",
+                f"MISE_TRUSTED_CONFIG_PATHS={self.home}/Repositories/acme:/data/example",
+                *("shell", f"{self.home}/Repositories/acme", "/data/example"),
             ],
         )
 
@@ -170,9 +176,7 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls("sbx"), [["ls", "--format", "json"]])
 
-    def test_run_creates_the_sandbox_and_starts_the_agent_at_the_mount_of_the_folder(
-        self,
-    ):
+    def test_run_creates_the_sandbox_and_starts_the_agent_in_the_folder(self):
         result = self.just(
             "run", "claude", "example", "--continue", STUB_LS_CREATED=self.sandbox
         )
@@ -191,27 +195,30 @@ class SbxRecipeTests(unittest.TestCase):
                     "-e",
                     "TERM_PROGRAM=ghostty",
                 ),
-                *("-w", "/workspaces/groups/acme/example", NAME),
+                *("-w", str(self.project), NAME),
                 *("claude", "--dangerously-skip-permissions", "--continue"),
             ],
         )
 
-    def test_run_prefers_the_mount_below_workspaces_and_runs_another_command_as_it_is(
-        self,
-    ):
+    def test_run_runs_another_command_as_it_is(self):
         result = self.just("run", "fish", str(self.root / "sbx"), STUB_LS=self.sandbox)
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.calls("sbx")[-1][6:],
-            ["-w", "/workspaces/groups/acme/sandbox/sbx", NAME, "fish"],
+            ["-w", str(self.root / "sbx"), NAME, "fish"],
         )
 
-    def test_run_refuses_a_folder_that_the_sandbox_does_not_mount(self):
-        result = self.just("run", "claude", str(self.home), STUB_LS=self.sandbox)
+    def test_run_refuses_a_folder_that_the_sandbox_does_not_mount_at_its_host_path(
+        self,
+    ):
+        kit = self.home / "kit" / "ssh"
+        kit.mkdir(parents=True)
+
+        result = self.just("run", "claude", str(kit), STUB_LS=self.sandbox)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn(f"The sandbox does not mount {self.home}.", result.stderr)
+        self.assertIn(f"The sandbox does not mount {kit}.", result.stderr)
         self.assertNotIn("exec", [call[0] for call in self.calls("sbx")])
 
     def test_seed_fills_the_empty_folders_and_copies_the_git_and_ssh_files(self):
@@ -228,11 +235,13 @@ class SbxRecipeTests(unittest.TestCase):
         (self.root / "config" / ".ssh" / "config").write_text("Host example.com\n")
         (self.home / ".ssh").mkdir()
         (self.home / ".ssh" / "work-key.pub").write_text("ssh-ed25519 AAAA example\n")
+        self.write_override()
 
         result = self.just(
             "seed",
             STUB_LS=self.sandbox,
             STUB_INSPECT=json.dumps({"mounts": mounts}),
+            STUB_CP='{"project":"/workspaces/groups/acme/example"}\n',
             SBX_SSH_KEYS="work-key other-key",
         )
 
@@ -256,6 +265,11 @@ class SbxRecipeTests(unittest.TestCase):
             ],
         )
         self.assertIn("Kept /home/agent/.codex", result.stdout)
+        # The copy names the folder on the Mac, not the mount of the devcontainer
+        self.assertEqual(
+            (kit / ".claude" / "history.jsonl").read_text(),
+            f'{{"project":"{self.home}/Repositories/acme/example"}}\n',
+        )
         self.assertEqual(
             self.calls("sbx")[-1],
             ["secret", "set", "github", "--force", "example-token\n"],
@@ -284,6 +298,113 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("The sandbox has no mount at ~/.config/git.", result.stderr)
         self.assertEqual(self.calls("docker"), [])
+
+
+# --- Path tests ---
+class PathsTests(unittest.TestCase):
+    OLD = "/workspaces/groups/acme"
+    NEW = "/Users/example/Repositories/acme"
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.state = Path(directory.name)
+
+    def paths(self):
+        return subprocess.run(
+            [
+                *("python3", str(ROOT / "scripts" / "sbx" / "paths.py")),
+                *("--map", f"{self.OLD}={self.NEW}"),
+                *(
+                    f"/home/agent/{name}={self.state / name}"
+                    for name in os.listdir(self.state)
+                ),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+
+    def test_claude_gets_the_project_folder_and_the_fields_but_keeps_the_message_text(
+        self,
+    ):
+        projects = self.state / ".claude" / "projects"
+        old = projects / "-workspaces-groups-acme-example"
+        new = projects / "-Users-example-Repositories-acme-example"
+        (old / "memory").mkdir(parents=True)
+        (old / "memory" / "MEMORY.md").write_text("example\n")
+        # Claude makes the new folder, with an empty memory folder, at its first start
+        (new / "memory").mkdir(parents=True)
+        text = json.dumps(
+            'see /workspaces/groups/acme/example {"cwd":"/workspaces/groups/acme"}'
+        )
+        (old / "session.jsonl").write_text(
+            f'{{"cwd":"{self.OLD}/example","message":{{"content":{text}}}}}\n'
+        )
+        os.utime(old / "session.jsonl", (1000, 1000))
+        (self.state / ".claude" / ".claude.json").write_text(
+            json.dumps(
+                {
+                    "projects": {f"{self.OLD}/example": {}, f"{self.OLD}-other": {}},
+                    "githubRepoPaths": {"acme/example": [f"{self.OLD}/example"]},
+                }
+            )
+        )
+
+        self.paths()
+
+        self.assertFalse(old.exists())
+        self.assertEqual((new / "memory" / "MEMORY.md").read_text(), "example\n")
+        self.assertEqual(
+            (new / "session.jsonl").read_text(),
+            f'{{"cwd":"{self.NEW}/example","message":{{"content":{text}}}}}\n',
+        )
+        self.assertEqual((new / "session.jsonl").stat().st_mtime, 1000)
+        self.assertEqual(
+            json.loads((self.state / ".claude" / ".claude.json").read_text()),
+            {
+                "projects": {f"{self.NEW}/example": {}, f"{self.OLD}-other": {}},
+                "githubRepoPaths": {"acme/example": [f"{self.NEW}/example"]},
+            },
+        )
+        self.assertIn("0 project folders, 0 files", self.paths())
+
+    def test_codex_and_pi_get_the_settings_the_index_and_the_session_folder(self):
+        codex = self.state / ".codex"
+        codex.mkdir()
+        (codex / "config.toml").write_text(f'[projects."{self.OLD}/example"]\n')
+        with sqlite3.connect(codex / "state_5.sqlite") as connection:
+            connection.execute("create table threads (id text, cwd text)")
+            connection.executemany(
+                "insert into threads values (?, ?)",
+                [
+                    ("a", f"{self.OLD}/example"),
+                    ("b", self.OLD),
+                    ("c", f"{self.OLD}-other"),
+                ],
+            )
+        sessions = self.state / ".pi" / "agent" / "sessions"
+        (sessions / "--workspaces-groups-acme-example--").mkdir(parents=True)
+        (sessions / "--workspaces-groups-acme-example--" / "session.jsonl").write_text(
+            f'{{"type":"session","cwd":"{self.OLD}/example"}}\n'
+        )
+
+        self.paths()
+
+        self.assertEqual(
+            (codex / "config.toml").read_text(), f'[projects."{self.NEW}/example"]\n'
+        )
+        with sqlite3.connect(codex / "state_5.sqlite") as connection:
+            rows = connection.execute("select cwd from threads order by id").fetchall()
+        self.assertEqual(
+            rows, [(f"{self.NEW}/example",), (self.NEW,), (f"{self.OLD}-other",)]
+        )
+        session = (
+            sessions / "--Users-example-Repositories-acme-example--" / "session.jsonl"
+        )
+        self.assertEqual(
+            session.read_text(), f'{{"type":"session","cwd":"{self.NEW}/example"}}\n'
+        )
 
 
 # --- Test entry point ---

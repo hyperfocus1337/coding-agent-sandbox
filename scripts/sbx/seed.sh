@@ -9,6 +9,8 @@
 #     logins, settings, skills and history. A folder with files stays as it is, so a second run
 #     does not put old files over the work of the sandbox. Not ~/.ssh: the devcontainer has
 #     private keys there, and the sandbox uses the SSH agent of the Mac.
+#   - The devcontainer has a project below /workspaces, and the sandbox has it at its path on
+#     the Mac. So paths.py changes the paths of the group and project mounts in each copy.
 #   - git reads ~/.config/git/config and ~/.gitconfig, and sbx writes the second file. So
 #     config/.gitconfig, with the git identity, goes next to the first file, which includes it.
 #   - ~/.ssh gets config/.ssh/config and the public keys of SBX_SSH_KEYS (.env).
@@ -28,6 +30,8 @@ container="${2?usage: $PROG <name> <container>}"
 
 git_dir="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir)"
 root="$(dirname "$git_dir")"
+# shellcheck source-path=SCRIPTDIR/../projects
+. "$root/scripts/projects/lib.sh"
 mounts="$(sbx inspect "$name" --format json | jq '.mounts')"
 
 # The folder on the Mac of a path below /home/agent
@@ -43,6 +47,7 @@ ssh="$(dir .ssh)"
 # --- Agent state and GitHub token, from the devcontainer ---
 
 if docker container inspect "$container" >/dev/null 2>&1; then
+  copied=()
   while IFS=$'\t' read -r path target; do
     if [[ "$path" == */.ssh ]]; then
       continue
@@ -50,10 +55,18 @@ if docker container inspect "$container" >/dev/null 2>&1; then
       echo "Kept $path: the folder has files."
     elif docker cp -q "$container:$path/." "$target"; then
       echo "Copied $path from the devcontainer."
+      copied+=("$path=$target")
     else
       echo "Skipped $path: the copy failed." >&2
     fi
   done < <(jq -r 'to_entries[] | "\(.key)\t\(.value)"' <<<"$mounts")
+  if [[ ${#copied[@]} -gt 0 && -f "$OVERRIDE" ]]; then
+    maps=()
+    while IFS= read -r line; do
+      maps+=(--map "/workspaces/$(line_dest "$line")=$(from_compose_path "$(line_source "$line")")")
+    done < <(all_mounts)
+    python3 "$root/scripts/sbx/paths.py" ${maps[@]+"${maps[@]}"} "${copied[@]}"
+  fi
   if token="$(docker exec -u agent "$container" gh auth token 2>/dev/null)"; then
     sbx secret set github --force <<<"$token"
     echo "Stored the GitHub token of the devcontainer in the sbx secret store."

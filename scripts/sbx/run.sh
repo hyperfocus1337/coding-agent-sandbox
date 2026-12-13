@@ -3,9 +3,8 @@
 #
 # Usage: run.sh <name> <agent> <folder> [argument...]
 #
-# <folder> is a folder on the Mac, and the agent starts at the path where the sandbox mounts it.
-# A folder with two mounts starts below /workspaces, not at its host path. Exits 1 when the
-# sandbox does not mount the folder.
+# <folder> is a folder on the Mac, and the agent starts there: the sandbox mounts each folder at
+# its host path. Exits 1 when the sandbox does not mount the folder.
 #
 # Each agent gets the flag that skips its approval prompts, as in the agent recipes of the
 # devcontainer: the microVM is the isolation boundary. Another name, such as fish, runs as it
@@ -23,12 +22,10 @@ agent="${2?usage: $PROG <name> <agent> <folder> [argument...]}"
 folder="$(cd "${3?usage: $PROG <name> <agent> <folder> [argument...]}" && pwd)"
 shift 3
 
-workdir="$(sbx ls --format json | jq -r --arg name "$name" --arg folder "$folder" '
-  [.[] | select(.name == $name) | .mounts[] | split(":")
-    | select(.[0] as $source | ($folder + "/") | startswith($source + "/"))]
-  | (sort_by(.[0] == .[1]) | .[0]) // empty
-  | .[1] + $folder[(.[0] | length):]')"
-if [[ -z "$workdir" ]]; then
+# A mount of the kit has another path in the sandbox than on the Mac, so it does not count.
+if ! sbx ls --format json | jq -e --arg name "$name" --arg folder "$folder" '
+  any(.[] | select(.name == $name) | .mounts[] | split(":") | select(.[0] == .[-1]) | .[0];
+    . as $source | ($folder + "/") | startswith($source + "/"))' >/dev/null; then
   echo "The sandbox does not mount $folder." >&2
   echo "Add the folder with \`just add-project\`. Then remove the sandbox, and the next run" >&2
   echo "creates it again with the folder: sbx rm $name" >&2
@@ -43,4 +40,4 @@ case "$agent" in
   *) set -- "$agent" "$@" ;;
 esac
 exec sbx exec -it -e "COLORTERM=${COLORTERM:-}" -e "TERM_PROGRAM=${TERM_PROGRAM:-}" \
-  -w "$workdir" "$name" "$@"
+  -w "$folder" "$name" "$@"
