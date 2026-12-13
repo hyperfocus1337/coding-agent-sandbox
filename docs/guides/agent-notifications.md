@@ -51,4 +51,4 @@ Two differences from Claude:
 
 ## Sandbox of Docker Sandboxes
 
-`just sbx run` starts an agent in a sandbox through the same `exec.sh`, with `sbx exec` in the place of `docker exec`. The agent gets the `TERM_PROGRAM` of the host terminal, and Pi starts with the same extension. `sbx exec -it` passes an OSC 777 sequence on unchanged, in a check on 2026-12-13. The banner in Ghostty is not checked yet. See [docker-sandboxes.md](docker-sandboxes.md#sessions).
+`just sbx run` starts an agent in a sandbox through the same `exec.sh`, with `sbx exec` in the place of `docker exec`. The agent gets the `TERM_PROGRAM` of the host terminal, and Pi starts with the same extension. `sbx exec -it` passes an OSC 777 sequence on unchanged, in a check on 2026-12-13. Ghostty showed the banner for a test sequence from `sbx exec -it` on the same day, after macOS allowed notifications for Ghostty. See [docker-sandboxes.md](docker-sandboxes.md#sessions).
