@@ -37,7 +37,12 @@ fi
 case "$agent" in
   claude) set -- claude --dangerously-skip-permissions "$@" ;;
   codex) set -- codex --dangerously-bypass-approvals-and-sandbox "$@" ;;
-  pi) set -- pi --approve "$@" ;;
+  pi)
+    # Pi sends a notification only with its notify extension. The fish expression of the Justfile
+    # finds the file in the sandbox. After `--`, fish passes the arguments on as they are.
+    notify="$(just --justfile "$here/../../Justfile" --evaluate PI_NOTIFY_EXTENSION)"
+    set -- fish -c "exec pi --approve --extension $notify \$argv" -- "$@"
+    ;;
   omp) set -- omp --auto-approve "$@" ;;
   *) set -- "$agent" "$@" ;;
 esac

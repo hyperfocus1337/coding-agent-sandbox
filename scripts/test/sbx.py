@@ -209,6 +209,18 @@ class SbxRecipeTests(unittest.TestCase):
             ["-w", str(self.root / "sbx"), NAME, "fish"],
         )
 
+    def test_run_starts_pi_with_its_notify_extension(self):
+        result = self.just("run", "pi", "example", "--continue", STUB_LS=self.sandbox)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        fish, flag, command, *arguments = self.calls("sbx")[-1][11:]
+        # Without `--`, fish takes an option of Pi as its own
+        self.assertEqual([fish, flag, arguments], ["fish", "-c", ["--", "--continue"]])
+        self.assertRegex(
+            command,
+            r"^exec pi --approve --extension \(begin; .*notify\.ts'\) \$argv$",
+        )
+
     def test_run_uses_the_sandbox_that_sbx_name_names(self):
         other = json.dumps([{**json.loads(self.sandbox)[0], "name": "example"}])
 
