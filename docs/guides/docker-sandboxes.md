@@ -199,6 +199,8 @@ The folders start empty. `just sbx seed` fills them from the devcontainer and fr
 
 A folder with files stays as it is, so a second run does not put old files over the work of the sandbox. To copy a folder again, empty it first. Run the seed while no agent works in the devcontainer, because a file that changes during the copy can be incomplete. The seed does not copy `~/.ssh`, because the devcontainer has private keys there. It does not copy the folders of herdr-core, because a Herdr on the Mac refuses two machines with the identity of one core.
 
+`oci` signs its requests with a private key, and it cannot use the SSH agent of the Mac. When `key_file` of `~/.oci/config` names a file in `~/.ssh`, copy that key to the shared folder at `~/.oci`, and set `key_file` to the new path.
+
 direnv approves each `.envrc` below the folders of the sandbox, as it does below `/workspaces` in the devcontainer. An `.envrc` that loads a `.env` file thus puts those values into the shells of the sandbox.
 
 After the seed, each setup has its own copy of the state, and a session of one setup does not show in the other. Both copies hold the same login tokens. When an agent renews its token in one setup, the other setup can lose that login. Log in again there.
