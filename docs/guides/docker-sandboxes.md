@@ -273,11 +273,13 @@ The port opens on `127.0.0.1` of the Mac. A published port does not reach a prog
 
 ## Herdr
 
-The image has herdr-core (`hc`), so a Herdr on the Mac can add the sandbox as a machine, as it can add the devcontainer. See [herdr.md](herdr.md). The command is the one of the devcontainer with `sbx exec`, and it is not tested yet:
+The image has herdr-core (`hc`), so a Herdr on the Mac can add the sandbox as a machine, as it can add the devcontainer. See [herdr.md](herdr.md). The command is the one of the devcontainer with `sbx exec`. It needs `--name`, because `hc` cannot make a name from a `--via` command:
 
 ```sh
-hc machine add --via 'sbx exec -i coding-agent-sandbox sh -c'
+hc machine add --via 'sbx exec -i coding-agent-sandbox sh -c' --name sbx
 ```
+
+In a check on 2026-12-13, the machine `sbx` became `connected` beside the machine `sandbox` of the devcontainer. A terminal on it had the same `PATH`, `CLAUDE_CONFIG_DIR` and `MISE_CONFIG_DIR` as a terminal of the devcontainer. [`hc-awake.sh`](../../scripts/agents/hc-awake.sh) watches one machine, by default `sandbox`. For the agents that `hc` starts in the sandbox, run `scripts/agents/hc-awake.sh sbx`.
 
 The kit and the seed give the sandbox what compose gives the devcontainer:
 
