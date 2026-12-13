@@ -28,7 +28,8 @@ check() {
 mkdir -p "$WORK/bin" "$WORK/here"
 # The run recipe prints the commands it got, and what it would run. A project resolves to a
 # folder below /repos/acme. The mount recipes of the Justfile come without the module name sbx,
-# and write what they got to a log. STUB_STATE is the state of the one mount of the table.
+# and write what they got to a log. STUB_STATE is the state of the one mount of the table, and
+# STUB_DIR is the folder that each project resolves to.
 cat >"$WORK/bin/just" <<'EOF'
 #!/bin/bash
 shift 2
@@ -41,7 +42,7 @@ case "$1" in
       echo acme/renovate
     fi
     ;;
-  resolve-project) echo "/repos/acme/${2##*/}" ;;
+  resolve-project) echo "${STUB_DIR:-/repos/acme/${2##*/}}" ;;
   mount-path) echo "groups/acme/${2##*/}" ;;
   status) echo running ;;
   sessions) echo "acme/renovate (Example title): $2 0e015fb1 /repos/acme/renovate" ;;
@@ -158,6 +159,11 @@ check "rename without a yes changes nothing" "$(
   cat "$LOG" 2>/dev/null
 )" \
   "status 1"
+check "rename refuses a folder that holds the repository of cbx" "$(
+  STUB_DIR="$HOME/Repositories/agents" ANSWER="$WORK/yes" run rename agents example 2>&1 | head -1
+  cat "$LOG" 2>/dev/null
+)" \
+  "cbx: refused. This rename moves $HOME/Repositories/agents/coding-agent-sandbox."
 check "a confirmed stop copies the resume commands" "$(
   ANSWER="$WORK/yes" run --stop 2>/dev/null
   cat "$LOG.clipboard"

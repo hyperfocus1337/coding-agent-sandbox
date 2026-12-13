@@ -285,6 +285,17 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
             end
             # The recipe names a folder by its path below /workspaces of the devcontainer
             set -l dir ($just resolve-project (_cbx_path $rest[1])) || return 1
+            # sbx finds the shared folders of the agents by the path of the kit folder,
+            # which is in this repository. After a move, each new sandbox gets empty
+            # folders, without the logins and the history. This function and its links
+            # read the repository at that path too.
+            if string match -q -- "$dir/*" $repo/
+                echo "cbx: refused. This rename moves $repo." >&2
+                echo "sbx finds the logins and the history of the agents by the path of sbx/kits/agent-state" >&2
+                echo "in it, so a new sandbox would start without them. cbx reads that path too." >&2
+                echo "See \"Move the repository\" in docs/guides/docker-sandboxes.md." >&2
+                return 1
+            end
             set -l old ($just mount-path $dir) || return 1
             echo "cbx: rename $dir to "(path dirname $dir)/$new >&2
             if string match -qr '^(groups|projects)/[^/]+$' -- $old
