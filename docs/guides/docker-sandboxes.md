@@ -187,14 +187,14 @@ The host mounts differ from the named volumes of compose:
 
 The folders start empty. `just sbx seed` fills them from the devcontainer and from `config/`, so the sandbox needs no new logins. It creates the sandbox when it does not exist.
 
-| Data         | Source                                                                                       | Target                                                                      | On a second run                      |
-| ------------ | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------ |
-| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh` and the two folders of herdr-core | The folder of that path, with the paths of the Mac                          | Only an empty folder gets the files. |
-| Git identity | `config/.gitconfig`                                                                          | `~/.config/git/gitconfig`, which the `~/.gitconfig` of the sandbox includes | Written again.                       |
-| SSH files    | `config/.ssh/config`, and the public key of each key in `SBX_SSH_KEYS`                       | `~/.ssh`                                                                    | Written again.                       |
-| GitHub token | `gh auth token` in the devcontainer, which must run                                          | The `sbx` secret store, for all sandboxes                                   | Written again.                       |
-| herdr-core   | `config/herdr-core/config.toml`                                                              | `~/.config/herdr-core`                                                      | Written again.                       |
-| direnv       | The seed script, with the folders of the sandbox                                             | `~/.config/direnv/direnv.toml`                                              | Written again.                       |
+| Data         | Source                                                                                                   | Target                                                                      | On a second run                      |
+| ------------ | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------ |
+| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh` and the two folders of herdr-core             | The folder of that path, with the paths of the Mac                          | Only an empty folder gets the files. |
+| Git identity | `config/.gitconfig`                                                                                      | `~/.config/git/gitconfig`, which the `~/.gitconfig` of the sandbox includes | Written again.                       |
+| SSH files    | `config/.ssh/config`, the public key of each key in `SBX_SSH_KEYS`, and the folder of each `ControlPath` | `~/.ssh`                                                                    | Written again.                       |
+| GitHub token | `gh auth token` in the devcontainer, which must run                                                      | The `sbx` secret store, for all sandboxes                                   | Written again.                       |
+| herdr-core   | `config/herdr-core/config.toml`                                                                          | `~/.config/herdr-core`                                                      | Written again.                       |
+| direnv       | The seed script, with the folders of the sandbox                                                         | `~/.config/direnv/direnv.toml`                                              | Written again.                       |
 
 A folder with files stays as it is, so a second run does not put old files over the work of the sandbox. To copy a folder again, empty it first. Run the seed while no agent works in the devcontainer, because a file that changes during the copy can be incomplete. The seed does not copy `~/.ssh`, because the devcontainer has private keys there. It does not copy the folders of herdr-core, because a Herdr on the Mac refuses two machines with the identity of one core.
 
@@ -296,11 +296,12 @@ sbx exec -it coding-agent-sandbox ssh-add -l
 
 All sandboxes with the kit share one `~/.ssh` folder, and it stays after `sbx rm`.
 
-| File           | Source                                                                                                         |
-| -------------- | -------------------------------------------------------------------------------------------------------------- |
-| `known_hosts`  | The kit writes the host keys of `github.com` into a new folder. `ssh` adds each other host on the first login. |
-| `config`       | `just sbx seed` copies `config/.ssh/config`, the file of the devcontainer.                                     |
-| `your-key.pub` | `just sbx seed` copies it, for each key in `SBX_SSH_KEYS`.                                                     |
+| File           | Source                                                                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `known_hosts`  | The kit writes the host keys of `github.com` into a new folder. `ssh` adds each other host on the first login.                                            |
+| `config`       | `just sbx seed` copies `config/.ssh/config`, the file of the devcontainer.                                                                                |
+| `your-key.pub` | `just sbx seed` copies it, for each key in `SBX_SSH_KEYS`.                                                                                                |
+| `sockets`      | `just sbx seed` makes the folder of each `ControlPath ~/.ssh/…` line in `config`. `ssh` does not make it, and each login to such a host fails without it. |
 
 An `IdentityFile ~/.ssh/your-key` line works without the private key when `your-key.pub` is in the same folder: `ssh` reads the public key and asks the agent for the signature. Without a `config`, `ssh` tries each key of the agent in turn. On a host where you have more than one account, that can select the wrong account, so give such a host an `IdentityFile` and `IdentitiesOnly yes`.
 
