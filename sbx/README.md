@@ -9,7 +9,7 @@ The files that run the agent image in [Docker Sandboxes](https://docs.docker.com
 
 ## Recipes
 
-Run them from the repository. `just sbx` lists them.
+Run them from the repository. `just sbx` lists them. They use the sandbox `coding-agent-sandbox`, or the one that `SBX_NAME` names.
 
 | Recipe                                      | Does                                                                         |
 | ------------------------------------------- | ---------------------------------------------------------------------------- |

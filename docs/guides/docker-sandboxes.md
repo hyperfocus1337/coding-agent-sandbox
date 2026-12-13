@@ -24,7 +24,7 @@ just sbx seed
 just sbx run claude ~/Repositories/acme/example
 ```
 
-The recipes use one sandbox, `coding-agent-sandbox`, for all folders and all agents, as the devcontainer is one container. `just sbx run` does these steps:
+The recipes use one sandbox, `coding-agent-sandbox`, for all folders and all agents, as the devcontainer is one container. For a sandbox with another name, see [Another sandbox](#another-sandbox). `just sbx run` does these steps:
 
 1. It loads your SSH keys into the SSH agent of the Mac. See [SSH keys](#ssh-keys).
 2. When the sandbox does not exist, it creates the sandbox from the template, with the kit of [Agent state](#agent-state) and the folders of [Folders](#folders).
@@ -33,6 +33,18 @@ The recipes use one sandbox, `coding-agent-sandbox`, for all folders and all age
 The agent is a command in the sandbox. `claude`, `codex`, `pi` and `omp` get the flag that skips their approval prompts, and each other command, such as `gemini` or `fish`, runs as it is. The arguments after the folder go to the agent, for example `just sbx run claude . --continue`. Without a folder, the agent starts in the current folder.
 
 `sbx stop coding-agent-sandbox` stops the sandbox, and it keeps its state. `sbx rm coding-agent-sandbox` deletes the sandbox and keeps the files on the host.
+
+### Another sandbox
+
+`SBX_NAME` names the sandbox that `create`, `seed` and `run` use. Without it, the name is `coding-agent-sandbox`. Set it for one command, or in `.env` for each command in this repository:
+
+```bash
+SBX_NAME=example just sbx run claude ~/Repositories/acme/example
+```
+
+The first run creates the sandbox `example` with the same template, kit and folders. `build` and `keys` use no sandbox name: all sandboxes have the one template and the one SSH agent of the Mac.
+
+Each sandbox with the kit has the same shared folders, so the sandbox `example` has the logins, settings and history of the first sandbox, and `just sbx seed` keeps the folders that have files. The sandboxes do not isolate the agent state or the mounted folders from each other. Each sandbox takes 8 GiB of memory and 10 CPUs by default, so stop the sandbox that you do not use with `sbx stop <name>`.
 
 ### Recipes
 
