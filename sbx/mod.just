@@ -105,29 +105,13 @@ agents:
     done
     true'
 
-# The views of the monitor recipes of the devcontainer, with the same script. It runs as root,
-# for the reason given at `agent-usage` in the Justfile. Its rows "container" and "vm" are the
-# processes of the sandbox and its microVM. sbx has no command like `docker stats`, so --stats is
-# vmstat in the sandbox: the totals of the microVM, one line each 2 seconds, memory in MiB.
+# A closed terminal stops the view in the sandbox too. See the header of top.sh.
 
 # Watch the sandbox: agent CPU and memory (no VIEW), --sessions, --htop, --ps, or --stats.
 [no-exit-message]
 [positional-arguments]
 top VIEW="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    monitor="$(cat ../scripts/container/agent-usage.py)"
-    case "${1:-}" in
-      "") exec sbx exec -it -u root "{{ NAME }}" watch -t -n 1 -x python3 -c "$monitor" ;;
-      --sessions) exec sbx exec -it -u root "{{ NAME }}" watch -t -n 2 -x python3 -c "$monitor" --sessions ;;
-      --htop) exec sbx exec -it "{{ NAME }}" htop ;;
-      --ps) exec sbx exec "{{ NAME }}" ps -eo pid,user,%cpu,%mem,rss,etime,args --forest ww ;;
-      --stats) exec sbx exec -it "{{ NAME }}" vmstat -w -S M 2 ;;
-      *)
-        echo "top: unknown view: $1" >&2
-        exit 2
-        ;;
-    esac
+    @bash ../scripts/sbx/top.sh "{{ NAME }}" "$@"
 
 # positional-arguments: passes each argument as one word, so an agent argument with a space
 # stays whole. no-exit-message: "not mounted" is an answer, not a failed recipe. Keep the

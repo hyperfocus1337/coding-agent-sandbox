@@ -12,9 +12,11 @@
 import json
 import os
 import shutil
+import signal
 import sqlite3
 import subprocess
 import tempfile
+import time
 import tomllib
 import unittest
 from pathlib import Path
@@ -30,9 +32,9 @@ CONTAINER = "coding-agent-sandbox-devcontainer"
 # `claude agents --json` with STUB_AGENTS. docker answers
 # `exec` with a token, as `gh auth token` does, and `cp` writes STUB_CP as history.jsonl into
 # the target. ssh-add answers `-l` with status 1, as an agent without keys does, when
-# STUB_AGENT_EMPTY is set.
+# STUB_AGENT_EMPTY is set. With STUB_HOLD, an `sbx exec -it` runs until a signal stops it.
 STUB = """#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 name, args = os.path.basename(sys.argv[0]), sys.argv[1:]
 log = os.environ["STUB_LOG"]
 created = os.path.exists(log) and '["sbx", "create"' in open(log).read()
@@ -41,6 +43,8 @@ if name == "sbx" and args[0] == "secret":
     call.append(sys.stdin.read())
 with open(log, "a") as file:
     file.write(json.dumps(call) + "\\n")
+if name == "sbx" and "-it" in args and "STUB_HOLD" in os.environ:
+    time.sleep(30)
 if name == "sbx" and args[0] == "ls":
     print(os.environ.get("STUB_LS_CREATED" if created else "STUB_LS", "[]"))
 if name == "sbx" and args[0] == "exec" and args[-2:] == ["agents", "--json"]:
@@ -301,6 +305,29 @@ class SbxRecipeTests(unittest.TestCase):
 
         self.assertEqual(self.just("status", STUB_LS=stopped).stdout, "stopped\n")
         self.assertEqual(self.just("status").stdout, "missing\n")
+
+    def test_top_stops_the_view_in_the_sandbox_when_the_terminal_closes(self):
+        def wait_for_calls(count):
+            end = time.monotonic() + 10
+            while len(self.calls("sbx")) < count:
+                self.assertLess(time.monotonic(), end, "timed out")
+                time.sleep(0.05)
+
+        view = subprocess.Popen(
+            ["bash", str(ROOT / "scripts" / "sbx" / "top.sh"), NAME, "--stats"],
+            stdin=subprocess.DEVNULL,
+            env={**self.env, "STUB_HOLD": "1"},
+        )
+        wait_for_calls(1)
+        view.send_signal(signal.SIGHUP)
+        self.assertEqual(view.wait(timeout=10), 129)
+        # The stop goes on after the script is gone
+        wait_for_calls(2)
+        launch, stop = self.calls("sbx")
+        self.assertEqual(launch[:5], ["exec", "-it", "-u", "agent", "-e"])
+        self.assertEqual(launch[6:], [NAME, "vmstat", "-w", "-S", "M", "2"])
+        self.assertEqual(stop[:6], ["exec", "-u", "root", NAME, "sh", "-c"])
+        self.assertEqual(stop[7:], ["sh", launch[5].removeprefix("TOP_VIEW_ID=")])
 
     def test_sessions_end_each_resume_command_in_the_folder_of_the_session(self):
         agents = json.dumps(
