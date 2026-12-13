@@ -20,10 +20,7 @@
 #     in the devcontainer.
 #   - sbx sets GH_TOKEN in the sandbox to a placeholder, and its proxy puts in the token of the
 #     sbx secret store. So the GitHub token of the devcontainer goes into that store.
-#   - A path in the sandbox is the path on the Mac, so a session does not show where it runs.
-#     The status lines of Claude Code (ccstatusline) and Pi (pi-footer) get `sbx` on yellow at
-#     the start of their first line. The sandbox has its own copy of both configs.
-# The files of config/, the token, the marks and the direnv config are written again at each run.
+# The files of config/, the token and the direnv config are written again at each run.
 #
 # config/ is the one of the main checkout, also when this script runs from a git worktree: its
 # files are not in git.
@@ -83,33 +80,6 @@ if docker container inspect "$container" >/dev/null 2>&1; then
 else
   echo "No devcontainer, so no agent state and no GitHub token." >&2
 fi
-
-# --- Mark of the sandbox in the status lines ---
-
-# Put widgets in front of the first line of a status line config, when they are not there.
-mark() { # <config file> <widgets, a JSON array; the first one has the id sbx>
-  [[ -f "$1" ]] || return 0
-  if jq --argjson widgets "$2" \
-    'if any(.lines[0][]; .id == "sbx") then . else .lines[0] |= $widgets + . end' "$1" >"$1.mark"; then
-    mv "$1.mark" "$1"
-    echo "Marked the status line in $1."
-  else
-    rm -f "$1.mark"
-    echo "No mark in $1: jq cannot change it." >&2
-  fi
-}
-# The powerline theme of ccstatusline sets the colors of each widget, but not of the output of a
-# command. `merge` keeps the mark in the segment of the next widget, so the theme colors and the
-# columns of the other widgets stay as they are.
-mark "$(jq -r '.["/home/agent/.config/ccstatusline"] // empty' <<<"$mounts")/settings.json" '[
-  {"id": "sbx", "type": "custom-command", "commandPath": "printf \"\\033[1;30;43m sbx \\033[0m\"",
-    "preserveColors": true, "merge": true}]'
-# The separator takes the background of the widget after it, the folder widget of the footer.
-mark "$(jq -r '.["/home/agent/.pi"] // empty' <<<"$mounts")/agent/extensions/pi-footer.json" '[
-  {"id": "sbx", "type": "custom-text",
-    "options": {"raw": true, "text": "sbx", "fg": "black", "bg": "yellow", "bold": true}},
-  {"id": "sbx-separator", "type": "separator",
-    "options": {"separator": "powerline-right-spaced", "fg": "yellow", "bg": "ansi256:240"}}]'
 
 # --- direnv ---
 

@@ -543,46 +543,6 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(kit / ".ssh")), ["config", "work-key.pub"])
         self.assertIn("other-key.pub. Make it with", result.stderr)
 
-    def test_seed_marks_the_status_lines_one_time(self):
-        kit = self.home / "kit"
-        configs = {
-            ".config/ccstatusline": kit / "ccstatusline" / "settings.json",
-            ".pi": kit / "pi" / "agent" / "extensions" / "pi-footer.json",
-        }
-        mounts = {
-            f"/home/agent/{path}": str(kit / path[-2:])
-            for path in (".config/git", ".ssh")
-        }
-        for path, config in configs.items():
-            config.parent.mkdir(parents=True)
-            config.write_text('{"lines": [[{"id": "cwd"}], [{"id": "model"}]]}')
-            mounts[f"/home/agent/{path}"] = str(kit / config.relative_to(kit).parts[0])
-        for folder in mounts.values():
-            Path(folder).mkdir(parents=True, exist_ok=True)
-
-        for _ in range(2):
-            result = self.just(
-                "seed",
-                STUB_LS=self.sandbox,
-                STUB_INSPECT=json.dumps({"mounts": mounts}),
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-
-        ids = {
-            path: [
-                [widget["id"] for widget in line]
-                for line in json.loads(config.read_text())["lines"]
-            ]
-            for path, config in configs.items()
-        }
-        self.assertEqual(
-            ids,
-            {
-                ".config/ccstatusline": [["sbx", "cwd"], ["model"]],
-                ".pi": [["sbx", "sbx-separator", "cwd"], ["model"]],
-            },
-        )
-
     def test_seed_refuses_a_sandbox_from_before_the_git_mount(self):
         result = self.just("seed", STUB_LS=self.sandbox, STUB_INSPECT='{"mounts": {}}')
 
