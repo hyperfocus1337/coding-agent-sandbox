@@ -84,6 +84,7 @@ The devcontainer is built from a layered stack of images (`base` → `node` → 
 | `config/update.fish` | Fish `update` function: updates the pnpm and uv tools and the agent resources, and bumps the `mise.toml` pins.        |
 | `config/herdr-core/` | Settings of herdr-core (`hc`) in the container: new terminals of a host Herdr start fish.                             |
 | `config/machine-id`  | Fixed `/etc/machine-id` of the container, so herdr-core keeps its identity through an image update.                   |
+| `host/`              | The `cas` fish function and its completions, for the host shell. See [host/README.md](host/README.md).                |
 | `scripts/`           | The scripts behind the recipes and the image build, one folder per topic. See [scripts/README.md](scripts/README.md). |
 | `Justfile`           | Convenience commands for building the images and common container tasks.                                              |
 
@@ -93,6 +94,7 @@ How-to and reference guides for building, configuring, and running the sandbox.
 
 | Doc                                                                | Covers                                                                                                          |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| [cas.md](docs/guides/cas.md)                                       | The `cas` fish function: install it, its commands, and what it asks before it stops agent sessions              |
 | [building-images.md](docs/guides/building-images.md)               | Building the image layers: single-layer builds, `BASE_IMAGE`, CI, runtime personal state, overridable variables |
 | [version-management.md](docs/guides/version-management.md)         | How languages and pinned tools are installed and versioned via mise                                             |
 | [timezone.md](docs/guides/timezone.md)                             | Setting the container timezone via the `TZ` build variable (default `Europe/Amsterdam`, UTC+2)                  |

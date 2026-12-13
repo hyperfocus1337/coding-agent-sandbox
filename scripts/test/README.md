@@ -14,14 +14,21 @@ python3 scripts/test/sbx.py
 python3 scripts/test/transcript.py
 ```
 
-| File              | Tests                          |
-| ----------------- | ------------------------------ |
-| `agent-usage.py`  | `../container/agent-usage.py`  |
-| `backup.py`       | `../container/backup.sh`       |
-| `confirm-kill.py` | `../container/confirm-kill.sh` |
-| `entrypoint.py`   | `../image/entrypoint.sh`       |
-| `exec.py`         | `../agents/exec.sh`            |
-| `hc-awake.py`     | `../agents/hc-awake.sh`        |
-| `projects.py`     | `../projects/*.sh`             |
-| `sbx.py`          | `../../sbx/mod.just`           |
-| `transcript.py`   | `../agents/transcript.py`      |
+`cas-resume.sh` is a bash script that needs fish. It runs the `cas` function against stubs of `just`, `docker` and `fzf`:
+
+```sh
+scripts/test/cas-resume.sh
+```
+
+| File              | Tests                                |
+| ----------------- | ------------------------------------ |
+| `agent-usage.py`  | `../container/agent-usage.py`        |
+| `backup.py`       | `../container/backup.sh`             |
+| `cas-resume.sh`   | `../../host/fish/functions/cas.fish` |
+| `confirm-kill.py` | `../container/confirm-kill.sh`       |
+| `entrypoint.py`   | `../image/entrypoint.sh`             |
+| `exec.py`         | `../agents/exec.sh`                  |
+| `hc-awake.py`     | `../agents/hc-awake.sh`              |
+| `projects.py`     | `../projects/*.sh`                   |
+| `sbx.py`          | `../../sbx/mod.just`                 |
+| `transcript.py`   | `../agents/transcript.py`            |
