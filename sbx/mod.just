@@ -5,8 +5,9 @@
 # published.
 IMAGE := "coding-agent-sandbox/devcontainer-sbx:local"
 
-# The one sandbox of the recipes. It mounts the folders that the devcontainer mounts.
-NAME := "coding-agent-sandbox"
+# The sandbox of the recipes. It mounts the folders that the devcontainer mounts. SBX_NAME names
+# another sandbox, with the same template, kit and folders: `SBX_NAME=example just sbx run fish`.
+NAME := env("SBX_NAME", "coding-agent-sandbox")
 
 # The devcontainer. `seed` copies the agent state from it.
 CONTAINER := "coding-agent-sandbox-devcontainer"

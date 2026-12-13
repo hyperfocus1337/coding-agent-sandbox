@@ -86,7 +86,8 @@ class SbxRecipeTests(unittest.TestCase):
             "COLORTERM": "truecolor",
             "TERM_PROGRAM": "ghostty",
         }
-        self.env.pop("SBX_SSH_KEYS", None)
+        for name in ("SBX_NAME", "SBX_SSH_KEYS"):
+            self.env.pop(name, None)
         # The sandbox as `sbx ls` shows it: the group at its host path, and a folder of the kit
         self.sandbox = json.dumps(
             [
@@ -208,6 +209,19 @@ class SbxRecipeTests(unittest.TestCase):
             self.calls("sbx")[-1][6:],
             ["-w", str(self.root / "sbx"), NAME, "fish"],
         )
+
+    def test_run_uses_the_sandbox_that_sbx_name_names(self):
+        other = json.dumps([{**json.loads(self.sandbox)[0], "name": "example"}])
+
+        result = self.just(
+            "run", "fish", "example", SBX_NAME="example", STUB_LS_CREATED=other
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls("sbx")
+        self.assertEqual([call[0] for call in calls], ["ls", "create", "ls", "exec"])
+        self.assertEqual(calls[1][calls[1].index("--name") + 1], "example")
+        self.assertEqual(calls[-1][6:], ["-w", str(self.project), "example", "fish"])
 
     def test_run_refuses_a_folder_that_the_sandbox_does_not_mount_at_its_host_path(
         self,
