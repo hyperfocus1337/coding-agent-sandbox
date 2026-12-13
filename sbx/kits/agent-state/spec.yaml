@@ -145,6 +145,18 @@ capabilities:
     config:
       path: /home/agent/.config/astro
 
+  # herdr-core (hc), for a host Herdr that adds the sandbox as a machine. `just sbx seed` copies
+  # config/herdr-core into the first folder. The second one keeps the identity of the core, so
+  # the machine connects again after `sbx rm`. See docs/guides/herdr.md.
+  - type: com.docker.sandbox/host-mount@1
+    description: herdr-core settings
+    config:
+      path: /home/agent/.config/herdr-core
+  - type: com.docker.sandbox/host-mount@1
+    description: herdr-core identity
+    config:
+      path: /home/agent/.local/state/herdr-core
+
   # Git. sbx writes ~/.gitconfig, so the git identity is in the other file that git reads,
   # ~/.config/git/config. `just sbx seed` fills this folder.
   - type: com.docker.sandbox/host-mount@1
@@ -165,11 +177,29 @@ capabilities:
     config:
       path: /home/agent/.ssh
       mode: "0700"
-  # The mount hides the known_hosts of the image. This file gives a new mount the host keys that
-  # GitHub publishes at https://api.github.com/meta. A known_hosts that is there stays as it is.
+  # A kit can have one lifecycle entry, so the commands and the files of all topics are here.
   - type: com.docker.sandbox/lifecycle@1
     config:
+      # herdr-core keeps /etc/machine-id with its identity, and each image build makes a new id.
+      # A fixed id keeps the identity through a new template, as config/machine-id does for the
+      # devcontainer. The id is no secret, and it is not the id of the devcontainer.
+      install:
+        - command: printf '%s\n' 9d1e4738519c4ac0bb24ad657bb894df > /etc/machine-id
+          user: "0"
+          description: Set the fixed machine id
+      # herdr-core takes the environment of its terminals from a login shell that starts empty.
+      # The entrypoint of the image writes the environment for such shells to /etc/profile.d,
+      # and sbx does not run the entrypoint. So this runs it at each start of the sandbox, without
+      # the variables that sudo and the shell of this command add.
+      startup:
+        - command: >-
+            sudo --preserve-env env -u TERM -u SHELL -u MAIL -u SUDO_COMMAND -u SUDO_GID
+            -u SUDO_HOME -u SUDO_UID -u SUDO_USER /usr/local/bin/entrypoint.sh true
+          description: Give login shells the environment
       files:
+        # The mount hides the known_hosts of the image. This file gives a new mount the host keys
+        # that GitHub publishes at https://api.github.com/meta. A known_hosts that is there stays
+        # as it is.
         - path: /home/agent/.ssh/known_hosts
           content: "\
             github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9\
@@ -179,9 +209,8 @@ capabilities:
             "
           mode: "0644"
           overwrite: false
-        # A kit can have one lifecycle entry, so this file of the shell is here. The image has
-        # no Starship config, so the prompt in a sandbox does not show that the shell is in one.
-        # This file puts `sbx` in front of the prompt character.
+        # The image has no Starship config, so the prompt in a sandbox does not show that the
+        # shell is in one. This file puts `sbx` in front of the prompt character.
         - path: /home/agent/.config/starship.toml
           content: |
             [character]

@@ -8,12 +8,14 @@
 #   - Each folder of the kit that is empty gets the files of the same path in the devcontainer:
 #     logins, settings, skills and history. A folder with files stays as it is, so a second run
 #     does not put old files over the work of the sandbox. Not ~/.ssh: the devcontainer has
-#     private keys there, and the sandbox uses the SSH agent of the Mac.
+#     private keys there, and the sandbox uses the SSH agent of the Mac. Not the folders of
+#     herdr-core: a host Herdr refuses two machines with the identity of one core.
 #   - The devcontainer has a project below /workspaces, and the sandbox has it at its path on
 #     the Mac. So paths.py changes the paths of the group and project mounts in each copy.
 #   - git reads ~/.config/git/config and ~/.gitconfig, and sbx writes the second file. So
 #     config/.gitconfig, with the git identity, goes next to the first file, which includes it.
 #   - ~/.ssh gets config/.ssh/config and the public keys of SBX_SSH_KEYS (.env).
+#   - ~/.config/herdr-core gets config/herdr-core/config.toml, the settings of herdr-core.
 #   - direnv approves each .envrc below the folders of the sandbox, as it does below /workspaces
 #     in the devcontainer.
 #   - sbx sets GH_TOKEN in the sandbox to a placeholder, and its proxy puts in the token of the
@@ -54,7 +56,7 @@ ssh="$(dir .ssh)"
 if docker container inspect "$container" >/dev/null 2>&1; then
   copied=()
   while IFS=$'\t' read -r path target; do
-    if [[ "$path" == */.ssh ]]; then
+    if [[ "$path" == */.ssh || "$path" == */herdr-core ]]; then
       continue
     elif [[ -n "$(ls -A "$target")" ]]; then
       echo "Kept $path: the folder has files."
@@ -123,12 +125,17 @@ if direnv="$(jq -er '.["/home/agent/.config/direnv"]' <<<"$mounts")"; then
   echo "Wrote the direnv config."
 fi
 
-# --- Git identity and SSH files, from config/ ---
+# --- Git identity, SSH files and herdr-core settings, from config/ ---
 
 if [[ -f "$root/config/.gitconfig" ]]; then
   cp "$root/config/.gitconfig" "$git/gitconfig"
   git config --file "$git/config" --replace-all include.path gitconfig '^gitconfig$'
   echo "Copied config/.gitconfig."
+fi
+
+if herdr="$(jq -er '.["/home/agent/.config/herdr-core"]' <<<"$mounts")"; then
+  cp "$root/config/herdr-core/config.toml" "$herdr/"
+  echo "Copied config/herdr-core/config.toml."
 fi
 
 if [[ -f "$root/config/.ssh/config" ]]; then

@@ -259,7 +259,10 @@ class SbxRecipeTests(unittest.TestCase):
 
     def test_seed_fills_the_empty_folders_and_writes_the_files_of_the_sandbox(self):
         kit = self.home / "kit"
-        paths = (".claude", ".codex", ".config/git", ".ssh", ".config/direnv")
+        paths = (
+            *(".claude", ".codex", ".config/git", ".ssh"),
+            *(".config/direnv", ".config/herdr-core"),
+        )
         mounts = {
             f"/home/agent/{path}": str(kit / path.replace("/", "-")) for path in paths
         }
@@ -267,6 +270,8 @@ class SbxRecipeTests(unittest.TestCase):
             Path(folder).mkdir(parents=True)
         (kit / ".codex" / "auth.json").write_text("{}")
         (self.root / "config" / ".ssh").mkdir(parents=True)
+        (self.root / "config" / "herdr-core").mkdir()
+        (self.root / "config" / "herdr-core" / "config.toml").write_text("shell = []\n")
         (self.root / "config" / ".gitconfig").write_text("[user]\n\tname = Example\n")
         (self.root / "config" / ".ssh" / "config").write_text("Host example.com\n")
         (self.home / ".ssh").mkdir()
@@ -282,7 +287,7 @@ class SbxRecipeTests(unittest.TestCase):
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        # Not .codex, which has files, and not .ssh
+        # Not .codex, which has files, and not .ssh and herdr-core
         self.assertEqual(
             [call for call in self.calls("docker") if call[0] == "cp"],
             [
@@ -311,6 +316,9 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(
             direnv["whitelist"]["prefix"],
             [str(self.root), "/data/example", f"{self.home}/Repositories/acme"],
+        )
+        self.assertEqual(
+            (kit / ".config-herdr-core" / "config.toml").read_text(), "shell = []\n"
         )
         self.assertIn("Kept /home/agent/.codex", result.stdout)
         # The copy names the folder on the Mac, not the mount of the devcontainer
