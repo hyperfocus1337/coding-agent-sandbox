@@ -4,7 +4,7 @@
 #
 # sbx expects a user named agent with UID 1000, passwordless sudo, the proxy variables kept across
 # sudo, and a real /home/agent directory: sbx refuses to start when /home/agent is a symlink. The
-# layers below create that user and that home, so this file adds only the sudo rule.
+# layers below create that user and that home, so this file adds the sudo rule and Docker Engine.
 
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent:latest
 FROM ${BASE_IMAGE}
@@ -20,5 +20,23 @@ Defaults env_keep += "HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_
 EOF
 
 RUN visudo --check --file=/etc/sudoers.d/agent
+
+# Docker Engine, for `docker` in a sandbox. The agent image has only the CLI, because the
+# devcontainer uses the docker:dind sidecar of compose (docs/guides/docker.md). The engine comes
+# from the apt source that Dockerfile.tooling adds for the CLI. The socket of the engine has the
+# group docker, so agent is in that group.
+ARG TARGETARCH
+RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
+    set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends docker-ce containerd.io; \
+    usermod --append --groups docker agent; \
+    dockerd --version
+
+# sbx starts the engine of an image with this label, gives it a disk of its own at
+# /var/lib/docker, and runs the sandbox privileged in its microVM. This is the mechanism of sbx
+# 0.56: the kit capability dockerd@1 takes its place when sbx supports it.
+LABEL com.docker.sandboxes.start-docker="true"
 
 USER agent
