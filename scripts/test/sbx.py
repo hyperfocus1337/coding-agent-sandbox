@@ -19,20 +19,29 @@ from pathlib import Path
 ROOT = Path(__file__).parents[2]
 IMAGE = "coding-agent-sandbox/devcontainer-sbx:local"
 NAME = "coding-agent-sandbox"
+CONTAINER = "coding-agent-sandbox-devcontainer"
 
 # --- Command stubs ---
-# Both log their arguments. sbx answers `ls` with STUB_LS, or with STUB_LS_CREATED after a
-# `create`. ssh-add answers `-l` with status 1, as an agent without keys does, when
-# STUB_AGENT_EMPTY is set.
+# Each logs its arguments, and `sbx secret` also logs its stdin. sbx answers `ls` with STUB_LS,
+# or with STUB_LS_CREATED after a `create`, and `inspect` with STUB_INSPECT. docker answers
+# `exec` with a token, as `gh auth token` does. ssh-add answers `-l` with status 1, as an agent
+# without keys does, when STUB_AGENT_EMPTY is set.
 STUB = """#!/usr/bin/env python3
 import json, os, sys
 name, args = os.path.basename(sys.argv[0]), sys.argv[1:]
 log = os.environ["STUB_LOG"]
 created = os.path.exists(log) and '["sbx", "create"' in open(log).read()
+call = [name, *args]
+if name == "sbx" and args[0] == "secret":
+    call.append(sys.stdin.read())
 with open(log, "a") as file:
-    file.write(json.dumps([name, *args]) + "\\n")
+    file.write(json.dumps(call) + "\\n")
 if name == "sbx" and args[0] == "ls":
     print(os.environ.get("STUB_LS_CREATED" if created else "STUB_LS", "[]"))
+if name == "sbx" and args[0] == "inspect":
+    print(os.environ["STUB_INSPECT"])
+if name == "docker" and args[0] == "exec":
+    print("example-token")
 if name == "ssh-add" and args == ["-l"] and os.environ.get("STUB_AGENT_EMPTY"):
     sys.exit(1)
 """
@@ -58,7 +67,7 @@ class SbxRecipeTests(unittest.TestCase):
         self.project.mkdir()
         bin_dir = self.home / "bin"
         bin_dir.mkdir()
-        for name in ("sbx", "ssh-add"):
+        for name in ("sbx", "ssh-add", "docker"):
             stub = bin_dir / name
             stub.write_text(STUB)
             stub.chmod(0o755)
@@ -204,6 +213,77 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"The sandbox does not mount {self.home}.", result.stderr)
         self.assertNotIn("exec", [call[0] for call in self.calls("sbx")])
+
+    def test_seed_fills_the_empty_folders_and_copies_the_git_and_ssh_files(self):
+        kit = self.home / "kit"
+        paths = (".claude", ".codex", ".config/git", ".ssh")
+        mounts = {
+            f"/home/agent/{path}": str(kit / path.replace("/", "-")) for path in paths
+        }
+        for folder in mounts.values():
+            Path(folder).mkdir(parents=True)
+        (kit / ".codex" / "auth.json").write_text("{}")
+        (self.root / "config" / ".ssh").mkdir(parents=True)
+        (self.root / "config" / ".gitconfig").write_text("[user]\n\tname = Example\n")
+        (self.root / "config" / ".ssh" / "config").write_text("Host example.com\n")
+        (self.home / ".ssh").mkdir()
+        (self.home / ".ssh" / "work-key.pub").write_text("ssh-ed25519 AAAA example\n")
+
+        result = self.just(
+            "seed",
+            STUB_LS=self.sandbox,
+            STUB_INSPECT=json.dumps({"mounts": mounts}),
+            SBX_SSH_KEYS="work-key other-key",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # Not .codex, which has files, and not .ssh
+        self.assertEqual(
+            [call for call in self.calls("docker") if call[0] == "cp"],
+            [
+                [
+                    "cp",
+                    "-q",
+                    f"{CONTAINER}:/home/agent/.claude/.",
+                    str(kit / ".claude"),
+                ],
+                [
+                    "cp",
+                    "-q",
+                    f"{CONTAINER}:/home/agent/.config/git/.",
+                    str(kit / ".config-git"),
+                ],
+            ],
+        )
+        self.assertIn("Kept /home/agent/.codex", result.stdout)
+        self.assertEqual(
+            self.calls("sbx")[-1],
+            ["secret", "set", "github", "--force", "example-token\n"],
+        )
+        name = subprocess.run(
+            [
+                "git",
+                "config",
+                "--file",
+                str(kit / ".config-git" / "config"),
+                "--includes",
+                "user.name",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(name.stdout, "Example\n")
+        self.assertEqual((kit / ".ssh" / "config").read_text(), "Host example.com\n")
+        self.assertEqual(sorted(os.listdir(kit / ".ssh")), ["config", "work-key.pub"])
+        self.assertIn("other-key.pub. Make it with", result.stderr)
+
+    def test_seed_refuses_a_sandbox_from_before_the_git_mount(self):
+        result = self.just("seed", STUB_LS=self.sandbox, STUB_INSPECT='{"mounts": {}}')
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("The sandbox has no mount at ~/.config/git.", result.stderr)
+        self.assertEqual(self.calls("docker"), [])
 
 
 # --- Test entry point ---

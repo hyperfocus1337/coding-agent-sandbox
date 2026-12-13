@@ -8,6 +8,9 @@ IMAGE := "coding-agent-sandbox/devcontainer-sbx:local"
 # The one sandbox of the recipes. It mounts the folders that the devcontainer mounts.
 NAME := "coding-agent-sandbox"
 
+# The devcontainer. `seed` copies the agent state from it.
+CONTAINER := "coding-agent-sandbox-devcontainer"
+
 # List the sbx recipes (default when running `just sbx` with no recipe).
 default:
     @just --justfile "{{ justfile() }}" --list sbx --unsorted
@@ -46,8 +49,12 @@ keys:
         echo "Set SBX_SSH_KEYS in .env. See docs/guides/docker-sandboxes.md." >&2
     fi
 
+# Fill the shared folders of the kit from the devcontainer and from config/.
+seed: create
+    @bash ../scripts/sbx/seed.sh "{{ NAME }}" "{{ CONTAINER }}"
+
 # All sandboxes with the agent-state kit share one ~/.ssh folder on the Mac, for the SSH client
-# config and the public keys: cp config/.ssh/config ~/.ssh/your-key.pub "$(just sbx ssh-dir)"
+# config and the public keys. `seed` fills it.
 
 # Print the folder on the Mac that the sandboxes mount at ~/.ssh.
 ssh-dir:

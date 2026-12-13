@@ -89,6 +89,13 @@ capabilities:
     config:
       path: /home/agent/.oci
 
+  # Git. sbx writes ~/.gitconfig, so the git identity is in the other file that git reads,
+  # ~/.config/git/config. `just sbx seed` fills this folder.
+  - type: com.docker.sandbox/host-mount@1
+    description: Git config, hooks and ignore file
+    config:
+      path: /home/agent/.config/git
+
   # SSH. The SSH agent of the host keeps the private keys. The sandbox gets a socket to it, and
   # can only list the public keys and ask for signatures. This entry has no limit on hosts: the
   # sandbox can use each key that the agent has. ~/.ssh keeps the client config, the public keys
