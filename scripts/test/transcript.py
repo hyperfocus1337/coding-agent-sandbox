@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).parents[1] / "agents" / "transcript.py"
 spec = importlib.util.spec_from_file_location("transcript", SCRIPT)
@@ -158,6 +159,14 @@ class TranscriptTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["path"], str(session))
         self.assertEqual(rows[0]["about"], "Denote for Meeting Notes")
+
+    def test_the_other_side_is_a_sandbox_with_the_sbx_runtime(self):
+        self.assertEqual(
+            transcript.remote("example", stdin=True),
+            ["docker", "exec", "-i", "-u", "user", "example"],
+        )
+        with mock.patch.object(transcript, "REMOTE", "sandbox"):
+            self.assertEqual(transcript.remote("example"), ["sbx", "exec", "example"])
 
     def test_no_match(self):
         write(

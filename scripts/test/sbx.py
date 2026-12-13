@@ -257,6 +257,45 @@ class SbxRecipeTests(unittest.TestCase):
             result = self.just("resolve-project", target)
             self.assertEqual((result.returncode, result.stdout), (1, ""))
 
+    def test_table_names_the_state_of_each_mount(self):
+        self.write_override()
+        (self.project / ".git").mkdir()
+        sandbox = json.loads(self.sandbox)
+        sandbox[0]["mounts"].append(f"{self.home}/other:{self.home}/other")
+
+        result = self.just("projects", "--table", STUB_LS=json.dumps(sandbox))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            [line.split() for line in result.stdout.splitlines()[1:]],
+            [
+                ["folder", "other", "unlisted", "-", "~/other"],
+                ["group", "acme", "mounted", "2", "~/Repositories/acme"],
+                ["project", "example", "missing", "-", "/data/example"],
+            ],
+        )
+        # Without a sandbox, a mount whose folder exists waits for one
+        self.assertIn("pending", self.just("projects", "--table").stdout)
+        self.assertEqual(
+            self.just("projects", "--group", STUB_LS=self.sandbox).stdout,
+            "acme (group, mounted, repos: 2)  ~/Repositories/acme\n"
+            "  acme/example\n  acme/sandbox\n\n"
+            "example (project, missing)  /data/example\n",
+        )
+
+    def test_mount_path_names_a_folder_as_the_mount_recipes_do(self):
+        self.write_override()
+        (self.project / ".git").mkdir()
+
+        for target, path in (
+            ("example", "groups/acme/example"),
+            ("acme", "groups/acme"),
+            (str(self.root / "sbx"), "groups/acme/sandbox/sbx"),
+        ):
+            result = self.just("mount-path", target)
+            self.assertEqual(result.stdout, f"{path}\n", result.stderr)
+        self.assertEqual(self.just("mount-path", "other").returncode, 1)
+
     def test_status_names_the_state_of_the_sandbox(self):
         stopped = json.dumps([{**json.loads(self.sandbox)[0], "status": "stopped"}])
 

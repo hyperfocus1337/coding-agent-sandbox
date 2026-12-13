@@ -44,16 +44,29 @@ rm:
 status:
     @sbx ls --format json | jq -r --arg name "{{ NAME }}" '[.[] | select(.name == $name) | .status][0] // "missing"'
 
-# List the projects: the git repos in the group mounts, and the project mounts.
+# --table and --group read the override and compare it with the sandbox, so they also show a
+# mount that waits for a new sandbox. They need no running sandbox.
+
+# List the projects (no VIEW), or the mounts with their state: --table, or --group.
 [no-exit-message]
-projects:
-    @bash ../scripts/sbx/projects.sh
+[positional-arguments]
+projects VIEW="":
+    @bash ../scripts/sbx/projects.sh ${1:+"$1" "{{ NAME }}"}
 
 # Print the folder on the Mac that a project name or a path means, or refuse it.
 [no-exit-message]
 [positional-arguments]
 resolve-project PROJECT:
     @bash ../scripts/sbx/projects.sh "$1"
+
+# The mount recipes of the Justfile name a folder by its path below /workspaces of the
+# devcontainer, such as groups/acme/renovate. `cbx rename` gets that name here.
+
+# Print the name that `just rename-project` takes for a project name or a path.
+[no-exit-message]
+[positional-arguments]
+mount-path PROJECT:
+    @bash ../scripts/sbx/projects.sh --mount "$1"
 
 # RESUME is the command of the caller that resumes a session. Each line ends in that command,
 # the session id and the folder of the session, so cbx passes `cbx resume claude`.
@@ -63,6 +76,15 @@ resolve-project PROJECT:
 [positional-arguments]
 sessions RESUME:
     @AGENT_RUNTIME=sbx bash ../scripts/agents/sessions.sh "{{ NAME }}" "$1"
+
+# The script searches the Mac and the sandbox, and copies the session that you pick to
+# /tmp/copied-sessions on the side where it is not.
+
+# Copy a session transcript that holds PATTERN to the other side, the Mac or the sandbox.
+[no-exit-message]
+[positional-arguments]
+transcript PATTERN:
+    @AGENT_RUNTIME=sbx python3 ../scripts/agents/transcript.py "{{ NAME }}" "$1"
 
 # run.sh starts each agent with AGENT_NAME in its environment. `sbx exec` starts a program
 # without a parent in the sandbox, so a session is a process with that mark and the parent 0.
@@ -85,9 +107,10 @@ agents:
 
 # The views of the monitor recipes of the devcontainer, with the same script. It runs as root,
 # for the reason given at `agent-usage` in the Justfile. Its rows "container" and "vm" are the
-# processes of the sandbox and its microVM.
+# processes of the sandbox and its microVM. sbx has no command like `docker stats`, so --stats is
+# vmstat in the sandbox: the totals of the microVM, one line each 2 seconds, memory in MiB.
 
-# Watch the sandbox: agent CPU and memory (no VIEW), --sessions, --htop, or --ps.
+# Watch the sandbox: agent CPU and memory (no VIEW), --sessions, --htop, --ps, or --stats.
 [no-exit-message]
 [positional-arguments]
 top VIEW="":
@@ -99,6 +122,7 @@ top VIEW="":
       --sessions) exec sbx exec -it -u root "{{ NAME }}" watch -t -n 2 -x python3 -c "$monitor" --sessions ;;
       --htop) exec sbx exec -it "{{ NAME }}" htop ;;
       --ps) exec sbx exec "{{ NAME }}" ps -eo pid,user,%cpu,%mem,rss,etime,args --forest ww ;;
+      --stats) exec sbx exec -it "{{ NAME }}" vmstat -w -S M 2 ;;
       *)
         echo "top: unknown view: $1" >&2
         exit 2

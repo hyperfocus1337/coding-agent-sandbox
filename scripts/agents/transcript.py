@@ -4,6 +4,9 @@
 Usage: transcript.py <container> <pattern>
        transcript.py --list <pattern>
 
+With AGENT_RUNTIME=sbx, <container> is a sandbox of Docker Sandboxes, and the other side of
+the host is that sandbox.
+
 Searches the Claude, Codex, Pi and Oh My Pi transcripts on the host and in the container
 for <pattern>, a fixed string such as a session id or a commit hash. A session name also
 matches, because Claude (ai-title, custom-title) and Pi (session_info) write it into the
@@ -16,7 +19,7 @@ went is also put on the macOS clipboard, ready to paste into that agent.
 --list is the half that runs on each side: it prints one JSON object per matching
 session. The container gets it as -c text, so this file needs no mount there.
 
-Run from the repository root via: just transcript <pattern>
+Run from the repository root via: just transcript <pattern>, or just sbx transcript <pattern>
 """
 
 # --- Contents ---
@@ -28,6 +31,7 @@ Run from the repository root via: just transcript <pattern>
 
 # --- Imports ---
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -298,21 +302,26 @@ def matches(home, pattern):
 
 
 # --- Picking and copying (runs on the host) ---
+# The side that is not the host, as the messages name it
+REMOTE = "sandbox" if os.environ.get("AGENT_RUNTIME") == "sbx" else "container"
+
+
+def remote(container, stdin=False):
+    """The start of a command that runs as the agent user on the other side.
+
+    -i only with a pipe to read: docker exec -i also reads the terminal, and would take
+    the answer meant for the overwrite question.
+    """
+    if REMOTE == "sandbox":
+        return ["sbx", "exec", *(["-i"] if stdin else []), container]
+    return ["docker", "exec", *(["-i"] if stdin else []), "-u", "user", container]
+
+
 def on(side, container, script, *args, stdin=None, stdout=None):
-    """Run a sh script on the host or as user in the container, with args as $1, $2..."""
+    """Run a sh script on the host or on the other side, with args as $1, $2..."""
     argv = ["sh", "-c", script, "sh", *args]
-    if side == "container":
-        # -i only with a pipe to read: docker exec -i also reads the terminal, and would
-        # take the answer meant for the overwrite question
-        argv = [
-            "docker",
-            "exec",
-            *(["-i"] if stdin else []),
-            "-u",
-            "user",
-            container,
-            *argv,
-        ]
+    if side != "host":
+        argv = [*remote(container, stdin=bool(stdin)), *argv]
     return subprocess.Popen(argv, stdin=stdin or subprocess.DEVNULL, stdout=stdout)
 
 
@@ -369,7 +378,7 @@ def pick(rows):
 def copy(row, container):
     """Copy the session into its own folder on the other side, and return what to paste."""
     src_side = row["side"]
-    dest_side = "container" if src_side == "host" else "host"
+    dest_side = REMOTE if src_side == "host" else "host"
     src, dest = row["path"], f"/tmp/copied-sessions/{row['name']}"
 
     # The folder is replaced as a whole, so files of an older copy do not mix in
@@ -422,11 +431,7 @@ def main(container, pattern):
     rows = [dict(r, side="host") for r in matches(Path.home(), pattern)]
     listed = subprocess.run(
         [
-            "docker",
-            "exec",
-            "-u",
-            "user",
-            container,
+            *remote(container),
             "python3",
             "-c",
             Path(__file__).read_text(),
@@ -444,8 +449,7 @@ def main(container, pattern):
         )
     else:
         rows += [
-            dict(json.loads(line), side="container")
-            for line in listed.stdout.splitlines()
+            dict(json.loads(line), side=REMOTE) for line in listed.stdout.splitlines()
         ]
     if not rows:
         sys.exit(
