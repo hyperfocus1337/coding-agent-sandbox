@@ -249,7 +249,7 @@ just sbx restore .config/gh 1a2b3c4d
 
 All sandboxes with the kit share the folders, and a restore under a running agent breaks its session. So for a sandbox that runs, the recipe lists the agent sessions, asks, and stops the sandbox. After the restore it starts the sandbox again. Stop each other sandbox with the kit yourself before a restore. A backup runs while the sandbox is up: a file that an agent writes at that moment, such as a SQLite database, can be stored half-written.
 
-A stopped sandbox can start again during the restore. In a check on 2026-12-13, with the sandbox as a machine of a Herdr on the Mac, the sandbox ran again 2 seconds after the stop, and `herdr-core` ran in it 1 second later. No agent runs in such a sandbox, so the restore is complete. But `herdr-core` writes its state folder, `.local/state/herdr-core`, while the restore writes it too.
+The sandbox must stay stopped during the restore. A machine of Herdr that reaches the sandbox with `sbx exec` starts it again 2 seconds after the stop, and `herdr-core` then writes its state folder, `.local/state/herdr-core`, while the restore writes it too. Add the machine with `just sbx herdr-add`, which does not start a stopped sandbox. See [Herdr](#herdr).
 
 ### Move the repository
 
@@ -334,13 +334,17 @@ The port opens on `127.0.0.1` of the Mac. A published port does not reach a prog
 
 ## Herdr
 
-The image has herdr-core (`hc`), so a Herdr on the Mac can add the sandbox as a machine, as it can add the devcontainer. See [herdr.md](herdr.md). The command is the one of the devcontainer with `sbx exec`. It needs `--name`, because `hc` cannot make a name from a `--via` command:
+The image has herdr-core (`hc`), so a Herdr on the Mac can add the sandbox as a machine, as it can add the devcontainer. See [herdr.md](herdr.md). Add the machine with the recipe:
 
 ```sh
-hc machine add --via 'sbx exec -i coding-agent-sandbox sh -c' --name sbx
+just sbx herdr-add
 ```
 
-In a check on 2026-12-13, the machine `sbx` became `connected` beside the machine `sandbox` of the devcontainer. A terminal on it had the same `PATH`, `CLAUDE_CONFIG_DIR` and `MISE_CONFIG_DIR` as a terminal of the devcontainer. [`hc-awake.sh`](../../scripts/agents/hc-awake.sh) watches one machine, by default `sandbox`. For the agents that `hc` starts in the sandbox, run `scripts/agents/hc-awake.sh sbx`.
+The recipe gives `hc` the script [`herdr.sh`](../../scripts/sbx/herdr.sh) as its `--via` command, and the name `sbx`, because `hc` cannot make a name from a `--via` command. Herdr runs the `--via` command again each time the connection ends, and `sbx exec` starts a stopped sandbox. So with `sbx exec` as the command, a sandbox ran again 2 seconds after each stop. The script runs `sbx exec` only for a sandbox that runs.
+
+In a check on 2026-12-13 with the script, a stopped sandbox stayed stopped for 75 seconds, and Herdr showed the machine as `unreachable`. After `just sbx start`, the machine was `connected` again in 4 seconds. To change a machine that was added with `sbx exec`, run `hc machine rm sbx`, then the recipe.
+
+A terminal on the machine `sbx` had the same `PATH`, `CLAUDE_CONFIG_DIR` and `MISE_CONFIG_DIR` as a terminal of the devcontainer. [`hc-awake.sh`](../../scripts/agents/hc-awake.sh) watches one machine, by default `sandbox`. For the agents that `hc` starts in the sandbox, run `scripts/agents/hc-awake.sh sbx`.
 
 The kit and the seed give the sandbox what compose gives the devcontainer:
 
