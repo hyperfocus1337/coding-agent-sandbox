@@ -9,7 +9,7 @@
 #
 # A mount starts empty and hides the files that the image has at that path. So the kit mounts
 # only folders where the image has no files to keep, or writes those files again: not all of
-# ~/.config (the image has ~/.config/pnpm/config.yaml there).
+# ~/.config (the image has ~/.config/pnpm/config.yaml there), but one folder for each tool.
 schemaVersion: "3"
 kind: mixin
 displayName: Agent state
@@ -92,6 +92,58 @@ capabilities:
     description: Oracle Cloud CLI
     config:
       path: /home/agent/.oci
+
+  - type: com.docker.sandbox/host-mount@1
+    description: GitHub CLI settings
+    config:
+      path: /home/agent/.config/gh
+  - type: com.docker.sandbox/host-mount@1
+    description: Neon CLI
+    config:
+      path: /home/agent/.config/neon
+  - type: com.docker.sandbox/host-mount@1
+    description: Cloudflare login
+    config:
+      path: /home/agent/.config/cloudflare
+  - type: com.docker.sandbox/host-mount@1
+    description: wrangler
+    config:
+      path: /home/agent/.config/.wrangler
+  - type: com.docker.sandbox/host-mount@1
+    description: Context7
+    config:
+      path: /home/agent/.config/context7
+
+  # Tools of the agents and of the shell
+  - type: com.docker.sandbox/host-mount@1
+    description: dcg, the guard for destructive commands
+    config:
+      path: /home/agent/.config/dcg
+  - type: com.docker.sandbox/host-mount@1
+    description: Vale styles
+    config:
+      path: /home/agent/.config/vale
+  # `just sbx seed` writes direnv.toml, which approves each .envrc below the folders of the sandbox.
+  - type: com.docker.sandbox/host-mount@1
+    description: direnv
+    config:
+      path: /home/agent/.config/direnv
+  - type: com.docker.sandbox/host-mount@1
+    description: chezmoi state
+    config:
+      path: /home/agent/.config/chezmoi
+  - type: com.docker.sandbox/host-mount@1
+    description: Herdr mods and layouts
+    config:
+      path: /home/agent/.config/herdr-app
+  - type: com.docker.sandbox/host-mount@1
+    description: watch
+    config:
+      path: /home/agent/.config/watch
+  - type: com.docker.sandbox/host-mount@1
+    description: Astro
+    config:
+      path: /home/agent/.config/astro
 
   # Git. sbx writes ~/.gitconfig, so the git identity is in the other file that git reads,
   # ~/.config/git/config. `just sbx seed` fills this folder.

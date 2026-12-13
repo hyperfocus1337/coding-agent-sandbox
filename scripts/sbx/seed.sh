@@ -14,12 +14,14 @@
 #   - git reads ~/.config/git/config and ~/.gitconfig, and sbx writes the second file. So
 #     config/.gitconfig, with the git identity, goes next to the first file, which includes it.
 #   - ~/.ssh gets config/.ssh/config and the public keys of SBX_SSH_KEYS (.env).
+#   - direnv approves each .envrc below the folders of the sandbox, as it does below /workspaces
+#     in the devcontainer.
 #   - sbx sets GH_TOKEN in the sandbox to a placeholder, and its proxy puts in the token of the
 #     sbx secret store. So the GitHub token of the devcontainer goes into that store.
 #   - A path in the sandbox is the path on the Mac, so a session does not show where it runs.
 #     The status lines of Claude Code (ccstatusline) and Pi (pi-footer) get `sbx` on yellow at
 #     the start of their first line. The sandbox has its own copy of both configs.
-# The files of config/, the token and the marks are written again at each run.
+# The files of config/, the token, the marks and the direnv config are written again at each run.
 #
 # config/ is the one of the main checkout, also when this script runs from a git worktree: its
 # files are not in git.
@@ -106,6 +108,20 @@ mark "$(jq -r '.["/home/agent/.pi"] // empty' <<<"$mounts")/agent/extensions/pi-
     "options": {"raw": true, "text": "sbx", "fg": "black", "bg": "yellow", "bold": true}},
   {"id": "sbx-separator", "type": "separator",
     "options": {"separator": "powerline-right-spaced", "fg": "yellow", "bg": "ansi256:240"}}]'
+
+# --- direnv ---
+
+# The folders are the ones of create.sh: this repository, and the sources of the group and
+# project mounts of the compose override.
+if direnv="$(jq -er '.["/home/agent/.config/direnv"]' <<<"$mounts")"; then
+  prefixes=("$root")
+  while IFS= read -r line; do
+    prefixes+=("$(from_compose_path "$(line_source "$line")")")
+  done < <([[ ! -f "$OVERRIDE" ]] || all_mounts)
+  printf '# Written by the seed of the sandbox. direnv approves each .envrc below these folders.\n[whitelist]\nprefix = %s\n' \
+    "$(jq -cn '$ARGS.positional' --args "${prefixes[@]}")" >"$direnv/direnv.toml"
+  echo "Wrote the direnv config."
+fi
 
 # --- Git identity and SSH files, from config/ ---
 

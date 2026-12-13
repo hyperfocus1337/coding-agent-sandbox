@@ -15,6 +15,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -256,9 +257,9 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertIn(f"The sandbox does not mount {kit}.", result.stderr)
         self.assertNotIn("exec", [call[0] for call in self.calls("sbx")])
 
-    def test_seed_fills_the_empty_folders_and_copies_the_git_and_ssh_files(self):
+    def test_seed_fills_the_empty_folders_and_writes_the_files_of_the_sandbox(self):
         kit = self.home / "kit"
-        paths = (".claude", ".codex", ".config/git", ".ssh")
+        paths = (".claude", ".codex", ".config/git", ".ssh", ".config/direnv")
         mounts = {
             f"/home/agent/{path}": str(kit / path.replace("/", "-")) for path in paths
         }
@@ -297,7 +298,19 @@ class SbxRecipeTests(unittest.TestCase):
                     f"{CONTAINER}:/home/agent/.config/git/.",
                     str(kit / ".config-git"),
                 ],
+                [
+                    "cp",
+                    "-q",
+                    f"{CONTAINER}:/home/agent/.config/direnv/.",
+                    str(kit / ".config-direnv"),
+                ],
             ],
+        )
+        # direnv approves the folders of the sandbox, not /workspaces
+        direnv = tomllib.loads((kit / ".config-direnv" / "direnv.toml").read_text())
+        self.assertEqual(
+            direnv["whitelist"]["prefix"],
+            [str(self.root), "/data/example", f"{self.home}/Repositories/acme"],
         )
         self.assertIn("Kept /home/agent/.codex", result.stdout)
         # The copy names the folder on the Mac, not the mount of the devcontainer
