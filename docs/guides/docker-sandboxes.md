@@ -63,9 +63,17 @@ The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/s
 
 `sbx` has its own `claude` agent, and the recipes do not use it. The kit of that agent writes `~/.claude/settings.json` again at each create, with hooks of a program that this template does not have. It also mounts an empty folder at `~/.claude/skills`. `sbx` has no agent for Pi or Oh My Pi. So the sandbox has the `shell` agent, which changes no agent files, and `sbx exec` starts each agent.
 
-### The prompt
+### The marks of the sandbox
 
-The prompt character in the sandbox is `sbx ❯`, in yellow, or in red after a command that failed. So a shell in the sandbox differs from a shell on the Mac. The kit writes `~/.config/starship.toml` for this when `sbx` creates the sandbox. The rest of the prompt is the default of Starship.
+A path in the sandbox is the path on the Mac, so the folder does not show where a shell or an agent runs. These marks show it:
+
+| Where                                           | Mark                                                                          | Written by                                             |
+| ----------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |
+| The shell prompt                                | The prompt character is `sbx ❯`, in yellow, or in red after a failed command. | The kit, in `~/.config/starship.toml`, at each create. |
+| The status line of Claude Code (`ccstatusline`) | `sbx` in black on yellow, at the start of the first line.                     | `just sbx seed`, in the copy of the config.            |
+| The footer of Pi (`pi-footer`)                  | `sbx` in black on yellow, at the start of the first line.                     | `just sbx seed`, in the copy of the config.            |
+
+The rest of the prompt is the default of Starship. The sandbox has its own copy of the two status line configs, so the configs of the devcontainer and of the Mac do not change. Codex and Oh My Pi have no mark.
 
 ## Folders
 
@@ -124,12 +132,13 @@ The host mounts differ from the named volumes of compose:
 
 The folders start empty. `just sbx seed` fills them from the devcontainer and from `config/`, so the sandbox needs no new logins. It creates the sandbox when it does not exist.
 
-| Data         | Source                                                                 | Target                                                           | On a second run                      |
-| ------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
-| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh`             | The folder of that path, with the paths of the Mac               | Only an empty folder gets the files. |
-| Git identity | `config/.gitconfig`                                                    | `~/.config/git/gitconfig`, which `~/.config/git/config` includes | Written again.                       |
-| SSH files    | `config/.ssh/config`, and the public key of each key in `SBX_SSH_KEYS` | `~/.ssh`                                                         | Written again.                       |
-| GitHub token | `gh auth token` in the devcontainer, which must run                    | The `sbx` secret store, for all sandboxes                        | Written again.                       |
+| Data         | Source                                                                 | Target                                                                                                   | On a second run                      |
+| ------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Agent state  | Each path of the kit in the devcontainer, but not `~/.ssh`             | The folder of that path, with the paths of the Mac                                                       | Only an empty folder gets the files. |
+| Git identity | `config/.gitconfig`                                                    | `~/.config/git/gitconfig`, which `~/.config/git/config` includes                                         | Written again.                       |
+| SSH files    | `config/.ssh/config`, and the public key of each key in `SBX_SSH_KEYS` | `~/.ssh`                                                                                                 | Written again.                       |
+| GitHub token | `gh auth token` in the devcontainer, which must run                    | The `sbx` secret store, for all sandboxes                                                                | Written again.                       |
+| Sandbox mark | The seed script                                                        | The status line configs of Claude Code and Pi, see [The marks of the sandbox](#the-marks-of-the-sandbox) | Added when it is not there.          |
 
 A folder with files stays as it is, so a second run does not put old files over the work of the sandbox. To copy a folder again, empty it first. Run the seed while no agent works in the devcontainer, because a file that changes during the copy can be incomplete. The seed does not copy `~/.ssh`, because the devcontainer has private keys there.
 
