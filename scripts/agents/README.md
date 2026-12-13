@@ -6,7 +6,7 @@ Start and manage the coding agents in the devcontainer. `exec.sh` also starts th
 | --------------- | ----------------------------------------- | ------------------------------------- |
 | `exec.sh`       | `claude`, `codex`, `pi`, `omp`, `sbx run` | Host                                  |
 | `hc-awake.sh`   | none, a launchd agent runs it             | Host                                  |
-| `sessions.sh`   | `sessions`                                | Host                                  |
+| `sessions.sh`   | `sessions`, `sbx sessions`                | Host                                  |
 | `transcript.py` | `transcript`                              | Host, and its search in the container |
 | `update.sh`     | `update-agents`                           | Host and container                    |
 

@@ -23,6 +23,88 @@ default:
 create:
     @bash ../scripts/sbx/create.sh "{{ NAME }}" "{{ IMAGE }}"
 
+# sbx has no start command. `sbx exec` starts a stopped sandbox, and the kit keeps it running.
+
+# Create the sandbox, when it does not exist, and start it.
+start: keys create
+    @sbx exec "{{ NAME }}" true
+
+# Stop the sandbox. Its disk and its folders stay.
+stop:
+    sbx stop "{{ NAME }}"
+
+# The shared folders of the kit and the project folders are on the Mac, so they stay. The disk
+# of the sandbox goes, with the packages and the Docker images that an agent installed on it.
+
+# Remove the sandbox. The next `start` or `run` creates a new one.
+rm:
+    sbx rm --force "{{ NAME }}"
+
+# Print the state of the sandbox: running, stopped, or missing when it does not exist.
+status:
+    @sbx ls --format json | jq -r --arg name "{{ NAME }}" '[.[] | select(.name == $name) | .status][0] // "missing"'
+
+# List the projects: the git repos in the group mounts, and the project mounts.
+[no-exit-message]
+projects:
+    @bash ../scripts/sbx/projects.sh
+
+# Print the folder on the Mac that a project name or a path means, or refuse it.
+[no-exit-message]
+[positional-arguments]
+resolve-project PROJECT:
+    @bash ../scripts/sbx/projects.sh "$1"
+
+# RESUME is the command of the caller that resumes a session. Each line ends in that command,
+# the session id and the folder of the session, so cbx passes `cbx resume claude`.
+
+# List the Claude sessions that run in the sandbox, with the command that resumes each.
+[no-exit-message]
+[positional-arguments]
+sessions RESUME:
+    @AGENT_RUNTIME=sbx bash ../scripts/agents/sessions.sh "{{ NAME }}" "$1"
+
+# run.sh starts each agent with AGENT_NAME in its environment. `sbx exec` starts a program
+# without a parent in the sandbox, so a session is a process with that mark and the parent 0.
+# The processes of root are not readable, and no agent runs as root.
+
+# List the agent sessions that run in the sandbox: the folder and the agent of each.
+[no-exit-message]
+agents:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    sbx exec "{{ NAME }}" sh -c '
+    for environ in /proc/[0-9]*/environ; do
+        name="$({ tr "\0" "\n" <"$environ" | sed -n "s/^AGENT_NAME=//p"; } 2>/dev/null)"
+        [ -n "$name" ] || continue
+        dir="${environ%/environ}"
+        [ "$(sed -n "s/^PPid:[[:space:]]*//p" "$dir/status")" = 0 ] || continue
+        echo "  $(readlink "$dir/cwd"): $name"
+    done
+    true'
+
+# The views of the monitor recipes of the devcontainer, with the same script. It runs as root,
+# for the reason given at `agent-usage` in the Justfile. Its rows "container" and "vm" are the
+# processes of the sandbox and its microVM.
+
+# Watch the sandbox: agent CPU and memory (no VIEW), --sessions, --htop, or --ps.
+[no-exit-message]
+[positional-arguments]
+top VIEW="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    monitor="$(cat ../scripts/container/agent-usage.py)"
+    case "${1:-}" in
+      "") exec sbx exec -it -u root "{{ NAME }}" watch -t -n 1 -x python3 -c "$monitor" ;;
+      --sessions) exec sbx exec -it -u root "{{ NAME }}" watch -t -n 2 -x python3 -c "$monitor" --sessions ;;
+      --htop) exec sbx exec -it "{{ NAME }}" htop ;;
+      --ps) exec sbx exec "{{ NAME }}" ps -eo pid,user,%cpu,%mem,rss,etime,args --forest ww ;;
+      *)
+        echo "top: unknown view: $1" >&2
+        exit 2
+        ;;
+    esac
+
 # positional-arguments: passes each argument as one word, so an agent argument with a space
 # stays whole. no-exit-message: "not mounted" is an answer, not a failed recipe. Keep the
 # description below it, just takes the last comment line as its `--list` text.

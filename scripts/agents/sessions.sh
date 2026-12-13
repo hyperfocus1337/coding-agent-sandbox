@@ -16,14 +16,20 @@
 # status), so this needs no process scanning and no guessing at how transcript paths are
 # encoded. It has no Codex counterpart, so a running Codex session is not listed.
 #
-# Run from the repository root via: just sessions
+# With AGENT_RUNTIME=sbx, <container> is a sandbox of Docker Sandboxes. cbx starts each session
+# in a folder, so there each command also ends in the folder of the session.
+#
+# Run from the repository root via: just sessions, just sbx sessions
 set -euo pipefail
 
 usage="usage: sessions.sh <container> <resume-command>"
 container="${1?$usage}"
 resume="${2?$usage}"
 
-sessions="$(docker exec -u agent "$container" claude agents --json 2>/dev/null)" || {
+run=(docker exec -u agent "$container")
+[[ "${AGENT_RUNTIME:-}" != sbx ]] || run=(sbx exec "$container")
+
+sessions="$("${run[@]}" claude agents --json 2>/dev/null </dev/null)" || {
   echo "sessions: could not list the Claude sessions in $container" >&2
   exit 1
 }
@@ -40,7 +46,7 @@ sessions="$(docker exec -u agent "$container" claude agents --json 2>/dev/null)"
 #
 # Prints nothing for a session that has no prompt yet, or when the file cannot be read.
 first_prompt() {
-  docker exec -u agent "$container" sh -c "grep -m1 -F $1 ~/.claude/history.jsonl 2>/dev/null" |
+  "${run[@]}" sh -c "grep -m1 -F $1 ~/.claude/history.jsonl 2>/dev/null" </dev/null |
     jq -r '.display | split("\n")[0] // empty' | cut -c1-50
 }
 
@@ -51,13 +57,13 @@ first_prompt() {
 #
 # Prints nothing for a session without a title yet, or when the transcript cannot be read.
 title() {
-  docker exec -u agent "$container" sh -c \
-    "grep -hE '\"type\":\"(custom-title|ai-title)\"' ~/.claude/projects/*/$1.jsonl 2>/dev/null" |
+  "${run[@]}" sh -c \
+    "grep -hE '\"type\":\"(custom-title|ai-title)\"' ~/.claude/projects/*/$1.jsonl 2>/dev/null" </dev/null |
     jq -rs '(map(.customTitle // empty) | last) // (map(.aiTitle // empty) | last) // empty' |
     cut -c1-50
 }
 
-while IFS=$'\t' read -r id project name status; do
+while IFS=$'\t' read -r id project cwd name status; do
   # The name from Claude comes first: it is short, and it is the same string
   # `claude agents` shows. It is only a slug of the directory unless the session was
   # named, so "chezmoi-01" and "chezmoi-02" tell two sessions in one project apart
@@ -76,5 +82,7 @@ while IFS=$'\t' read -r id project name status; do
   fi
   # Resuming by id ignores the cwd, so the printed command needs no project. It also
   # works for a session in a subdirectory, or in a cwd outside /workspaces.
-  echo "$project ($about): $resume $id"
-done < <(jq -r '.[] | [.sessionId, (.cwd | ltrimstr("/workspaces/groups/") | ltrimstr("/workspaces/projects/")), .name, .status] | @tsv' <<<"$sessions")
+  command="$resume $id"
+  [[ "${AGENT_RUNTIME:-}" != sbx ]] || command+=" $(printf '%q' "$cwd")"
+  echo "$project ($about): $command"
+done < <(jq -r --arg repositories "$HOME/Repositories/" '.[] | [.sessionId, (.cwd | ltrimstr("/workspaces/groups/") | ltrimstr("/workspaces/projects/") | ltrimstr($repositories)), .cwd, .name, .status] | @tsv' <<<"$sessions")

@@ -26,7 +26,8 @@ CONTAINER = "coding-agent-sandbox-devcontainer"
 
 # --- Command stubs ---
 # Each logs its arguments, and `sbx secret` also logs its stdin. sbx answers `ls` with STUB_LS,
-# or with STUB_LS_CREATED after a `create`, and `inspect` with STUB_INSPECT. docker answers
+# or with STUB_LS_CREATED after a `create`, `inspect` with STUB_INSPECT, and an `exec` of
+# `claude agents --json` with STUB_AGENTS. docker answers
 # `exec` with a token, as `gh auth token` does, and `cp` writes STUB_CP as history.jsonl into
 # the target. ssh-add answers `-l` with status 1, as an agent without keys does, when
 # STUB_AGENT_EMPTY is set.
@@ -42,6 +43,8 @@ with open(log, "a") as file:
     file.write(json.dumps(call) + "\\n")
 if name == "sbx" and args[0] == "ls":
     print(os.environ.get("STUB_LS_CREATED" if created else "STUB_LS", "[]"))
+if name == "sbx" and args[0] == "exec" and args[-2:] == ["agents", "--json"]:
+    print(os.environ["STUB_AGENTS"])
 if name == "sbx" and args[0] == "inspect":
     print(os.environ["STUB_INSPECT"])
 if name == "docker" and args[0] == "exec":
@@ -207,6 +210,8 @@ class SbxRecipeTests(unittest.TestCase):
             calls[-1][8:],
             [
                 *("-w", str(self.project), NAME),
+                # The mark that `just sbx agents` reads
+                *("env", "AGENT_NAME=claude"),
                 *("claude", "--dangerously-skip-permissions", "--continue"),
             ],
         )
@@ -224,12 +229,59 @@ class SbxRecipeTests(unittest.TestCase):
         result = self.just("run", "pi", "example", "--continue", STUB_LS=self.sandbox)
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        fish, flag, command, *arguments = self.calls("sbx")[-1][11:]
+        fish, flag, command, *arguments = self.calls("sbx")[-1][13:]
         # Without `--`, fish takes an option of Pi as its own
         self.assertEqual([fish, flag, arguments], ["fish", "-c", ["--", "--continue"]])
         self.assertRegex(
             command,
             r"^exec pi --approve --extension \(begin; .*notify\.ts'\) \$argv$",
+        )
+
+    # --- cbx recipe tests ---
+    def test_projects_lists_the_keys_and_resolves_a_name_to_its_folder(self):
+        self.write_override()
+        (self.project / ".git").mkdir()
+        group = self.project.parent
+
+        self.assertEqual(self.just("projects").stdout, "acme/example\nacme/sandbox\n")
+        for target, folder in (
+            ("example", self.project),
+            ("acme/sandbox", self.root),
+            ("acme", group),
+            (str(self.root / "sbx"), self.root / "sbx"),
+        ):
+            result = self.just("resolve-project", target)
+            self.assertEqual(result.stdout, f"{folder}\n", result.stderr)
+        # A name that no project has, and a folder that no mount holds
+        for target in ("other", str(self.home)):
+            result = self.just("resolve-project", target)
+            self.assertEqual((result.returncode, result.stdout), (1, ""))
+
+    def test_status_names_the_state_of_the_sandbox(self):
+        stopped = json.dumps([{**json.loads(self.sandbox)[0], "status": "stopped"}])
+
+        self.assertEqual(self.just("status", STUB_LS=stopped).stdout, "stopped\n")
+        self.assertEqual(self.just("status").stdout, "missing\n")
+
+    def test_sessions_end_each_resume_command_in_the_folder_of_the_session(self):
+        agents = json.dumps(
+            [
+                {
+                    "sessionId": "0e015fb1-3d05-45bd-b882-51b4b4d120d7",
+                    "cwd": str(self.project),
+                    "name": "example-01",
+                    "status": "busy",
+                }
+            ]
+        )
+
+        result = self.just("sessions", "cbx resume claude", STUB_AGENTS=agents)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout,
+            "acme/example (example-01, busy): cbx resume claude "
+            f"0e015fb1-3d05-45bd-b882-51b4b4d120d7 {self.project}\n",
         )
 
     def test_run_uses_the_sandbox_that_sbx_name_names(self):

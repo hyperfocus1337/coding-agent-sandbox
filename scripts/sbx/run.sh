@@ -44,6 +44,11 @@ case "$agent" in
     set -- fish -c "exec pi --approve --extension $notify \$argv" -- "$@"
     ;;
   omp) set -- omp --auto-approve "$@" ;;
-  *) set -- "$agent" "$@" ;;
+  *)
+    set -- "$agent" "$@"
+    agent=
+    ;;
 esac
+# `just sbx agents` finds the sessions of the agents by this mark, and reads the agent from it.
+[[ -z "$agent" ]] || set -- env "AGENT_NAME=$agent" "$@"
 AGENT_RUNTIME=sbx exec bash "$here/../agents/exec.sh" "$name" "$folder" "$@"
