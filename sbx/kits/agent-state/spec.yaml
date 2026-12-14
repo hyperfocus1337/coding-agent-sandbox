@@ -1,7 +1,7 @@
 # syntax=docker/sandbox-kit:3
 # Mixin for Docker Sandboxes (sbx): keeps the state of the agents across sandboxes, as the named
 # volumes of .devcontainer/docker-compose.yml do for the devcontainer. See
-# docs/guides/docker-sandboxes.md.
+# docs/sandboxes/folders.md.
 #
 # Each path is a host mount: one folder on the host that all sandboxes with this kit share, and
 # that stays after `sbx rm`. sbx finds the folders by the path of this kit folder and the path in

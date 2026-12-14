@@ -6,7 +6,7 @@ This repository has the image and the sandbox. The devcontainer that runs the sa
 
 ## Quick start
 
-Prerequisites: macOS on Apple silicon, Docker (Docker Desktop or OrbStack) for the image, `sbx`, and [`just`](https://github.com/casey/just). The `cbx` command also needs fish, fzf and fd. [docker-sandboxes.md](docs/guides/docker-sandboxes.md#setup) has the setup of `sbx`.
+Prerequisites: macOS on Apple silicon, Docker (Docker Desktop or OrbStack) for the image, `sbx`, and [`just`](https://github.com/casey/just). The `cbx` command also needs fish, fzf and fd. [docs/sandboxes](docs/sandboxes/README.md#setup) has the setup of `sbx`.
 
 1. **Get the image**, then build the template of the sandbox from it:
 
@@ -83,7 +83,7 @@ The image is a stack of five layers (`base` → `node` → `tooling` → `python
 
 | Doc                                                          | Covers                                                                      |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| [docker-sandboxes.md](docs/guides/docker-sandboxes.md)       | The sandbox: setup, recipes, folders, agent state, SSH keys, Docker, Herdr  |
+| [docs/sandboxes](docs/sandboxes/README.md)                   | The sandbox: setup, recipes, folders, agent state, SSH keys, Docker, Herdr  |
 | [cbx.md](docs/guides/cbx.md)                                 | The `cbx` fish function: install it, its commands, and the mounts           |
 | [building-images.md](docs/guides/building-images.md)         | Building the image layers: single-layer builds, `BASE_IMAGE`, CI, variables |
 | [version-management.md](docs/guides/version-management.md)   | How languages and pinned tools are installed and versioned with mise        |

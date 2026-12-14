@@ -1,6 +1,6 @@
 # Agents
 
-Start and manage the coding agents in the sandbox, see [docker-sandboxes.md](../../docs/guides/docker-sandboxes.md#sessions). The scripts still have the branches for the devcontainer of the coding-agent-container repository, which runs without `AGENT_RUNTIME=sbx`.
+Start and manage the coding agents in the sandbox, see [docs/sandboxes](../../docs/sandboxes/README.md#sessions). The scripts still have the branches for the devcontainer of the coding-agent-container repository, which runs without `AGENT_RUNTIME=sbx`.
 
 | File            | Recipe                               | Runs                                |
 | --------------- | ------------------------------------ | ----------------------------------- |

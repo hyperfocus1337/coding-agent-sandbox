@@ -1,6 +1,6 @@
 # Resume an agent session in a reopened Herdr tab
 
-A closed terminal tab hangs up the agent, so [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh) stops the agent in the sandbox. The transcripts stay in the shared folders of the [agent-state kit](docker-sandboxes.md#agent-state). In Herdr, `exec.sh` also keeps a resume command in the terminal label `coding-agent-sandbox.resume`, with `hc label`. The `reopen-tab` mod of the coding-agent-config repository records the label while the tab is open, and ⌘⇧T runs the command in the reopened tab as `fish -C '<command>'`. So the tab gets back into the session that it showed.
+A closed terminal tab hangs up the agent, so [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh) stops the agent in the sandbox. The transcripts stay in the shared folders of the [agent-state kit](../sandboxes/folders.md#agent-state). In Herdr, `exec.sh` also keeps a resume command in the terminal label `coding-agent-sandbox.resume`, with `hc label`. The `reopen-tab` mod of the coding-agent-config repository records the label while the tab is open, and ⌘⇧T runs the command in the reopened tab as `fish -C '<command>'`. So the tab gets back into the session that it showed.
 
 Herdr keeps its terminals running when it quits, so a Herdr quit does not hang up the agent. Outside Herdr (`HC_TERMINAL_ID` is not set), `exec.sh` keeps nothing.
 

@@ -1,5 +1,5 @@
 # Recipes for the sandbox of Docker Sandboxes (sbx): `just sbx <recipe>`.
-# See docs/guides/docker-sandboxes.md. The recipes run in this folder, except `run`.
+# See docs/sandboxes/README.md. The recipes run in this folder, except `run`.
 
 # The agent image with the sudo rule of Dockerfile.sbx, as an sbx template. Local only, not
 # published.
@@ -168,7 +168,7 @@ keys:
     done
     if ! ssh-add -l >/dev/null 2>&1; then
         echo "Warning: the SSH agent has no keys, so a sandbox cannot use SSH." >&2
-        echo "Set SBX_SSH_KEYS in .env. See docs/guides/docker-sandboxes.md." >&2
+        echo "Set SBX_SSH_KEYS in .env. See docs/sandboxes/connections.md." >&2
     fi
 
 # Fill the shared folders of the kit from the devcontainer and from config/.
@@ -289,7 +289,7 @@ disk-usage:
     @sbx exec "{{ NAME }}" sh -c 'df -h / /var/lib/docker && docker system df'
 
 # Safe: keeps the volumes and the images in use. The templates on the Mac are not in it, see
-# "Measured cost" in docs/guides/docker-sandboxes.md.
+# "Measured cost" in docs/sandboxes/template.md.
 
 # Remove stopped containers, unused networks, dangling images and build cache of the Docker in the sandbox.
 [group('maintenance')]
@@ -306,7 +306,7 @@ access-overview:
 
 # The recipes below use the cloud of Docker Sandboxes, `sbx --cloud`. A cloud sandbox has no
 # folder of the Mac, so no repository and no agent login, and it costs money while it runs. See
-# "Cloud sandboxes" in docs/guides/docker-sandboxes.md.
+# docs/sandboxes/cloud.md.
 
 # docker sends only the layers that the registry does not have, so a push that stops goes on at
 # the next run. A push to a repository that does not exist creates it with the default visibility
@@ -318,7 +318,7 @@ cloud-image:
     #!/usr/bin/env bash
     set -euo pipefail
     if [[ -z "{{ CLOUD_IMAGE }}" ]]; then
-        echo "Set SBX_CLOUD_IMAGE in .env. See docs/guides/docker-sandboxes.md." >&2
+        echo "Set SBX_CLOUD_IMAGE in .env. See docs/sandboxes/cloud.md." >&2
         exit 1
     fi
     docker tag "{{ IMAGE }}" "{{ CLOUD_IMAGE }}"

@@ -1,6 +1,6 @@
 # Sbx
 
-The scripts behind the larger `just sbx` recipes of [`sbx/mod.just`](../../sbx/mod.just), for Docker Sandboxes. The guide is [docs/guides/docker-sandboxes.md](../../docs/guides/docker-sandboxes.md).
+The scripts behind the larger `just sbx` recipes of [`sbx/mod.just`](../../sbx/mod.just), for Docker Sandboxes. The guide is [docs/sandboxes](../../docs/sandboxes/README.md).
 
 | File                 | Recipe                                                  | Runs                        |
 | -------------------- | ------------------------------------------------------- | --------------------------- |

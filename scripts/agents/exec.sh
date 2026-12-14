@@ -9,7 +9,7 @@
 # With AGENT_RUNTIME=sbx, the session is in a sandbox of Docker Sandboxes: sbx exec takes the
 # place of docker exec, and the program starts in the folder, without fish around it. sbx exec
 # leaves the program running after a hangup, as docker exec does. See
-# docs/guides/docker-sandboxes.md.
+# docs/sandboxes/README.md.
 #
 # When a terminal window closes, the docker exec client gets SIGHUP and exits, but
 # Docker does not pass the signal to the process it started in the container (moby

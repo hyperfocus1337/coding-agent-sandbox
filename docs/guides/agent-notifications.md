@@ -51,6 +51,6 @@ Two differences from Claude:
 
 ## Check
 
-`sbx exec -it` passes an OSC 777 sequence on unchanged, in a check on 2026-12-13. Ghostty showed the banner for a test sequence from `sbx exec -it` on the same day, after macOS allowed notifications for Ghostty. See [docker-sandboxes.md](docker-sandboxes.md#sessions) for the other functions of a session.
+`sbx exec -it` passes an OSC 777 sequence on unchanged, in a check on 2026-12-13. Ghostty showed the banner for a test sequence from `sbx exec -it` on the same day, after macOS allowed notifications for Ghostty. See [docs/sandboxes](../sandboxes/README.md#sessions) for the other functions of a session.
 
 The same `exec.sh` starts the agents of the devcontainer, with `docker exec`. The coding-agent-container repository has that guide.

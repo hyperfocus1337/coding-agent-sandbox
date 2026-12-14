@@ -10,7 +10,7 @@
 # A cloud sandbox has no folder of the Mac: not the folders of the mount list, and not the
 # shared folders of the kit. `sbx move` takes only the disk of the sandbox. So a cloud sandbox
 # starts with no repository and no agent login. The logins are in the secret store of the
-# cloud, see "Cloud sandboxes" in docs/guides/docker-sandboxes.md.
+# cloud, see docs/sandboxes/cloud.md.
 #
 # push takes the repository that holds <folder> to /home/agent/workspace/<repository> as a git
 # bundle: one file with the branches, the tags, HEAD and their commits. `sbx --cloud cp` drops
@@ -112,7 +112,7 @@ case "$action" in
   create)
     image="${3?$usage}"
     if [[ -z "$image" ]]; then
-      echo "Set SBX_CLOUD_IMAGE in .env. See docs/guides/docker-sandboxes.md." >&2
+      echo "Set SBX_CLOUD_IMAGE in .env. See docs/sandboxes/cloud.md." >&2
       exit 1
     fi
     repo="$(repo_of "${4:-}")"

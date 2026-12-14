@@ -6,7 +6,7 @@
 #        backup.sh snapshots | check
 #
 # The shared folders are folders on the Mac that sbx mounts into each sandbox with the kit, see
-# docs/guides/docker-sandboxes.md. `sbx inspect` gives them, so the sandbox must exist. restic
+# docs/sandboxes/folders.md. `sbx inspect` gives them, so the sandbox must exist. restic
 # runs in the restic/restic image, in the Docker on the Mac, with each folder mounted at
 # /data/<name>. The name is the path of the folder below /home/agent with - for each /, such as
 # .claude or .config-gh. So a snapshot does not name the folders on the Mac, and a restore also

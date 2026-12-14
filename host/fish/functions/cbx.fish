@@ -294,7 +294,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
                 echo "cbx: refused. This rename moves $repo." >&2
                 echo "sbx finds the logins and the history of the agents by the path of sbx/kits/agent-state" >&2
                 echo "in it, so a new sandbox would start without them. cbx reads that path too." >&2
-                echo "See \"Move the repository\" in docs/guides/docker-sandboxes.md." >&2
+                echo "See \"Move the repository\" in docs/sandboxes/folders.md." >&2
                 return 1
             end
             set -l old ($just mount-path $dir) || return 1

@@ -1,6 +1,6 @@
 # Investigation: what do the devcontainer and the sandbox cost on the Mac?
 
-The repository has two environments for the agents: the devcontainer, which Docker runs in the OrbStack VM, and the sandbox, which Docker Sandboxes (`sbx`) runs in a microVM of its own. This note records what each one uses on the Mac in normal work, and how fast the usual commands are in each. See [docker-sandboxes.md](../guides/docker-sandboxes.md) for the sandbox setup.
+The repository has two environments for the agents: the devcontainer, which Docker runs in the OrbStack VM, and the sandbox, which Docker Sandboxes (`sbx`) runs in a microVM of its own. This note records what each one uses on the Mac in normal work, and how fast the usual commands are in each. See [docs/sandboxes](../sandboxes/README.md) for the sandbox setup.
 
 ## Verdict
 

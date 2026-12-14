@@ -15,7 +15,7 @@ IMAGE_PYTHON := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python
 IMAGE_AGENT := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent"
 
 # The sandbox of Docker Sandboxes that runs the agents. The recipes are in sbx/mod.just. See
-# docs/guides/docker-sandboxes.md.
+# docs/sandboxes/README.md.
 
 # Docker Sandboxes (sbx): `just sbx` lists the recipes.
 mod sbx

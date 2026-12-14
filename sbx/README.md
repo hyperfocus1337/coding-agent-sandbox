@@ -1,6 +1,6 @@
 # Docker Sandboxes (sbx)
 
-The files that run the agent image in [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/). The guide is [docs/guides/docker-sandboxes.md](../docs/guides/docker-sandboxes.md).
+The files that run the agent image in [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/). The guide is [docs/sandboxes](../docs/sandboxes/README.md).
 
 | Path                                     | Contents                                                                                  |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |

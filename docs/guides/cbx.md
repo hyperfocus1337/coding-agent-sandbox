@@ -1,6 +1,6 @@
 # cbx
 
-`cbx` is a fish function that runs a coding agent in the sandbox of Docker Sandboxes and manages the sandbox. It keeps the command forms of `cas`, which does the same for the devcontainer of the coding-agent-container repository. It is a front end to the `just sbx` recipes of [`sbx/mod.just`](../../sbx/mod.just). `cbx -h` prints the commands, and `cbx <command> --help` prints the details of one. For the sandbox itself, see [docker-sandboxes.md](docker-sandboxes.md).
+`cbx` is a fish function that runs a coding agent in the sandbox of Docker Sandboxes and manages the sandbox. It keeps the command forms of `cas`, which does the same for the devcontainer of the coding-agent-container repository. It is a front end to the `just sbx` recipes of [`sbx/mod.just`](../../sbx/mod.just). `cbx -h` prints the commands, and `cbx <command> --help` prints the details of one. For the sandbox itself, see [docs/sandboxes](../sandboxes/README.md).
 
 ## Install
 
@@ -74,7 +74,7 @@ cbx add project ~/notes --no-recreate
 | `cbx add project [<path>]` | The folder itself. Without a path, you pick a repo that no mount shows.                             |
 | `cbx add [<path>]`         | A group for a path under `~/Repositories`, a project for each other path.                           |
 
-`cbx rename <project> <new-name>` renames the folder on the Mac. It shows the old and the new path, lists the agents that run in the folder, and asks. A repo in a group needs nothing more, because the sandbox shows the new name at once. A mount, such as the group `acme`, also gets its new name in the mount list, and then `cbx --recreate` runs. `cbx rename` refuses a rename that moves this repository, see [Move the repository](docker-sandboxes.md#move-the-repository).
+`cbx rename <project> <new-name>` renames the folder on the Mac. It shows the old and the new path, lists the agents that run in the folder, and asks. A repo in a group needs nothing more, because the sandbox shows the new name at once. A mount, such as the group `acme`, also gets its new name in the mount list, and then `cbx --recreate` runs. `cbx rename` refuses a rename that moves this repository, see [Move the repository](../sandboxes/folders.md#move-the-repository).
 
 The devcontainer of the coding-agent-container repository has its own list, the compose override. A mount that `cbx` adds or renames does not change that file, so make the same change there for `cas`. `cbx` runs the recipes `just add-project` and `just rename-project` for the change, which call no Docker.
 
