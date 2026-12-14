@@ -256,8 +256,15 @@ USER $USERNAME
 # extracts the release binary. git-autofixup (also not in the registry) uses the github
 # backend too, which fetches the Perl script from the release. dcg (destructive
 # command guard) also uses the github backend. rclone syncs files to and from cloud storage.
+# worktrunk (`wt`) manages git worktrees.
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
-RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone conda:ffmpeg yt-dlp
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone conda:ffmpeg yt-dlp worktrunk
+
+# The fish function of worktrunk, and its completions: `wt switch` changes the directory of the
+# shell only through the function. `wt config shell install` writes the same to the dotfiles of
+# the user, which a mounted home replaces, so the image renders both here. Appended to the pre-rendered hooks of Dockerfile.base, which config.fish sources in
+# interactive shells; the pin in mise.toml keeps the output from drifting.
+RUN { wt config shell init fish; COMPLETE=fish wt; } >> /etc/fish/hooks.fish
 
 # tflint plugins (aws, azurerm, google) for the lint-code hook, in ~/.tflint.d. That dir is not a
 # volume, so a `tflint --init` at runtime is lost on each container recreate. The versions in

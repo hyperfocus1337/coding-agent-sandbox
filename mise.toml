@@ -5,7 +5,7 @@
 # from here:
 #   Dockerfile.base       -> yq, starship
 #   Dockerfile.node       -> node, pnpm, yarn, npm:oxfmt, the other npm: tools except @playwright/cli (mermaid-cli and the AI CLIs via `pnpm add -g`; not mise)
-#   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, git-lfs, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp
+#   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, git-lfs, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp, worktrunk
 #   Dockerfile.python     -> python, uv, the pypi: tools, npm:@playwright/cli (also installs semgrep via `uv tool`, Chromium via `uv run`; not mise)
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
 #
@@ -90,6 +90,10 @@ betterleaks = "1.10.1"
 # with an untrusted mise config. Keep the version equal to the host and cloud pins
 # listed in that repo's block-destructive-commands README.
 "github:Dicklesworthstone/destructive_command_guard" = { version = "0.18.1", postinstall = 'mkdir -p "$HOME/.local/bin" && ln -sf "$MISE_TOOL_INSTALL_PATH/dcg" "$HOME/.local/bin/dcg"' }
+
+# Git worktree manager (Dockerfile.tooling): the `wt` command, one worktree per parallel agent.
+# Dockerfile.tooling also renders its fish function, which lets `wt switch` change directory.
+worktrunk = "0.84.0"
 
 # Sync files to and from cloud storage (Dockerfile.tooling). apt trixie caps at
 # 1.60; this is the upstream release binary.
