@@ -2,7 +2,9 @@
 
 `sbx --cloud` runs a sandbox on the infrastructure of Docker. A cloud sandbox has no folder of the Mac: not the folders of [Folders](folders.md#folders), and not the shared folders of [Agent state](folders.md#agent-state). So it starts with the tools of its image, no repository and no agent login, and the SSH agent of the Mac does not reach it. Local and cloud sandboxes are separate lists: `sbx ls` does not show a cloud sandbox.
 
-On 2026-12-14, with `sbx` 0.56.0, `cloud-push`, `cloud-fetch`, `cloud-ttl` and `cloud-rm` ran against a cloud sandbox with the stock `shell` agent. `cloud-image` pushed the template image on the same day, but `cloud-create` failed on the size limit of the cloud, see [Size limit of the image](#size-limit-of-the-image). A cloud sandbox with the tools of this repository needs a smaller image, which does not exist yet. `to-cloud`, `to-local` and the logins of the secret store are not yet checked.
+On 2026-12-14, with `sbx` 0.56.0, `cloud-push`, `cloud-fetch`, `cloud-ttl` and `cloud-rm` ran against a cloud sandbox with the stock `shell` agent. `cloud-image` pushed the template image on the same day, but `cloud-create` failed on the size limit of the cloud, see [Size limit of the image](#size-limit-of-the-image). A cloud sandbox with the tools of this repository needs a smaller image, which does not exist yet.
+
+`to-local` and `to-cloud` ran on the same day with a stock `shell` sandbox: the move to the Mac took 106 seconds, and the move back, with a repository, about 3.5 minutes. `to-cloud` is not checked with the sandbox of this repository, which has the kit and the folders of the mount list. The logins of the secret store are not checked.
 
 ## Cloud setup
 
@@ -48,6 +50,8 @@ An image below the limit works: on the same day `--image-ref` created a sandbox 
 | `just sbx cloud-ttl <name> [+time]`, `cloud-rm <name>` | Show or extend the time that a sandbox has left, or remove the sandbox.                               |
 
 `to-cloud` moves the sandbox of `SBX_NAME`. `sbx move` asks first, because the folders of the Mac do not travel, and then stops the local sandbox with the agent sessions in it. The local sandbox stays: `just sbx start` starts it again. A sandbox that `to-local` makes has no kit and no folders of the mount list. `sbx --cloud rm` asks before it deletes, and the recipe keeps that question.
+
+`sbx move` asks its question in a terminal only, so `to-local` stops with an error in a script. `to-cloud` asks nothing for a sandbox that has no folder of the Mac. A move leaves a template behind. For `to-cloud`, it is a cloud template that backs the new sandbox: `sbx move` prints its id, and `sbx --cloud template rm <id>` removes it after the sandbox. For `to-local`, it is an image in the local store, which `sbx template ls` shows.
 
 To start an agent in the repository of a cloud sandbox, name the folder:
 
