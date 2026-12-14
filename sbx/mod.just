@@ -306,15 +306,18 @@ access-overview:
 # folder of the Mac, so no repository and no agent login, and it costs money while it runs. See
 # "Cloud sandboxes" in docs/guides/docker-sandboxes.md.
 
-# The image goes through a named pipe, as in `build`. A sandbox from the template has the size
+# The image goes through a named pipe, as in `build`. sbx writes it to a temporary tar before the
+# upload, so the Mac needs free space of the image size. A sandbox from the template has the size
 # of the template: 4 CPUs and 8192 MiB is the shape `medium` of `sbx --cloud template load --help`.
-# The name must be unique in the account, so remove the old template before a new upload.
+# The name must be unique in the account, so remove the old template before a new upload. The
+# upload of the 15.9 GB image failed on 2026-12-14: see "Cloud setup" in the guide.
 
 # Upload the template to the cloud, for `cloud-create`.
 [group('cloud')]
 cloud-template CPUS="4" MEMORY_MIB="8192":
     #!/usr/bin/env bash
     set -euo pipefail
+    docker image inspect "{{ IMAGE }}" > /dev/null
     fifo="$(mktemp -u)"
     mkfifo "$fifo"
     docker image save "{{ IMAGE }}" > "$fifo" &

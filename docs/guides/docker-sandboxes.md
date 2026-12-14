@@ -376,7 +376,7 @@ All sandboxes with the kit share the identity folder and the machine id. Add onl
 
 `sbx --cloud` runs a sandbox on the infrastructure of Docker. A cloud sandbox has no folder of the Mac: not the folders of [Folders](#folders), and not the shared folders of [Agent state](#agent-state). So it starts with the tools of the template, no repository and no agent login, and the SSH agent of the Mac does not reach it. Local and cloud sandboxes are separate lists: `sbx ls` does not show a cloud sandbox.
 
-On 2026-12-14, with `sbx` 0.56.0, `cloud-push`, `cloud-fetch`, `cloud-ttl` and `cloud-rm` ran against a cloud sandbox with the stock `shell` agent. The template upload, `to-cloud`, `to-local` and the logins of the secret store are not yet checked.
+On 2026-12-14, with `sbx` 0.56.0, `cloud-push`, `cloud-fetch`, `cloud-ttl` and `cloud-rm` ran against a cloud sandbox with the stock `shell` agent. On the same day the template upload failed, see [Cloud setup](#cloud-setup), so `cloud-create` has no template yet. `to-cloud`, `to-local` and the logins of the secret store are not yet checked.
 
 ### Cloud setup
 
@@ -389,6 +389,8 @@ just sbx cloud-template
 ```
 
 Without `--oauth`, `sbx` asks for an API key. `just sbx cloud-template` uploads the local template as `coding-agent-sandbox`, with 4 CPUs and 8192 MiB of memory, and each sandbox from the template has that size. For another size, pass a shape of `sbx --cloud template load --help`, such as `just sbx cloud-template 2 4096`. The name must be unique in the account, so before a new upload remove the old template with `sbx --cloud template rm coding-agent-sandbox`.
+
+The upload needs the Docker of the Mac to run, and free disk space of the image size: `sbx` writes the image to a temporary tar before it sends it. On 2026-12-14 the upload of the 15.9 GB image failed. The registry push stopped with a 401 after 5 minutes and 5 layers, `sbx` changed to a stream of the tar at 1.2 to 2.0 MiB/s, and that stream ended after 1 hour 34 minutes and about 5 GB with `cloud service request failed: unknown`. The line had 66 Mbps of spare uplink at that time. `sbx --cloud create --image-ref <image>` starts a sandbox from an image in a registry and needs no upload, but the cloud must be able to pull that image, and this path is not checked.
 
 ### Create or move
 
