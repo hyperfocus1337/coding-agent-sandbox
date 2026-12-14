@@ -24,17 +24,6 @@ just TZ=UTC build                  # UTC
 
 See the [building the images](building-images.md) guide for the full list of overridable variables.
 
-## Changing the timezone without rebuilding
-
-The devcontainer runs a prebuilt image pulled from GHCR, so a build-time change means rebuilding and pushing. To override the timezone on the image you already have, add `TZ` to the `environment:` block of the `sandbox` service in [`.devcontainer/docker-compose.yml`](../../.devcontainer/docker-compose.yml) and recreate the container:
-
-```yaml
-    environment:
-      TZ: "Etc/GMT-2"
-```
-
-The runtime override still relies on `tzdata` being present in the image, which the base layer now installs. It does not persist into the image itself, so anyone building from source should set `TZ` at build time instead.
-
 ## Verifying
 
 ```bash

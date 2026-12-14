@@ -36,7 +36,7 @@ Tool and language versions are not build-args: they are pinned in `mise.toml` an
 
 ## Personal state (runtime, not baked)
 
-The images ship with **no** personal state, so they are safe to publish. Git identity, SSH client config, SSH keys and the `sudo` password are injected at runtime through gitignored bind mounts in `.devcontainer/docker-compose.override.yml` (copy `docker-compose.override.yml.example` and edit the paths). The base image only seeds `~/.ssh/known_hosts` for `github.com`; the sudo password is applied by `entrypoint.sh` from a root-only mount (see [sudo-password.md](sudo-password.md)). See [mounting-projects.md](mounting-projects.md) for the override pattern.
+The images ship with **no** personal state, so they are safe to publish. Git identity, SSH client config and SSH keys come at runtime: `just sbx seed` writes them into the shared folders of the sandbox, see [docker-sandboxes.md](docker-sandboxes.md#fill-the-folders). The base image only seeds `~/.ssh/known_hosts` for `github.com`. For the devcontainer of the coding-agent-container repository, `entrypoint.sh` sets the `sudo` password from a root-only mount.
 
 ## Overridable variables
 

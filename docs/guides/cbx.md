@@ -1,6 +1,6 @@
 # cbx
 
-`cbx` is a fish function that runs a coding agent in the sandbox of Docker Sandboxes and manages the sandbox. It is the counterpart of [`cas`](cas.md), which does the same for the devcontainer, and it keeps the command forms of `cas`. It is a front end to the `just sbx` recipes of [`sbx/mod.just`](../../sbx/mod.just). `cbx -h` prints the commands, and `cbx <command> --help` prints the details of one. For the sandbox itself, see [docker-sandboxes.md](docker-sandboxes.md).
+`cbx` is a fish function that runs a coding agent in the sandbox of Docker Sandboxes and manages the sandbox. It keeps the command forms of `cas`, which does the same for the devcontainer of the coding-agent-container repository. It is a front end to the `just sbx` recipes of [`sbx/mod.just`](../../sbx/mod.just). `cbx -h` prints the commands, and `cbx <command> --help` prints the details of one. For the sandbox itself, see [docker-sandboxes.md](docker-sandboxes.md).
 
 ## Install
 

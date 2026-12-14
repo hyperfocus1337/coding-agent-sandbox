@@ -24,7 +24,7 @@ Two details:
 
 - We pass `TERM_PROGRAM` but not `TERM`. The container does not have the `xterm-ghostty` terminal definition installed, so setting `TERM` to it would garble Claude's interface.
 - We write `-e TERM_PROGRAM` with no value. Docker then copies whatever the host has, or leaves it unset if the host has nothing. A host terminal that does not set `TERM_PROGRAM=ghostty` gets no Claude notification.
-- Herdr sets `TERM_PROGRAM=ghostty` in its terminals, so Claude also sends the sequence there. But Herdr shows no OSC 777 or OSC 9 notification, so in Herdr the [agent status](herdr.md#agent-status) takes its place.
+- Herdr sets `TERM_PROGRAM=ghostty` in its terminals, so Claude also sends the sequence there. But Herdr shows no OSC 777 or OSC 9 notification, so in Herdr the agent status of Herdr takes its place.
 
 ## Pi
 

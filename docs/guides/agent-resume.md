@@ -42,4 +42,4 @@ After a stop, ⌘⇧T runs the command in a container that is down, and `cas` as
 
 The image has `hc` (herdr-core), but the container has no access to the Herdr socket of the host, so only `exec.sh` on the host sets the label. `reopen-tab` runs only a label that starts with `cas resume `.
 
-A host Herdr that adds the container as a machine also gives the container no `label` access, but it can give the container access to a host terminal. See [Herdr: Security](herdr.md#security).
+A host Herdr that adds the container as a machine also gives the container no `label` access, but it can give the container access to a host terminal. The Herdr guide of the coding-agent-container repository has the details.

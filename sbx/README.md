@@ -1,6 +1,6 @@
 # Docker Sandboxes (sbx)
 
-The files that run the agent image in [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/), an experiment next to the devcontainer. The guide is [docs/guides/docker-sandboxes.md](../docs/guides/docker-sandboxes.md).
+The files that run the agent image in [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/). The guide is [docs/guides/docker-sandboxes.md](../docs/guides/docker-sandboxes.md).
 
 | Path                                     | Contents                                                                                  |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -14,7 +14,7 @@ Run them from the repository. `just sbx` lists them. They use the sandbox `codin
 | Recipe                                      | Does                                                                         |
 | ------------------------------------------- | ---------------------------------------------------------------------------- |
 | `just sbx run <agent> [folder] [arguments]` | Loads the SSH keys, then starts an agent in the sandbox, in a folder.        |
-| `just sbx create`                           | Creates the sandbox with the folders of the devcontainer.                    |
+| `just sbx create`                           | Creates the sandbox with the folders of the mount list, `mounts.yml`.        |
 | `just sbx seed`                             | Fills the agent state, the git identity, the SSH files and the GitHub token. |
 | `just sbx keys`                             | Loads the keys of `SBX_SSH_KEYS` (`.env`) into the SSH agent of the Mac.     |
 | `just sbx ssh-dir`                          | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.           |

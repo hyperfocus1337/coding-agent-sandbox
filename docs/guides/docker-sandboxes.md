@@ -113,7 +113,7 @@ The rest of the prompt is the default of Starship. The two status line configs a
 
 ## Folders
 
-The sandbox mounts the folders of the group and project mounts of `.devcontainer/docker-compose.override.yml`. See [mounting-projects.md](mounting-projects.md). Each folder has the same path in the sandbox as on the Mac, which is the default of `sbx`.
+The sandbox mounts the folders of the group and project mounts of its mount list, `sbx/mounts.yml`. See [cbx.md](cbx.md#mounts). Each folder has the same path in the sandbox as on the Mac, which is the default of `sbx`.
 
 | Folder on the Mac               | Path in the devcontainer      | Path in the sandbox    |
 | ------------------------------- | ----------------------------- | ---------------------- |
@@ -158,7 +158,7 @@ The kit in `sbx/kits/agent-state` keeps the logins, settings and history of the 
 sbx create --pull never --template coding-agent-sandbox/devcontainer-sbx:local --kit <repo>/sbx/kits/agent-state --name coding-agent-sandbox -e MISE_TRUSTED_CONFIG_PATHS=<folder>:<folder> -e NODE_OPTIONS=--max-old-space-size=4096 -e PI_OAUTH_CALLBACK_HOST=0.0.0.0 shell <folder> <folder> <other folder>
 ```
 
-`NODE_OPTIONS` and `PI_OAUTH_CALLBACK_HOST` have the values of `.devcontainer/docker-compose.yml`. For the second one, see [Ports](#ports).
+`NODE_OPTIONS` and `PI_OAUTH_CALLBACK_HOST` have the values that the devcontainer has. For the second one, see [Ports](#ports).
 
 `sbx` applies a kit only when it creates the sandbox. An existing sandbox does not get the kit, and it does not get a path that you add to the kit later.
 
@@ -318,7 +318,7 @@ A sandbox without the kit gets the SSH agent only when its own kit asks for it. 
 
 ## Docker
 
-The template has Docker Engine, and `sbx` starts it in each sandbox. The devcontainer has a `docker:dind` sidecar in its place, see [docker.md](docker.md).
+The template has Docker Engine, and `sbx` starts it in each sandbox. The devcontainer of the coding-agent-container repository has a `docker:dind` sidecar in its place.
 
 | Topic           | Behavior                                                                                                                                                                           |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -342,7 +342,7 @@ The port opens on `127.0.0.1` of the Mac. A published port does not reach a prog
 
 ## Herdr
 
-The image has herdr-core (`hc`), so a Herdr on the Mac can add the sandbox as a machine, as it can add the devcontainer. See [herdr.md](herdr.md). Add the machine with the recipe:
+The image has herdr-core (`hc`), so a Herdr on the Mac can add the sandbox as a machine. Add the machine with the recipe:
 
 ```sh
 just sbx herdr-add
@@ -369,7 +369,7 @@ All sandboxes with the kit share the identity folder and the machine id. Add onl
 
 `sbx` needs a user `agent` with UID 1000, a real `/home/agent` directory, passwordless sudo, and the proxy variables kept across sudo. The agent image has the user and the home, so `Dockerfile.sbx` adds these parts:
 
-- It gives `agent` passwordless sudo. This removes the guard of [sudo-password.md](sudo-password.md). In `sbx`, the microVM is the isolation boundary.
+- It gives `agent` passwordless sudo. The devcontainer asks for a password in its place. In `sbx`, the microVM is the isolation boundary.
 - It keeps the proxy variables across sudo, because root commands such as `sudo apt-get install` go through the sandbox proxy.
 - It installs Docker Engine in a layer of 206 MB, puts `agent` in the group `docker`, and sets the label that starts the engine. See [Docker](#docker).
 

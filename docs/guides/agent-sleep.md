@@ -31,7 +31,7 @@ One line for each working session shows a `PreventUserIdleSystemSleep` assertion
 
 ## Agents that herdr-core starts
 
-An agent that herdr-core (`hc`) starts in the container does not go through `exec.sh`: a tab on the `sandbox` machine in the Herdr window, or a helper of another agent. See [Herdr](herdr.md). [`scripts/agents/hc-awake.sh`](../../scripts/agents/hc-awake.sh) covers these agents. It runs on the Mac, and every 5 seconds it reads the terminals of the host core with `hc ls --json`. While a terminal of the machine reports the status `working`, it holds `caffeinate -i`.
+An agent that herdr-core (`hc`) starts in the container does not go through `exec.sh`: a tab on the `sandbox` machine in the Herdr window, or a helper of another agent. [`scripts/agents/hc-awake.sh`](../../scripts/agents/hc-awake.sh) covers these agents. It runs on the Mac, and every 5 seconds it reads the terminals of the host core with `hc ls --json`. While a terminal of the machine reports the status `working`, it holds `caffeinate -i`.
 
 One assertion covers all terminals of the machine, and it stays until the last one stops work. The script does not run `hc` when no core process runs, because each `hc` command starts a stopped core.
 
