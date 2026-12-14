@@ -44,24 +44,24 @@ ln -s ~/Repositories/agents/coding-agent-sandbox/host/fish/completions/cbx.fish 
 
 ## Projects
 
-The projects are those of `cas`, with the same keys: each git repo in a group mount, such as `acme/renovate`, and each project mount, such as `chezmoi`. Name a project by its repo, by `org/repo`, by a path, or by `.` inside it. A name that two repos share is refused, with both keys. A subfolder of a project needs its path, for example `cbx cd ./src`.
+The projects have the keys that `cas` uses: each git repo in a group mount, such as `acme/renovate`, and each project mount, such as `chezmoi`. Name a project by its repo, by `org/repo`, by a path, or by `.` inside it. A name that two repos share is refused, with both keys. A subfolder of a project needs its path, for example `cbx cd ./src`.
 
-The sandbox mounts each project at its path on the Mac, so `cbx` gives the agent that path. [`scripts/sbx/projects.sh`](../../scripts/sbx/projects.sh) reads the mounts from the compose override and looks for the repos on the Mac. So the list needs no sandbox, and it shows a mount that was added after the sandbox was created. `cbx` refuses to start an agent in such a folder, and `cbx --recreate` mounts it.
+The sandbox mounts each project at its path on the Mac, so `cbx` gives the agent that path. [`scripts/sbx/projects.sh`](../../scripts/sbx/projects.sh) reads the mounts from the mount list, `sbx/mounts.yml`, and looks for the repos on the Mac. So the list needs no sandbox, and it shows a mount that was added after the sandbox was created. `cbx` refuses to start an agent in such a folder, and `cbx --recreate` mounts it.
 
 ### Mounts
 
-`cbx projects --table` shows one row for each mount: kind, name, state, number of repos and folder on the Mac. `--group` shows each mount as a heading, with its projects below it. Both read the override and compare it with the sandbox, and they need no running sandbox.
+`cbx projects --table` shows one row for each mount: kind, name, state, number of repos and folder on the Mac. `--group` shows each mount as a heading, with its projects below it. Both read the mount list and compare it with the sandbox, and they need no running sandbox.
 
-| State      | Meaning                                                                                  |
-| ---------- | ---------------------------------------------------------------------------------------- |
-| `mounted`  | The sandbox mounts the folder.                                                           |
-| `pending`  | The mount is in the override, and the sandbox does not have it. A new sandbox mounts it. |
-| `missing`  | The folder on the Mac is gone.                                                           |
-| `unlisted` | The sandbox mounts the folder, and the override does not have it.                        |
+| State      | Meaning                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `mounted`  | The sandbox mounts the folder.                                                             |
+| `pending`  | The mount is in the mount list, and the sandbox does not have it. A new sandbox mounts it. |
+| `missing`  | The folder on the Mac is gone.                                                             |
+| `unlisted` | The sandbox mounts the folder, and the mount list does not have it.                        |
 
 ### Add and rename
 
-`sbx` takes the folders of a sandbox only when it creates one. So `cbx add` writes the mount to the override, and then runs `cbx --recreate`, which asks first. `--no-recreate` writes the mount only. A folder that the sandbox mounts already needs nothing, and `cbx add` asks nothing.
+`sbx` takes the folders of a sandbox only when it creates one. So `cbx add` writes the mount to the mount list, and then runs `cbx --recreate`, which asks first. `--no-recreate` writes the mount only. A folder that the sandbox mounts already needs nothing, and `cbx add` asks nothing.
 
 ```sh
 cbx add ~/Repositories/acme
@@ -74,9 +74,9 @@ cbx add project ~/notes --no-recreate
 | `cbx add project [<path>]` | The folder itself. Without a path, you pick a repo that no mount shows.                             |
 | `cbx add [<path>]`         | A group for a path under `~/Repositories`, a project for each other path.                           |
 
-`cbx rename <project> <new-name>` renames the folder on the Mac. It shows the old and the new path, lists the agents that run in the folder, and asks. A repo in a group needs nothing more, because the sandbox shows the new name at once. A mount, such as the group `acme`, also gets its new name in the override, and then `cbx --recreate` runs. `cbx rename` refuses a rename that moves this repository, see [Move the repository](docker-sandboxes.md#move-the-repository).
+`cbx rename <project> <new-name>` renames the folder on the Mac. It shows the old and the new path, lists the agents that run in the folder, and asks. A repo in a group needs nothing more, because the sandbox shows the new name at once. A mount, such as the group `acme`, also gets its new name in the mount list, and then `cbx --recreate` runs. `cbx rename` refuses a rename that moves this repository, see [Move the repository](docker-sandboxes.md#move-the-repository).
 
-The devcontainer reads the same override. A mount that `cbx` adds or renames is thus a mount of `cas` too, and the next `cas --restart` applies it there. `cbx` runs the recipes `just add-project` and `just rename-project` for the change, which call no Docker.
+The devcontainer of the coding-agent-container repository has its own list, the compose override. A mount that `cbx` adds or renames does not change that file, so make the same change there for `cas`. `cbx` runs the recipes `just add-project` and `just rename-project` for the change, which call no Docker.
 
 ## Stop, restart and recreate
 

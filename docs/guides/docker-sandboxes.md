@@ -1,6 +1,6 @@
-# Docker Sandboxes experiment
+# Docker Sandboxes
 
-[Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (the `sbx` CLI) runs an agent in a microVM. This repo can run its `devcontainer-agent` image as an `sbx` template, next to the compose devcontainer. This is an experiment: the compose setup does not change and does not use the template.
+[Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (the `sbx` CLI) runs an agent in a microVM. This repository runs its `devcontainer-agent` image as an `sbx` template. The devcontainer of the coding-agent-container repository runs the same image with docker compose, and it does not use the template.
 
 ## Setup
 
@@ -124,7 +124,7 @@ An agent finds the sessions and the settings of a project by its path. With the 
 
 The first folder that `sbx` gets is the main workspace of the sandbox. The recipes give it the mount that holds this repository, or this repository when no mount holds it.
 
-`sbx` accepts folders only when it creates a sandbox. To add a folder, add it to the override, then delete the sandbox. The next run creates the sandbox again:
+`sbx` accepts folders only when it creates a sandbox. To add a folder, add it to the mount list, then delete the sandbox. The next run creates the sandbox again:
 
 ```bash
 just add-project ~/Repositories/acme
@@ -146,7 +146,7 @@ A new repository in a mounted group needs no new sandbox. The agent state stays 
 
 The change logs of a sandbox session go into the folder of the host sessions, not into `containers/<name>`. Their paths are paths on the Mac, so a reader on the Mac needs no path change. A session in the sandbox can read and change the logs of the host sessions.
 
-The sandbox does not use the other mounts of the override: the SSH keys, the sudo password and the files of `config/`. See [SSH keys](#ssh-keys) and [Fill the folders](#fill-the-folders).
+The sandbox has no mount for the SSH keys, the sudo password and the files of `config/`, which the devcontainer mounts. See [SSH keys](#ssh-keys) and [Fill the folders](#fill-the-folders).
 
 With one sandbox, each agent can read and write each mounted folder, as in the devcontainer. A sandbox for each project isolates the projects from each other, but each sandbox takes 8 GiB of memory and 10 CPUs by default. The recipes do not make such sandboxes.
 
@@ -206,7 +206,7 @@ After the seed, each setup has its own copy of the state, and a session of one s
 
 ### Paths in the copy
 
-The seed runs `scripts/sbx/paths.py` on each folder that it copied. For each group and project mount of the compose override, the script changes the `/workspaces` path to the folder on the Mac. It changes only the copy, not the devcontainer.
+The seed runs `scripts/sbx/paths.py` on each folder that it copied. For each group and project mount of the mount list, the script changes the `/workspaces` path to the folder on the Mac. It changes only the copy, not the devcontainer.
 
 | Agent    | What changes                                                                                                                                             |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -220,7 +220,7 @@ These parts keep the `/workspaces` paths:
 
 - The text of the messages, the tool calls and their results. A message can hold a thinking block with a signature, and the model provider refuses a changed block. So a resumed session can name a file at its old path.
 - The file backups of Claude. Do not rewind an old session to a point from before the seed.
-- A path of an older layout, such as `/workspaces/<repo>`, and a mount that is not in the override.
+- A path of an older layout, such as `/workspaces/<repo>`, and a mount that is not in the mount list.
 
 A changed file keeps its modification time, because the agents sort the sessions on it. A second run changes nothing. A session from the sandbox does not show in the devcontainer, because it names a path that the devcontainer does not have.
 
@@ -400,10 +400,10 @@ sbx template rm <image>
 
 ## Limits
 
-| Topic                 | Behavior                                                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent login and state | The shared folders of [Agent state](#agent-state) start empty. Fill them with `just sbx seed`, or log in to each agent in the sandbox.      |
-| Folders               | The sandbox gets its folders when `sbx` creates it. A new mount in the compose override needs a new sandbox. See [Folders](#folders).       |
-| Devcontainer recipes  | The recipes of the Justfile, such as `just sessions` and `just backup`, use `docker`. They do not see the sandbox: use `just sbx <recipe>`. |
-| Compose features      | Watchtower and the sudo password of `entrypoint.sh` do not apply. A new agent image needs `just sbx build` and a new sandbox.               |
-| Memory                | A sandbox that runs keeps its memory, 8 GiB by default, until `sbx stop`.                                                                   |
+| Topic                 | Behavior                                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent login and state | The shared folders of [Agent state](#agent-state) start empty. Fill them with `just sbx seed`, or log in to each agent in the sandbox. |
+| Folders               | The sandbox gets its folders when `sbx` creates it. A new mount in the mount list needs a new sandbox. See [Folders](#folders).        |
+| Devcontainer recipes  | The recipes of the coding-agent-container repository use `docker`. They do not see the sandbox: use `just sbx <recipe>` here.          |
+| Compose features      | Watchtower and the sudo password of `entrypoint.sh` do not apply. A new agent image needs `just sbx build` and a new sandbox.          |
+| Memory                | A sandbox that runs keeps its memory, 8 GiB by default, until `sbx stop`.                                                              |
