@@ -79,6 +79,7 @@ The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/s
 | `just sbx update-agents`, `bump`, `update`, `install-extensions` | Update the agents or the `mise.toml` pins, or install the extensions. See [Updates](#updates).                  |
 | `just sbx access-overview`                                       | Writes the access of glab, gh, aws, az, oci and SSH in the sandbox to `docs/host/access-overview-sbx.md`.       |
 | `just sbx disk-usage`, `prune`                                   | Show the disk use of `sbx`, of the sandbox and of its Docker, or clean that Docker.                             |
+| `just sbx cloud-create`, `to-cloud`, `to-local`, `cloud-fetch`   | Create a cloud sandbox, move the sandbox there, or fetch its work. See [Cloud sandboxes](#cloud-sandboxes).     |
 
 A view of `just sbx top` ends in the sandbox when its terminal closes. `sbx exec` leaves a program running after a hangup, so [`scripts/sbx/top.sh`](../../scripts/sbx/top.sh) marks the program of each view and stops it then.
 
@@ -370,6 +371,61 @@ The kit and the seed give the sandbox what compose gives the devcontainer:
 | Environment of the terminals | `entrypoint.sh` writes `/etc/profile.d/10-container-env.sh` | The kit runs `entrypoint.sh` at each start of the sandbox, which writes the same file.                 |
 
 All sandboxes with the kit share the identity folder and the machine id. Add only one of them as a machine.
+
+## Cloud sandboxes
+
+`sbx --cloud` runs a sandbox on the infrastructure of Docker. A cloud sandbox has no folder of the Mac: not the folders of [Folders](#folders), and not the shared folders of [Agent state](#agent-state). So it starts with the tools of the template, no repository and no agent login, and the SSH agent of the Mac does not reach it. Local and cloud sandboxes are separate lists: `sbx ls` does not show a cloud sandbox.
+
+On 2026-12-14, with `sbx` 0.56.0, `cloud-push`, `cloud-fetch`, `cloud-ttl` and `cloud-rm` ran against a cloud sandbox with the stock `shell` agent. The template upload, `to-cloud`, `to-local` and the logins of the secret store are not yet checked.
+
+### Cloud setup
+
+Do these steps one time. The logins go into the secret store of the cloud, which is not a file in the sandbox, and only for the agents that you name here:
+
+```bash
+sbx --cloud secret set anthropic --oauth
+sbx --cloud secret set openai --oauth
+just sbx cloud-template
+```
+
+Without `--oauth`, `sbx` asks for an API key. `just sbx cloud-template` uploads the local template as `coding-agent-sandbox`, with 4 CPUs and 8192 MiB of memory, and each sandbox from the template has that size. For another size, pass a shape of `sbx --cloud template load --help`, such as `just sbx cloud-template 2 4096`. The name must be unique in the account, so before a new upload remove the old template with `sbx --cloud template rm coding-agent-sandbox`.
+
+### Create or move
+
+| Recipe                                                 | Does                                                                                                  |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `just sbx cloud-create <name> [folder]`                | Creates a cloud sandbox from the template, then takes the repository of the folder to it.             |
+| `just sbx to-cloud [folder]`                           | Moves the disk of the sandbox to a cloud sandbox with the same name, then takes the repository to it. |
+| `just sbx to-local <name>`                             | Moves the disk of a cloud sandbox to a new local sandbox, `moved-<name>`.                             |
+| `just sbx cloud-push <name> <folder>`                  | Takes the repository of the folder to a cloud sandbox.                                                |
+| `just sbx cloud-fetch <name> <folder>`                 | Fetches the branches of the cloud sandbox into the repository on the Mac.                             |
+| `just sbx cloud-ls`, `cloud-attach <name>`             | List the cloud sandboxes, or open a terminal in one.                                                  |
+| `just sbx cloud-ttl <name> [+time]`, `cloud-rm <name>` | Show or extend the time that a sandbox has left, or remove the sandbox.                               |
+
+`to-cloud` moves the sandbox of `SBX_NAME`. `sbx move` asks first, because the folders of the Mac do not travel, and then stops the local sandbox with the agent sessions in it. The local sandbox stays: `just sbx start` starts it again. A sandbox that `to-local` makes has no kit and no folders of the mount list. `sbx --cloud rm` asks before it deletes, and the recipe keeps that question.
+
+To start an agent in the repository of a cloud sandbox, name the folder:
+
+```bash
+sbx --cloud exec -it -w /home/agent/workspace/example task claude
+```
+
+### Repositories in the cloud
+
+[`scripts/sbx/cloud.sh`](../../scripts/sbx/cloud.sh) takes a repository to the cloud as a git bundle, one file with the branches, the tags, `HEAD` and their commits, and clones it at `/home/agent/workspace/<repository>`. `sbx --cloud cp` drops the permissions and the symbolic links, so a copy of the folder shows each script as changed. These stay on the Mac: changes that are not in a commit, ignored files such as `.env`, and each other ref, such as a stash. The script warns about such changes.
+
+The clone gets the `user.name` and `user.email` of the repository on the Mac, because the cloud sandbox has no git identity. Git LFS files arrive as pointers, not as the files: the cloud has no login for the LFS server. The script warns about them. `cloud-create` and `to-cloud` make the bundle first, so a repository without a commit stops them before a sandbox starts or moves.
+
+`cloud-fetch` brings the branches of the clone back as `cloud-<name>/<branch>`, and its `HEAD` as `cloud-<name>/HEAD`, so the commits on a detached `HEAD` come back too. It changes no branch and no file on the Mac. The cloud sandbox has no login for GitHub or GitLab, so this is the way back for the commits of an agent:
+
+```bash
+just sbx cloud-fetch task ~/Repositories/acme/example
+git -C ~/Repositories/acme/example merge cloud-task/main
+```
+
+### Lifetime and cost
+
+A cloud sandbox costs money while it runs, by its size. It runs for 1 hour by default. `SBX_CLOUD_TTL` (`.env`) sets another time for `cloud-create` and `to-cloud`, such as `2h`, and `just sbx cloud-ttl task +2h` extends the time to at most 24 hours after the create. At the end of the time, the server stops the sandbox when it can start it again later, and deletes it otherwise. So run `cloud-fetch` before the time ends.
 
 ## What the adapter changes
 

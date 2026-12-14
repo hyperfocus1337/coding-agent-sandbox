@@ -13,6 +13,9 @@ NAME := env("SBX_NAME", "coding-agent-sandbox")
 # it, when it runs.
 CONTAINER := "coding-agent-sandbox-devcontainer"
 
+# The name of the template in the cloud. `cloud-template` uploads it, and `cloud-create` uses it.
+CLOUD_TEMPLATE := "coding-agent-sandbox"
+
 # This repository and the coding-agent-config repository next to it. The sandbox mounts each
 # folder at its path on the Mac, so these are their paths in the sandbox too.
 ROOT := parent_directory(source_directory())
@@ -268,3 +271,83 @@ build:
     sbx template load "$fifo"
     wait "$writer"
     echo "Run: just sbx run claude <folder>"
+
+# The recipes below use the cloud of Docker Sandboxes, `sbx --cloud`. A cloud sandbox has no
+# folder of the Mac, so no repository and no agent login, and it costs money while it runs. See
+# "Cloud sandboxes" in docs/guides/docker-sandboxes.md.
+
+# The image goes through a named pipe, as in `build`. A sandbox from the template has the size
+# of the template: 4 CPUs and 8192 MiB is the shape `medium` of `sbx --cloud template load --help`.
+# The name must be unique in the account, so remove the old template before a new upload.
+
+# Upload the template to the cloud, for `cloud-create`.
+cloud-template CPUS="4" MEMORY_MIB="8192":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    fifo="$(mktemp -u)"
+    mkfifo "$fifo"
+    docker image save "{{ IMAGE }}" > "$fifo" &
+    writer=$!
+    trap 'kill "$writer" 2>/dev/null || true; rm -f "$fifo"' EXIT
+    sbx --cloud template load "$fifo" "{{ CLOUD_TEMPLATE }}" --cpus "{{ CPUS }}" --memory-mib "{{ MEMORY_MIB }}"
+    wait "$writer"
+    echo "Run: just sbx cloud-create <name> [folder]"
+
+# FOLDER is in a git repository on the Mac. See the header of cloud.sh for what travels.
+
+# Create a cloud sandbox from the template, and take the repository of FOLDER to it.
+[no-cd]
+[no-exit-message]
+[positional-arguments]
+cloud-create NAME FOLDER="":
+    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" create "$1" "{{ CLOUD_TEMPLATE }}" "${2:-}"
+
+# The cloud sandbox gets the name of the local one. `sbx move` asks first, because the folders
+# of the Mac do not travel. The local sandbox stays: start it again with `just sbx start`.
+
+# Move the disk of the sandbox to the cloud, and take the repository of FOLDER to it.
+[no-cd]
+[no-exit-message]
+[positional-arguments]
+to-cloud FOLDER="":
+    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" move "{{ NAME }}" "${1:-}"
+
+# The new sandbox has no kit and no folders of the mount list, and the cloud sandbox stops.
+
+# Move the disk of a cloud sandbox to a new local sandbox, moved-<name>.
+to-local CLOUD_NAME:
+    sbx move "{{ CLOUD_NAME }}" --to local
+
+# Take the repository of FOLDER to a cloud sandbox, at /home/agent/workspace.
+[no-cd]
+[no-exit-message]
+[positional-arguments]
+cloud-push CLOUD_NAME FOLDER:
+    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" push "$1" "$2"
+
+# Fetch the branches of a cloud sandbox into the repository of FOLDER, as cloud-<name>/<branch>.
+[no-cd]
+[no-exit-message]
+[positional-arguments]
+cloud-fetch CLOUD_NAME FOLDER:
+    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" fetch "$1" "$2"
+
+# List the cloud sandboxes.
+cloud-ls:
+    @sbx --cloud ls
+
+# Open a terminal in a cloud sandbox. A stopped one starts first.
+cloud-attach CLOUD_NAME:
+    sbx --cloud attach "{{ CLOUD_NAME }}"
+
+# EXTEND is a time with a plus sign, such as +2h. The end is at most 24 hours after the create.
+
+# Show the time that a cloud sandbox has left, or extend it.
+cloud-ttl CLOUD_NAME EXTEND="":
+    sbx --cloud ttl {{ EXTEND }} "{{ CLOUD_NAME }}"
+
+# sbx asks first: the disk of a cloud sandbox is gone after this. Run `cloud-fetch` before it.
+
+# Remove a cloud sandbox.
+cloud-rm CLOUD_NAME:
+    sbx --cloud rm "{{ CLOUD_NAME }}"

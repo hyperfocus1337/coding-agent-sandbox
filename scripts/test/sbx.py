@@ -33,9 +33,11 @@ CONTAINER = "coding-agent-sandbox-devcontainer"
 # `exec` with a token, as `gh auth token` does, and `cp` writes STUB_CP as history.jsonl into
 # the target. ssh-add answers `-l` with status 1, as an agent without keys does, when
 # STUB_AGENT_EMPTY is set. With STUB_HOLD, an `sbx exec -it` runs until a signal stops it. docker
-# answers the `ls` of restic with a snapshot that holds the folders in STUB_STORED.
+# answers the `ls` of restic with a snapshot that holds the folders in STUB_STORED. With
+# STUB_CLOUD_CP, `sbx --cloud cp` keeps the file that goes up there, and gives it back on the way
+# down.
 STUB = """#!/usr/bin/env python3
-import json, os, sys, time
+import json, os, shutil, sys, time
 name, args = os.path.basename(sys.argv[0]), sys.argv[1:]
 log = os.environ["STUB_LOG"]
 created = os.path.exists(log) and '["sbx", "create"' in open(log).read()
@@ -62,6 +64,11 @@ if name == "docker" and args[0] == "exec":
 if name == "docker" and args[0] == "cp" and "STUB_CP" in os.environ:
     with open(os.path.join(args[-1], "history.jsonl"), "w") as file:
         file.write(os.environ["STUB_CP"])
+if name == "sbx" and args[:2] == ["--cloud", "cp"] and "STUB_CLOUD_CP" in os.environ:
+    if ":" in args[3]:
+        shutil.copy(args[2], os.environ["STUB_CLOUD_CP"])
+    else:
+        shutil.copy(os.environ["STUB_CLOUD_CP"], args[3])
 if name == "ssh-add" and args == ["-l"] and os.environ.get("STUB_AGENT_EMPTY"):
     sys.exit(1)
 """
@@ -609,6 +616,128 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("The sandbox has no mount at ~/.config/git.", result.stderr)
         self.assertEqual(self.calls("docker"), [])
+
+    def commit(self):
+        """Make the project a repository with one commit, and return the id of that commit."""
+        for args in (
+            ["init", "--quiet", "--initial-branch", "main"],
+            ["config", "user.name", "Example"],
+            ["config", "user.email", "example@example.com"],
+            ["add", "--all"],
+            ["commit", "--quiet", "--allow-empty", "--message", "first"],
+        ):
+            self.git(*args)
+        return self.git("rev-parse", "HEAD")
+
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-C", str(self.project), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+            env=self.env,
+        ).stdout.strip()
+
+    def test_cloud_create_takes_the_repository_to_the_new_sandbox_as_a_bundle(self):
+        (self.project / ".gitattributes").write_text("*.bin filter=lfs\n")
+        head = self.commit()
+        # A ref that is no branch and no tag, as a tool keeps for a snapshot of the work tree
+        self.git("update-ref", "refs/example/snapshot", head)
+        (self.project / "draft").write_text("not in a commit\n")
+        kept = self.home / "kept.bundle"
+
+        result = self.just(
+            *("cloud-create", "task", "example"),
+            SBX_CLOUD_TTL="2h",
+            STUB_CLOUD_CP=str(kept),
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        create, cp, clone = self.calls("sbx")
+        self.assertEqual(
+            create,
+            [
+                *("--cloud", "create", "--name", "task"),
+                *("--template", "coding-agent-sandbox", "--ttl", "2h"),
+            ],
+        )
+        self.assertEqual(cp[:2] + cp[3:], ["--cloud", "cp", "task:/tmp/example.bundle"])
+        self.assertEqual(clone[:5], ["--cloud", "exec", "task", "sh", "-c"])
+        # The clone gets the git identity of the repository, and no Git LFS download
+        self.assertEqual(
+            clone[7:],
+            [
+                *("/tmp/example.bundle", "/home/agent/workspace/example"),
+                *("-c", "lfs.fetchexclude=*", "-c", "user.name=Example"),
+                *("-c", "user.email=example@example.com"),
+            ],
+        )
+        # The bundle has HEAD, so the clone checks out the branch, and it has no other ref
+        self.assertCountEqual(
+            self.git("bundle", "list-heads", str(kept)).splitlines(),
+            [f"{head} refs/heads/main", f"{head} HEAD"],
+        )
+        self.assertIn("changes that are not in a commit", result.stderr)
+        self.assertIn("has Git LFS files", result.stderr)
+
+    def test_cloud_create_refuses_a_folder_outside_a_repository_before_the_create(
+        self,
+    ):
+        result = self.just("cloud-create", "task", "example")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("example is not in a git repository.", result.stderr)
+        self.assertEqual(self.calls("sbx"), [])
+
+    def test_to_cloud_refuses_a_repository_without_a_commit_before_the_move(self):
+        self.git("init", "--quiet")
+
+        result = self.just("to-cloud", "example")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("has no commit to take to the cloud.", result.stderr)
+        self.assertEqual(self.calls("sbx"), [])
+
+    def test_to_cloud_moves_the_sandbox_under_its_name_then_takes_the_repository(self):
+        self.commit()
+
+        result = self.just("to-cloud", "example", SBX_NAME="work")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        move, cp, clone = self.calls("sbx")
+        self.assertEqual(move, ["move", "work", "--to", "cloud", "--name", "work"])
+        self.assertEqual(cp[3], "work:/tmp/example.bundle")
+        self.assertEqual(clone[:3], ["--cloud", "exec", "work"])
+
+    def test_cloud_fetch_brings_the_branches_and_head_back_as_remote_refs(self):
+        head = self.commit()
+        kept = self.home / "kept.bundle"
+        self.just("cloud-push", "task", "example", STUB_CLOUD_CP=str(kept))
+        self.log.unlink()
+
+        result = self.just("cloud-fetch", "task", "example", STUB_CLOUD_CP=str(kept))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        folder = "/home/agent/workspace/example"
+        status, bundle, cp = self.calls("sbx")
+        self.assertEqual(
+            status,
+            ["--cloud", "exec", "task", "git", "-C", folder, "status", "--porcelain"],
+        )
+        self.assertEqual(
+            bundle,
+            [
+                *("--cloud", "exec", "task", "git", "-C", folder, "bundle", "create"),
+                *("--quiet", "/tmp/example.bundle", "--branches", "HEAD"),
+            ],
+        )
+        self.assertEqual(cp[:3], ["--cloud", "cp", "task:/tmp/example.bundle"])
+        self.assertEqual(self.git("rev-parse", "refs/remotes/cloud-task/main"), head)
+        # HEAD comes back too, for the commits of a clone with a detached HEAD
+        self.assertEqual(self.git("rev-parse", "refs/remotes/cloud-task/HEAD"), head)
+        # The fetch moves no branch of the repository on the Mac
+        self.assertEqual(self.git("branch", "--format=%(refname:short)"), "main")
 
 
 # --- Path tests ---

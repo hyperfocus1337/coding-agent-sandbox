@@ -19,5 +19,7 @@ Run them from the repository. `just sbx` lists them. They use the sandbox `codin
 | `just sbx keys`                             | Loads the keys of `SBX_SSH_KEYS` (`.env`) into the SSH agent of the Mac.     |
 | `just sbx ssh-dir`                          | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.           |
 | `just sbx build`                            | Builds the template from `Dockerfile.sbx` and loads it into `sbx`.           |
+| `just sbx cloud-create <name> [folder]`     | Creates a sandbox in the cloud of Docker, with the repository of a folder.   |
+| `just sbx to-cloud [folder]`                | Moves the disk of the sandbox to the cloud.                                  |
 
 Do not move or rename `kits/agent-state`: `sbx` finds the stored agent state by the absolute path of that folder.
