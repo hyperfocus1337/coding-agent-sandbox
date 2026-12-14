@@ -54,7 +54,7 @@ PostgreSQL clients use major version 18 from the official PGDG APT repository, w
 | `moreutils`            | `sponge`, `ts`, `chronic`, …    | extra Unix utilities                                    |
 | `ncdu`                 |                                 | interactive disk usage browser                          |
 | `strace`               |                                 | trace syscalls / signals                                |
-| `htop`                 |                                 | interactive process viewer (`just top`)                 |
+| `htop`                 |                                 | interactive process viewer (`just sbx top --htop`)      |
 | `rsync`                |                                 | fast incremental file sync                              |
 | `wget`                 |                                 | HTTP download (gh keyring fetch)                        |
 | `dnsutils`             | `dig`, `nslookup`               | DNS debugging                                           |
