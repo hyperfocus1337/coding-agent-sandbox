@@ -374,9 +374,9 @@ All sandboxes with the kit share the identity folder and the machine id. Add onl
 
 ## Cloud sandboxes
 
-`sbx --cloud` runs a sandbox on the infrastructure of Docker. A cloud sandbox has no folder of the Mac: not the folders of [Folders](#folders), and not the shared folders of [Agent state](#agent-state). So it starts with the tools of the template, no repository and no agent login, and the SSH agent of the Mac does not reach it. Local and cloud sandboxes are separate lists: `sbx ls` does not show a cloud sandbox.
+`sbx --cloud` runs a sandbox on the infrastructure of Docker. A cloud sandbox has no folder of the Mac: not the folders of [Folders](#folders), and not the shared folders of [Agent state](#agent-state). So it starts with the tools of its image, no repository and no agent login, and the SSH agent of the Mac does not reach it. Local and cloud sandboxes are separate lists: `sbx ls` does not show a cloud sandbox.
 
-On 2026-12-14, with `sbx` 0.56.0, `cloud-push`, `cloud-fetch`, `cloud-ttl` and `cloud-rm` ran against a cloud sandbox with the stock `shell` agent. On the same day the template upload failed, see [Cloud setup](#cloud-setup), so `cloud-create` has no template yet. `to-cloud`, `to-local` and the logins of the secret store are not yet checked.
+On 2026-12-14, with `sbx` 0.56.0, `cloud-push`, `cloud-fetch`, `cloud-ttl` and `cloud-rm` ran against a cloud sandbox with the stock `shell` agent. `cloud-image` pushed the template image on the same day, but `cloud-create` failed on the size limit of the cloud, see [Size limit of the image](#size-limit-of-the-image). A cloud sandbox with the tools of this repository needs a smaller image, which does not exist yet. `to-cloud`, `to-local` and the logins of the secret store are not yet checked.
 
 ### Cloud setup
 
@@ -385,20 +385,35 @@ Do these steps one time. The logins go into the secret store of the cloud, which
 ```bash
 sbx --cloud secret set anthropic --oauth
 sbx --cloud secret set openai --oauth
-just sbx cloud-template
+just sbx cloud-image
 ```
 
-Without `--oauth`, `sbx` asks for an API key. `just sbx cloud-template` uploads the local template as `coding-agent-sandbox`, with 4 CPUs and 8192 MiB of memory, and each sandbox from the template has that size. For another size, pass a shape of `sbx --cloud template load --help`, such as `just sbx cloud-template 2 4096`. The name must be unique in the account, so before a new upload remove the old template with `sbx --cloud template rm coding-agent-sandbox`.
+Without `--oauth`, `sbx` asks for an API key. `just sbx cloud-image` pushes the local template image to the registry name in `SBX_CLOUD_IMAGE` (`.env`), such as `docker.io/acme/coding-agent-sandbox:latest`. `cloud-create` starts each sandbox from that image with `sbx --cloud create --image-ref`, with 4 CPUs and 8 GiB of memory. The cloud pulls a private repository of Docker Hub with the Docker account of `sbx login`, so it needs no secret for the registry.
 
-The upload needs the Docker of the Mac to run, and free disk space of the image size: `sbx` writes the image to a temporary tar before it sends it. On 2026-12-14 the upload of the 15.9 GB image failed. The registry push stopped with a 401 after 5 minutes and 5 layers, `sbx` changed to a stream of the tar at 1.2 to 2.0 MiB/s, and that stream ended after 1 hour 34 minutes and about 5 GB with `cloud service request failed: unknown`. The line had 66 Mbps of spare uplink at that time.
+Create the repository as private before the first push. A push to a repository that does not exist creates it with the default visibility of the account, which can be public.
 
-`sbx --cloud create --image-ref <image>` starts a sandbox from an image in a registry and needs no upload, but the cloud must be able to pull that image. On the same day this created a sandbox from the public image `docker.io/docker/sandbox-templates:shell` in 12 seconds, and from a copy of that image in a private Docker Hub repository of the account in 23 seconds, with no secret for the registry. The image of this repository is not yet in a registry, so its pull time is not checked.
+#### Size limit of the image
+
+The cloud takes an image of at most 3.00 GiB compressed, and the template image is 5.58 GiB. So on 2026-12-14 `cloud-image` pushed the image in 17 minutes, and `cloud-create` then failed with `image exceeds maximum allowed size`. The table gives the compressed size up to each image of the chain, for the arm64 build of that day:
+
+| Image up to            | Compressed size |
+| ---------------------- | --------------- |
+| `devcontainer-base`    | 0.27 GiB        |
+| `devcontainer-node`    | 1.44 GiB        |
+| `devcontainer-tooling` | 3.83 GiB        |
+| `devcontainer-python`  | 5.12 GiB        |
+| `devcontainer-agent`   | 5.52 GiB        |
+| The `sbx` template     | 5.58 GiB        |
+
+An image below the limit works: on the same day `--image-ref` created a sandbox from the public image `docker.io/docker/sandbox-templates:shell` in 12 seconds, and from a copy of that image in a private Docker Hub repository in 23 seconds.
+
+`sbx --cloud template load` is the other way to the cloud: it uploads a tar of the image from the Mac. It failed for the template image on 2026-12-14. The registry push stopped with a 401 after 5 minutes, and the stream that `sbx` changed to ended after 1 hour 34 minutes and about 5 GB with `cloud service request failed: unknown`.
 
 ### Create or move
 
 | Recipe                                                 | Does                                                                                                  |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `just sbx cloud-create <name> [folder]`                | Creates a cloud sandbox from the template, then takes the repository of the folder to it.             |
+| `just sbx cloud-create <name> [folder]`                | Creates a cloud sandbox from the image, then takes the repository of the folder to it.                |
 | `just sbx to-cloud [folder]`                           | Moves the disk of the sandbox to a cloud sandbox with the same name, then takes the repository to it. |
 | `just sbx to-local <name>`                             | Moves the disk of a cloud sandbox to a new local sandbox, `moved-<name>`.                             |
 | `just sbx cloud-push <name> <folder>`                  | Takes the repository of the folder to a cloud sandbox.                                                |

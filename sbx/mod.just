@@ -13,8 +13,10 @@ NAME := env("SBX_NAME", "coding-agent-sandbox")
 # it, when it runs.
 CONTAINER := "coding-agent-sandbox-devcontainer"
 
-# The name of the template in the cloud. `cloud-template` uploads it, and `cloud-create` uses it.
-CLOUD_TEMPLATE := "coding-agent-sandbox"
+# The name of the template image in a registry that the cloud can pull, such as
+# docker.io/acme/coding-agent-sandbox:latest. `cloud-image` pushes it, and `cloud-create` starts a
+# sandbox from it.
+CLOUD_IMAGE := env("SBX_CLOUD_IMAGE", "")
 
 # This repository and the coding-agent-config repository next to it. The sandbox mounts each
 # folder at its path on the Mac, so these are their paths in the sandbox too.
@@ -306,36 +308,32 @@ access-overview:
 # folder of the Mac, so no repository and no agent login, and it costs money while it runs. See
 # "Cloud sandboxes" in docs/guides/docker-sandboxes.md.
 
-# The image goes through a named pipe, as in `build`. sbx writes it to a temporary tar before the
-# upload, so the Mac needs free space of the image size. A sandbox from the template has the size
-# of the template: 4 CPUs and 8192 MiB is the shape `medium` of `sbx --cloud template load --help`.
-# The name must be unique in the account, so remove the old template before a new upload. The
-# upload of the 15.9 GB image failed on 2026-12-14: see "Cloud setup" in the guide.
+# docker sends only the layers that the registry does not have, so a push that stops goes on at
+# the next run. A push to a repository that does not exist creates it with the default visibility
+# of the account, which can be public: create the repository as private first.
 
-# Upload the template to the cloud, for `cloud-create`.
+# Push the template image to the registry of SBX_CLOUD_IMAGE, for `cloud-create`.
 [group('cloud')]
-cloud-template CPUS="4" MEMORY_MIB="8192":
+cloud-image:
     #!/usr/bin/env bash
     set -euo pipefail
-    docker image inspect "{{ IMAGE }}" > /dev/null
-    fifo="$(mktemp -u)"
-    mkfifo "$fifo"
-    docker image save "{{ IMAGE }}" > "$fifo" &
-    writer=$!
-    trap 'kill "$writer" 2>/dev/null || true; rm -f "$fifo"' EXIT
-    sbx --cloud template load "$fifo" "{{ CLOUD_TEMPLATE }}" --cpus "{{ CPUS }}" --memory-mib "{{ MEMORY_MIB }}"
-    wait "$writer"
+    if [[ -z "{{ CLOUD_IMAGE }}" ]]; then
+        echo "Set SBX_CLOUD_IMAGE in .env. See docs/guides/docker-sandboxes.md." >&2
+        exit 1
+    fi
+    docker tag "{{ IMAGE }}" "{{ CLOUD_IMAGE }}"
+    docker push "{{ CLOUD_IMAGE }}"
     echo "Run: just sbx cloud-create <name> [folder]"
 
 # FOLDER is in a git repository on the Mac. See the header of cloud.sh for what travels.
 
-# Create a cloud sandbox from the template, and take the repository of FOLDER to it.
+# Create a cloud sandbox from the image, and take the repository of FOLDER to it.
 [group('cloud')]
 [no-cd]
 [no-exit-message]
 [positional-arguments]
 cloud-create NAME FOLDER="":
-    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" create "$1" "{{ CLOUD_TEMPLATE }}" "${2:-}"
+    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" create "$1" "{{ CLOUD_IMAGE }}" "${2:-}"
 
 # The cloud sandbox gets the name of the local one. `sbx move` asks first, because the folders
 # of the Mac do not travel. The local sandbox stays: start it again with `just sbx start`.

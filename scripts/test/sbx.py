@@ -25,6 +25,7 @@ ROOT = Path(__file__).parents[2]
 IMAGE = "coding-agent-sandbox/devcontainer-sbx:local"
 NAME = "coding-agent-sandbox"
 CONTAINER = "coding-agent-sandbox-devcontainer"
+CLOUD_IMAGE = "docker.io/acme/example:latest"
 
 # --- Command stubs ---
 # Each logs its arguments, and `sbx secret` also logs its stdin. sbx answers `ls` with STUB_LS,
@@ -110,7 +111,10 @@ class SbxRecipeTests(unittest.TestCase):
             "TERM_PROGRAM": "ghostty",
         }
         # The tests run in Herdr too, so no test keeps a resume command on its terminal
-        for name in ("SBX_NAME", "SBX_SSH_KEYS", "AGENT_RESUME", "AGENT_RESUME_ID"):
+        for name in (
+            *("SBX_NAME", "SBX_SSH_KEYS", "SBX_CLOUD_IMAGE", "SBX_CLOUD_TTL"),
+            *("AGENT_RESUME", "AGENT_RESUME_ID"),
+        ):
             self.env.pop(name, None)
         # The sandbox as `sbx ls` shows it: the group at its host path, and a folder of the kit
         self.sandbox = json.dumps(
@@ -648,6 +652,7 @@ class SbxRecipeTests(unittest.TestCase):
 
         result = self.just(
             *("cloud-create", "task", "example"),
+            SBX_CLOUD_IMAGE=CLOUD_IMAGE,
             SBX_CLOUD_TTL="2h",
             STUB_CLOUD_CP=str(kept),
         )
@@ -657,8 +662,8 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(
             create,
             [
-                *("--cloud", "create", "--name", "task"),
-                *("--template", "coding-agent-sandbox", "--ttl", "2h"),
+                *("--cloud", "create", "--name", "task", "--image-ref", CLOUD_IMAGE),
+                *("--cpus", "4", "--memory", "8g", "--ttl", "2h"),
             ],
         )
         self.assertEqual(cp[:2] + cp[3:], ["--cloud", "cp", "task:/tmp/example.bundle"])
@@ -683,11 +688,34 @@ class SbxRecipeTests(unittest.TestCase):
     def test_cloud_create_refuses_a_folder_outside_a_repository_before_the_create(
         self,
     ):
-        result = self.just("cloud-create", "task", "example")
+        result = self.just(
+            "cloud-create", "task", "example", SBX_CLOUD_IMAGE=CLOUD_IMAGE
+        )
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("example is not in a git repository.", result.stderr)
         self.assertEqual(self.calls("sbx"), [])
+
+    def test_cloud_create_refuses_without_an_image_before_the_create(self):
+        self.commit()
+
+        result = self.just("cloud-create", "task", "example")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Set SBX_CLOUD_IMAGE in .env.", result.stderr)
+        self.assertEqual(self.calls("sbx"), [])
+
+    def test_cloud_image_pushes_the_template_under_the_name_for_the_cloud(self):
+        self.assertEqual(self.just("cloud-image").returncode, 1)
+        self.assertEqual(self.calls("docker"), [])
+
+        result = self.just("cloud-image", SBX_CLOUD_IMAGE=CLOUD_IMAGE)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.calls("docker"),
+            [["tag", IMAGE, CLOUD_IMAGE], ["push", CLOUD_IMAGE]],
+        )
 
     def test_to_cloud_refuses_a_repository_without_a_commit_before_the_move(self):
         self.git("init", "--quiet")

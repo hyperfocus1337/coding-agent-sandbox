@@ -2,7 +2,7 @@
 # Create a sandbox in the cloud of Docker Sandboxes, move the sandbox there, and take a
 # repository to a cloud sandbox and back.
 #
-# Usage: cloud.sh create <name> <template> [folder]
+# Usage: cloud.sh create <name> <image> [folder]
 #        cloud.sh move <name> [folder]
 #        cloud.sh push <name> <folder>
 #        cloud.sh fetch <name> <folder>
@@ -32,11 +32,15 @@
 # a commit, stops them first. SBX_CLOUD_TTL is the time that the new sandbox runs, such as 30m
 # or 2h. Without it the server takes its default, 1 hour.
 #
+# create starts the sandbox from an image in a registry that the cloud can pull. The cloud pulls
+# a private repository of Docker Hub with the Docker account of `sbx login`. The sandbox gets 4
+# CPUs and 8 GiB of memory, the shape `medium` of `sbx --cloud create --help`.
+#
 # Run via: just sbx cloud-create, to-cloud, cloud-push or cloud-fetch
 set -euo pipefail
 
 PROG="$(basename "$0" .sh)"
-usage="usage: $PROG create <name> <template> [folder] | move <name> [folder] | push|fetch <name> <folder>"
+usage="usage: $PROG create <name> <image> [folder] | move <name> [folder] | push|fetch <name> <folder>"
 action="${1?$usage}"
 name="${2?$usage}"
 workspace=/home/agent/workspace
@@ -106,10 +110,15 @@ fetch() {
 # An unset SBX_CLOUD_TTL gives no words, so the server takes its default.
 case "$action" in
   create)
-    template="${3?$usage}"
+    image="${3?$usage}"
+    if [[ -z "$image" ]]; then
+      echo "Set SBX_CLOUD_IMAGE in .env. See docs/guides/docker-sandboxes.md." >&2
+      exit 1
+    fi
     repo="$(repo_of "${4:-}")"
     bundle "$repo"
-    sbx --cloud create --name "$name" --template "$template" ${SBX_CLOUD_TTL:+--ttl "$SBX_CLOUD_TTL"}
+    sbx --cloud create --name "$name" --image-ref "$image" --cpus 4 --memory 8g \
+      ${SBX_CLOUD_TTL:+--ttl "$SBX_CLOUD_TTL"}
     send "$repo"
     ;;
   move)
