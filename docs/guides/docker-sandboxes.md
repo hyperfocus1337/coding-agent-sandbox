@@ -164,15 +164,15 @@ sbx create --pull never --template coding-agent-sandbox/devcontainer-sbx:local -
 
 Each path of the kit is a host mount: a folder on the Mac that all sandboxes with the kit share, also at the same time. The folders stay after `sbx rm`, and the next sandbox with the kit gets them again. `sbx inspect <name>` shows the folder of each path, below `~/Library/Application Support/com.docker.sandboxes/sandboxes/kit-host-mounts`.
 
-| Group               | Paths below `/home/agent`                                                                                                                             |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agents              | `.claude`, `.codex`, `.gemini`, `.pi`, `.omp`, `.opencode`, `.local/share/opencode`, `.config/opencode`, `.agents`, `.gitlab`, `.config/ccstatusline` |
-| Command-line logins | `.config/glab-cli`, `.config/gh`, `.config/neon`, `.config/cloudflare`, `.config/.wrangler`, `.config/context7`, `.aws`, `.azure`, `.oci`             |
-| Tools               | `.config/dcg`, `.config/vale`, `.config/direnv`, `.config/chezmoi`, `.config/herdr-app`, `.config/watch`, `.config/astro`                             |
-| Herdr               | `.config/herdr-core`, `.local/state/herdr-core`. See [Herdr](#herdr).                                                                                 |
-| Git                 | `.config/git`                                                                                                                                         |
-| SSH                 | `.ssh`                                                                                                                                                |
-| Shell               | `.local/share/fish`, `backups`                                                                                                                        |
+| Group               | Paths below `/home/agent`                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Agents              | `.claude`, `.codex`, `.gemini`, `.pi`, `.omp`, `.freehand`, `.opencode`, `.local/share/opencode`, `.config/opencode`, `.agents`, `.gitlab`, `.config/ccstatusline` |
+| Command-line logins | `.config/glab-cli`, `.config/gh`, `.config/neon`, `.config/cloudflare`, `.config/.wrangler`, `.config/context7`, `.aws`, `.azure`, `.oci`                          |
+| Tools               | `.config/dcg`, `.config/vale`, `.config/direnv`, `.config/chezmoi`, `.config/herdr-app`, `.config/watch`, `.config/astro`                                          |
+| Herdr               | `.config/herdr-core`, `.local/state/herdr-core`. See [Herdr](#herdr).                                                                                              |
+| Git                 | `.config/git`                                                                                                                                                      |
+| SSH                 | `.ssh`                                                                                                                                                             |
+| Shell               | `.local/share/fish`, `backups`                                                                                                                                     |
 
 The kit also sets `CLAUDE_CONFIG_DIR` to `/home/agent/.claude`, as compose does. Claude Code then keeps `.claude.json` in the mount and does not show its first-run setup in each new sandbox. Without the kit entry `long-running@1`, `sbx` stops a sandbox a short time after its last session disconnects, and a program in the background stops with it.
 
@@ -339,6 +339,12 @@ sbx port publish coding-agent-sandbox 3000:3000
 ```
 
 The port opens on `127.0.0.1` of the Mac. A published port does not reach a program that listens only on `127.0.0.1` in the sandbox: the connection is reset. The program must listen on `0.0.0.0`. So `just sbx create` sets `PI_OAUTH_CALLBACK_HOST=0.0.0.0` for the OAuth callback of Pi, as compose does.
+
+Freehand has no such variable. Its ChatGPT sign-in returns to a port on `127.0.0.1`, so in the sandbox log in with an API key: `freehand login anthropic` or `freehand login openai`. For the ChatGPT sign-in, the Freehand container guide logs in on the host, into the folder that the container mounts. Here that folder is the link of `just sbx home`, and this method is not checked in the sandbox:
+
+```sh
+FREEHAND_HOME="$(just sbx home)/.freehand" freehand login
+```
 
 ## Herdr
 

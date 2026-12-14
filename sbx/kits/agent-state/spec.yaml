@@ -51,6 +51,10 @@ capabilities:
     config:
       path: /home/agent/.omp
   - type: com.docker.sandbox/host-mount@1
+    description: Freehand
+    config:
+      path: /home/agent/.freehand
+  - type: com.docker.sandbox/host-mount@1
     description: opencode
     config:
       path: /home/agent/.opencode
