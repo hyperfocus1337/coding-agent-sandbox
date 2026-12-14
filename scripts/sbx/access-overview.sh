@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print a Markdown overview of the access the privileged CLIs in the sandbox container
+# Print a Markdown overview of the access the privileged CLIs in the sandbox
 # have right now: which identity each one is logged in as, what that identity may do,
 # and which SSH targets accept a connection.
 #
@@ -8,8 +8,8 @@
 #
 # Nothing here reads a secret value. Token, key and credential values stay unprinted.
 #
-# Runs inside the container. From the host, `just access-overview` runs it there and
-# writes the report to docs/host/access-overview.md (gitignored).
+# Runs inside the sandbox. From the host, `just sbx access-overview` runs it there and
+# writes the report to docs/host/access-overview-sbx.md (gitignored).
 set -uo pipefail
 
 export OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True

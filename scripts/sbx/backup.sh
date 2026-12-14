@@ -17,8 +17,8 @@
 # The repository is ~/Backups/coding-agent-sandbox-sbx, or SANDBOX_BACKUP_REPO. The password
 # is config/.restic-password of the main checkout, or SANDBOX_BACKUP_PASSWORD_FILE. The first
 # backup creates both. Without the password nobody can read the backups, so keep a copy
-# elsewhere. The devcontainer has its own script and repository for its volumes,
-# ../container/backup.sh, with the same password file.
+# elsewhere. The devcontainer of the coding-agent-container repository has its own script and
+# repository for its volumes.
 #
 # backup runs while the sandbox is up. A file that an agent writes during the backup, such as
 # a SQLite database, can be stored half-written; the append-only session logs cannot. restore

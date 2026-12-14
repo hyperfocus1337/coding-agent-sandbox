@@ -1,15 +1,16 @@
-# Recipes for Docker Sandboxes (sbx), an experiment next to the devcontainer: `just sbx <recipe>`.
+# Recipes for the sandbox of Docker Sandboxes (sbx): `just sbx <recipe>`.
 # See docs/guides/docker-sandboxes.md. The recipes run in this folder, except `run`.
 
 # The agent image with the sudo rule of Dockerfile.sbx, as an sbx template. Local only, not
 # published.
 IMAGE := "coding-agent-sandbox/devcontainer-sbx:local"
 
-# The sandbox of the recipes. It mounts the folders that the devcontainer mounts. SBX_NAME names
+# The sandbox of the recipes. It mounts the folders of the mount list, mounts.yml. SBX_NAME names
 # another sandbox, with the same template, kit and folders: `SBX_NAME=example just sbx run fish`.
 NAME := env("SBX_NAME", "coding-agent-sandbox")
 
-# The devcontainer. `seed` copies the agent state from it.
+# The devcontainer of the coding-agent-container repository. `seed` copies the agent state from
+# it, when it runs.
 CONTAINER := "coding-agent-sandbox-devcontainer"
 
 # This repository and the coding-agent-config repository next to it. The sandbox mounts each
@@ -49,7 +50,7 @@ rm:
 status:
     @sbx ls --format json | jq -r --arg name "{{ NAME }}" '[.[] | select(.name == $name) | .status][0] // "missing"'
 
-# --table and --group read the override and compare it with the sandbox, so they also show a
+# --table and --group read the mount list and compare it with the sandbox, so they also show a
 # mount that waits for a new sandbox. They need no running sandbox.
 
 # List the projects (no VIEW), or the mounts with their state: --table, or --group.
@@ -105,13 +106,13 @@ top VIEW="":
     @bash ../scripts/sbx/top.sh "{{ NAME }}" "$@"
 
 # The report names accounts and hosts, so it lands in docs/host/, which is gitignored. The script
-# is the one of the devcontainer, sent in as the bash -c argument.
+# goes in as the bash -c argument.
 
 # Write a Markdown overview of the access that glab, gh, aws, az, oci and SSH have in the sandbox.
 access-overview:
-    @mkdir -p ../docs/host && sbx exec "{{ NAME }}" bash -c "$(cat ../scripts/container/access-overview.sh)" > ../docs/host/access-overview-sbx.md && echo "wrote docs/host/access-overview-sbx.md"
+    @mkdir -p ../docs/host && sbx exec "{{ NAME }}" bash -c "$(cat ../scripts/sbx/access-overview.sh)" > ../docs/host/access-overview-sbx.md && echo "wrote docs/host/access-overview-sbx.md"
 
-# The recipes below run a recipe of the Justfile in the sandbox, as the devcontainer runs it.
+# The recipes below run a recipe of the Justfile in the sandbox.
 # The sandbox has DEVCONTAINER=true from the image, so such a recipe does its work there. What
 # they install is on the disk of the sandbox, which `rm` deletes.
 

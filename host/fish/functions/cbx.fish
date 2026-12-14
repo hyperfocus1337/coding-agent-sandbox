@@ -1,6 +1,6 @@
 # Drive the sandbox of Docker Sandboxes: run a coding agent in a project, get a shell,
-# change the mounts, start and stop the sandbox. cas does the same for the devcontainer,
-# and cbx keeps its command forms. See docs/guides/cbx.md in coding-agent-sandbox.
+# change the mounts, start and stop the sandbox. See docs/guides/cbx.md in
+# coding-agent-sandbox.
 
 # --- Entry point ---
 
@@ -24,7 +24,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
         return
     end
 
-    # The agent is named, not implied, as in cas, so a bare `cbx` has nothing to run
+    # The agent is named, not implied, so a bare `cbx` has nothing to run
     if test (count $argv) -eq 0
         _cbx_usage >&2
         return 2
@@ -44,7 +44,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
         return
     end
 
-    # resume names the agent next, as in cas
+    # resume names the agent next
     if test "$argv[1]" = resume; and not contains -- "$argv[2]" claude codex pi omp
         echo "cbx: resume takes an agent first: claude, codex, pi or omp" >&2
         _cbx_help resume >&2
@@ -75,7 +75,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
 
     # --- Dispatch ---
 
-    # No command asks before it starts a stopped sandbox, as cas does for the container:
+    # No command asks before it starts a stopped sandbox:
     # `sbx exec` starts one by itself, and a probe of its state takes a second.
     switch "$argv[1]"
         case --start --up
@@ -108,7 +108,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
             end
             $just start
         case claude codex pi omp resume
-            # One branch for all agents, as in cas. `cbx <agent>` starts a session,
+            # One branch for all agents. `cbx <agent>` starts a session,
             # `cbx resume <agent>` gets back into one.
             set -l agent $argv[1]
             set -l rest $argv[2..]
@@ -125,7 +125,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
             set -l id
 
             if test "$resuming" = true
-                # The three forms of cas:
+                # The three forms:
                 #   cbx resume <agent>                 fzf over the projects, then the
                 #                                      newest session of the pick
                 #   cbx resume <agent> <project>       the newest session of the project
@@ -148,7 +148,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
                             set flags --session $id
                     end
                     # A session belongs to the folder it ran in. Claude without a project
-                    # gets the current folder, the others must name theirs, as in cas.
+                    # gets the current folder, the others must name theirs.
                     set target $rest[2]
                     if test -z "$target"
                         if test "$agent" != claude
@@ -173,7 +173,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
             set -l project ($just resolve-project (_cbx_path $target)) || return 1
 
             # exec.sh keeps the command that gets back into the session in the label of the
-            # Herdr tab, as it does for cas: AGENT_RESUME from the start, then
+            # Herdr tab: AGENT_RESUME from the start, then
             # AGENT_RESUME_ID with the id for {} once the agent names a saved session. A
             # new session has nothing to resume before its first message.
             set -l words (string escape -- $project)
@@ -181,7 +181,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
                 set -fx AGENT_RESUME_ID (string join ' ' -- cbx resume $agent '{}' $words)
             else
                 # shortcut: Oh My Pi publishes no session id that exec.sh can read, so a
-                # new session comes back as the newest one of its project, as in cas.
+                # new session comes back as the newest one of its project.
                 set resuming true
             end
             if test "$resuming" = true
@@ -248,7 +248,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
             end
             # A dry run first. It refuses a bad path, and it exits 3 when a mount holds
             # the path already, which leaves nothing to write. The recipes print the path
-            # in the devcontainer, so cbx prints its own text.
+            # with its key below /workspaces, so cbx prints its own text.
             set -l plan ($root add-project --dry-run $kind $folder)
             set -l planned $status
             switch $planned
@@ -283,7 +283,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
                 echo "cbx: the new name must be one folder name, not a path: '$new'" >&2
                 return 2
             end
-            # The recipe names a folder by its path below /workspaces of the devcontainer
+            # The recipe names a folder by the key of its mount, such as groups/acme
             set -l dir ($just resolve-project (_cbx_path $rest[1])) || return 1
             # sbx finds the shared folders of the agents by the path of the kit folder,
             # which is in this repository. After a move, each new sandbox gets empty
@@ -418,7 +418,7 @@ end
 # --- Mount candidates ---
 
 # The git repos under ~/Repositories that no mount shows, for the fzf pick of `cbx add
-# project`, as in cas. A repo is left out when its org is a group mount, or when a project
+# project`. A repo is left out when its org is a group mount, or when a project
 # mount has its name: add-project refuses both. When the table fails, nothing is left out,
 # and add-project still refuses. The just invocation is the argument.
 function _cbx_unmounted_repos
@@ -590,8 +590,7 @@ absolute, or relative to the current dir.
 
 A sandbox takes its mounts only when it is created. So add then runs
 cbx --recreate, which lists the agent sessions and asks first. A path
-that the sandbox mounts already needs nothing, and asks nothing. The
-devcontainer of cas reads the same list of mounts.
+that the sandbox mounts already needs nothing, and asks nothing.
 
   --no-recreate   add the mount only; cbx --recreate applies it"
         case rename

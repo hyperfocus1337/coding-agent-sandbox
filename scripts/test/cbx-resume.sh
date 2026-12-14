@@ -3,7 +3,7 @@
 # Checks the recipes that cbx runs for each agent form and the resume commands that it gives
 # exec.sh, against stubs of just, fzf and pbcopy, so no agent starts and no sandbox is touched.
 # exec.sh keeps AGENT_RESUME in the Herdr tab label, and AGENT_RESUME_ID with the session id
-# for {}; its own test is exec.py. The test of cas is cas-resume.sh.
+# for {}; its own test is exec.py.
 #
 # It also checks the commands that change something: add, rename, and the copy of the resume
 # commands after a stop.

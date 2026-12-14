@@ -18,7 +18,7 @@ set -euo pipefail
 
 name="${1?usage: top.sh <sandbox> [--sessions | --htop | --ps | --stats]}"
 view="${2:-}"
-monitor="$(cat "$(dirname "${BASH_SOURCE[0]}")/../container/agent-usage.py")"
+monitor="$(cat "$(dirname "${BASH_SOURCE[0]}")/agent-usage.py")"
 id="$(uuidgen)"
 
 # Runs in the sandbox as root, which can read the environment of each process. $1 is the mark.
