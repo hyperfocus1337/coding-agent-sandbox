@@ -31,7 +31,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
     end
 
     # Every command is recognised before a recipe runs, so a typo starts no sandbox
-    if not contains -- "$argv[1]" claude codex pi omp resume transcript projects top add rename cd shell enter --start --up --restart --recreate --stop
+    if not contains -- "$argv[1]" claude codex pi omp freehand resume transcript projects top add rename cd shell enter --start --up --restart --recreate --stop
         echo "cbx: unknown command: $argv[1]" >&2
         _cbx_usage >&2
         return 2
@@ -45,12 +45,12 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
     end
 
     # resume names the agent next
-    if test "$argv[1]" = resume; and not contains -- "$argv[2]" claude codex pi omp
-        echo "cbx: resume takes an agent first: claude, codex, pi or omp" >&2
+    if test "$argv[1]" = resume; and not contains -- "$argv[2]" claude codex pi omp freehand
+        echo "cbx: resume takes an agent first: claude, codex, pi, omp or freehand" >&2
         _cbx_help resume >&2
         return 2
     end
-    if contains -- "$argv[1]" claude codex pi omp; and test "$argv[2]" = resume
+    if contains -- "$argv[1]" claude codex pi omp freehand; and test "$argv[2]" = resume
         echo "cbx: resume comes first: cbx resume $argv[1] $argv[3..]" >&2
         return 2
     end
@@ -107,7 +107,7 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
                 $just rm || return
             end
             $just start
-        case claude codex pi omp resume
+        case claude codex pi omp freehand resume
             # One branch for all agents. `cbx <agent>` starts a session,
             # `cbx resume <agent>` gets back into one.
             set -l agent $argv[1]
@@ -130,7 +130,8 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
                 #                                      newest session of the pick
                 #   cbx resume <agent> <project>       the newest session of the project
                 #   cbx resume <agent> <id> [<project>]  that exact session
-                set -l is_id (string match -qr '^[0-9a-f]{8}-[0-9a-f]{4}-' -- "$target"; and echo 1)
+                # An id is a UUID. A Freehand id is a date, a time and 6 hex digits.
+                set -l is_id (string match -qr '^[0-9a-f]{8}-[0-9a-f]{4}-|^\d{8}-\d{6}-[0-9a-f]{6}$' -- "$target"; and echo 1)
                 if test (count $rest) -gt 2; or begin
                         test (count $rest) -eq 2; and test -z "$is_id"
                     end
@@ -180,8 +181,8 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
             if contains -- $agent claude codex pi
                 set -fx AGENT_RESUME_ID (string join ' ' -- cbx resume $agent '{}' $words)
             else
-                # shortcut: Oh My Pi publishes no session id that exec.sh can read, so a
-                # new session comes back as the newest one of its project.
+                # shortcut: Oh My Pi and Freehand publish no session id that exec.sh can
+                # read, so a new session comes back as the newest one of its project.
                 set resuming true
             end
             if test "$resuming" = true
@@ -440,7 +441,7 @@ function _cbx_usage
 
 usage: cbx <command> [<args>]   (cbx <command> --help for the details)
 
-agents:  <agent> is claude, codex, pi or omp
+agents:  <agent> is claude, codex, pi, omp or freehand
   cbx <agent> [<proj>]          run the agent in a project, fzf if none
   cbx resume <agent> [<proj>]   continue the project's newest session
   cbx resume <agent> <uuid> [<proj>]
@@ -497,9 +498,9 @@ end
 # command, which only matters for `cbx resume <agent> --help`.
 function _cbx_help --argument-names cmd sub
     switch $cmd
-        case claude codex pi omp
-            set -l names Claude Codex Pi "Oh My Pi"
-            set -l name $names[(contains -i -- $cmd claude codex pi omp)]
+        case claude codex pi omp freehand
+            set -l names Claude Codex Pi "Oh My Pi" Freehand
+            set -l name $names[(contains -i -- $cmd claude codex pi omp freehand)]
             echo "usage: cbx $cmd [<project>]
 
 Run $name in a project of the sandbox. With no project, pick one with
@@ -508,9 +509,9 @@ dir. A name that two repos share is refused, with both.
 
 In Herdr, the tab keeps the command that gets back into the session,
 and the reopen-tab mod runs it when you reopen the tab with ⌘⇧T.
-Claude, Codex and Pi come back in the session they showed; Oh My Pi in
-the newest session of the project. See docs/guides/agent-resume.md in
-coding-agent-sandbox.
+Claude, Codex and Pi come back in the session they showed; Oh My Pi and
+Freehand in the newest session of the project. See
+docs/guides/agent-resume.md in coding-agent-sandbox.
 
   cbx resume $cmd --help   continue an earlier session"
         case resume
@@ -522,9 +523,9 @@ Continue the newest Claude session in a project. With no argument, pick
 the project with fzf. A session id resumes that exact session, in the
 project if you name one, else in the current dir: --stop, --restart and
 --recreate print the ids of live sessions before the stop."
-                case codex pi omp
-                    set -l names Codex Pi "Oh My Pi"
-                    set -l name $names[(contains -i -- $sub codex pi omp)]
+                case codex pi omp freehand
+                    set -l names Codex Pi "Oh My Pi" Freehand
+                    set -l name $names[(contains -i -- $sub codex pi omp freehand)]
                     echo "usage: cbx resume $sub [<project> | <session-id> <project>]
 
 Continue the newest $name session in a project. With no argument, pick
@@ -533,9 +534,9 @@ session."
                 case '*'
                     echo "usage: cbx resume <agent> [<project> | <session-id> [<project>]]
 
-Continue an earlier session of claude, codex, pi or omp: the newest one
-of a project, or one by its id. Only Claude can leave out the project
-of an id.
+Continue an earlier session of claude, codex, pi, omp or freehand: the
+newest one of a project, or one by its id. Only Claude can leave out
+the project of an id.
 
   cbx resume <agent> --help   the details for one agent"
             end

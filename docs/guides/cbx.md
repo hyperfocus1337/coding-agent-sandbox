@@ -22,7 +22,7 @@ ln -s ~/Repositories/agents/coding-agent-sandbox/host/fish/completions/cbx.fish 
 
 ## Commands
 
-`<agent>` is `claude`, `codex`, `pi` or `omp` (Oh My Pi). The agents run without approval prompts.
+`<agent>` is `claude`, `codex`, `pi`, `omp` (Oh My Pi) or `freehand`. The agents run without approval prompts.
 
 | Command                                             | Does                                                                             |
 | --------------------------------------------------- | -------------------------------------------------------------------------------- |

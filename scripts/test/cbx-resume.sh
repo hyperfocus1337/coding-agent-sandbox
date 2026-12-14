@@ -100,6 +100,13 @@ check "omp: new session comes back as the newest" "$(run omp renovate)" \
   "cbx resume omp $P|unset|run omp $P"
 check "omp: id and project" "$(run resume omp $ID renovate)" \
   "cbx resume omp $ID $P|unset|run omp $P --resume $ID"
+FID=20261214-070000-0a1b2c
+check "freehand: new session comes back as the newest" "$(run freehand renovate)" \
+  "cbx resume freehand $P|unset|run freehand $P"
+check "freehand: newest session" "$(run resume freehand renovate)" \
+  "cbx resume freehand $P|unset|run freehand $P --continue"
+check "freehand: its own id form and project" "$(run resume freehand $FID renovate)" \
+  "cbx resume freehand $FID $P|unset|run freehand $P --resume $FID"
 check "shell: a shell keeps no resume command" "$(run shell renovate)" \
   "unset|unset|run fish $P"
 check "an id with shell text is escaped" "$(run resume claude "$ID';x" renovate | cut -d'|' -f1)" \
@@ -120,7 +127,7 @@ check "resume without an agent is refused" "$(
   run resume renovate 2>&1 | head -1
   echo "status ${PIPESTATUS[0]}"
 )" \
-  "cbx: resume takes an agent first: claude, codex, pi or omp
+  "cbx: resume takes an agent first: claude, codex, pi, omp or freehand
 status 2"
 check "the help of a command is its own text" "$(run claude --help | head -1)" \
   "usage: cbx claude [<project>]"

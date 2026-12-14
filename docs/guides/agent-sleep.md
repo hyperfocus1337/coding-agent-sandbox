@@ -12,6 +12,7 @@ Every 5 seconds, `exec.sh` asks the sandbox with `sbx exec` whether the agent wo
 | Pi       | `/tmp/agent-state/<AGENT_EXEC_ID>.state`, which the `agent-state` extension writes                       | coding-agent-config |
 | Codex    | the same file, which `~/.codex/hooks/agent-state.sh` writes from the `UserPromptSubmit` and `Stop` hooks | coding-agent-config |
 | Oh My Pi | nothing: no sleep prevention                                                                             |                     |
+| Freehand | nothing: no sleep prevention                                                                             |                     |
 
 While the state is `working`, `exec.sh` runs `caffeinate -i -w <pid of exec.sh>`. When the state goes back to `idle`, or the session ends or hangs up, it stops `caffeinate`. The `-w` flag ends `caffeinate` with `exec.sh`, also when a SIGKILL skips the cleanup. Outside macOS there is no `caffeinate`, so `exec.sh` holds nothing.
 

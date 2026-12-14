@@ -28,7 +28,8 @@ from pathlib import Path
 # --- Agent patterns ---
 # Each pattern is matched against the process name and the command line. The native
 # CLIs have their own process name. The Node-based ones all run as `node`, so their
-# package path in the command line finds them.
+# package path in the command line finds them. Freehand is a Python script: its process has the
+# name of the script, or of the Python that runs it.
 AGENTS = {
     "claude": r"^claude$|@anthropic-ai/claude-code/",
     "codex": r"^codex$|@openai/codex/",
@@ -37,6 +38,7 @@ AGENTS = {
     "opencode": r"^opencode",
     "pi": r"^pi$",
     "omp": r"^omp$",
+    "freehand": r"^freehand$|/bin/freehand( |$)",
 }
 
 

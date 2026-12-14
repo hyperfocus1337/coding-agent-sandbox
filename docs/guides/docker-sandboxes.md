@@ -30,7 +30,7 @@ The recipes use one sandbox, `coding-agent-sandbox`, for all folders and all age
 2. When the sandbox does not exist, it creates the sandbox from the template, with the kit of [Agent state](#agent-state) and the folders of [Folders](#folders).
 3. It starts the agent in the sandbox, in that folder. A stopped sandbox starts first.
 
-The agent is a command in the sandbox. `claude`, `codex`, `pi` and `omp` get the flag that skips their approval prompts, and each other command, such as `gemini` or `fish`, runs as it is. The arguments after the folder go to the agent, for example `just sbx run claude . --continue`. Without a folder, the agent starts in the current folder.
+The agent is a command in the sandbox. `claude`, `codex`, `pi` and `omp` get the flag that skips their approval prompts. Each other command runs as it is: `freehand`, which has no approval prompts, and commands such as `gemini` or `fish`. The arguments after the folder go to the agent, for example `just sbx run claude . --continue`. Without a folder, the agent starts in the current folder.
 
 The sandbox runs until `sbx stop coding-agent-sandbox`, also with no session in it, because the kit asks for that. A stopped sandbox keeps its state. `sbx rm coding-agent-sandbox` deletes the sandbox and keeps the files on the host.
 

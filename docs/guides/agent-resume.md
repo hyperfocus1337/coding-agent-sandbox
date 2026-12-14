@@ -25,8 +25,9 @@ The project in the command is its folder on the Mac. `cbx` sets `AGENT_RESUME` o
 | Pi       | `/tmp/agent-state/<AGENT_EXEC_ID>.session`, from the `agent-state` extension | `~/.pi/agent/sessions/*/*_<id>.jsonl` exists          |
 | Codex    | the same file, from the `UserPromptSubmit` hook                              | `~/.codex/sessions/*/*/*/rollout-*-<id>.jsonl` exists |
 | Oh My Pi | nothing                                                                      |                                                       |
+| Freehand | nothing                                                                      |                                                       |
 
-Oh My Pi publishes no session id. So `cbx` sets `AGENT_RESUME` for each Oh My Pi session, also a new one: `cbx resume omp <project>`, which continues the newest session of the project. When two sessions run in one project, both tabs come back in the newest one.
+Oh My Pi and Freehand publish no session id that `exec.sh` reads. So `cbx` sets `AGENT_RESUME` for each session of these two, also a new one: `cbx resume omp <project>`, which continues the newest session of the project. When two sessions run in one project, both tabs come back in the newest one.
 
 ## When the label stays
 

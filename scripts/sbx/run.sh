@@ -7,8 +7,8 @@
 # its host path. Exits 1 when the sandbox does not mount the folder.
 #
 # Each agent gets the flag that skips its approval prompts, as in the agent recipes of the
-# devcontainer: the microVM is the isolation boundary. Another name, such as fish, runs as it
-# is. The arguments go to the agent.
+# devcontainer: the microVM is the isolation boundary. Freehand has no approval prompts, so it
+# gets no flag. Another name, such as fish, runs as it is. The arguments go to the agent.
 #
 # scripts/agents/exec.sh starts the session, as it does for the devcontainer: it gives the agent
 # the COLORTERM and TERM_PROGRAM of the host terminal, for its colors and notifications, stops
@@ -44,6 +44,7 @@ case "$agent" in
     set -- fish -c "exec pi --approve --extension $notify \$argv" -- "$@"
     ;;
   omp) set -- omp --auto-approve "$@" ;;
+  freehand) set -- freehand "$@" ;;
   *)
     set -- "$agent" "$@"
     agent=

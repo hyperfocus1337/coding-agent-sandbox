@@ -39,17 +39,17 @@ The first command that needs the sandbox creates and starts it. Without fish, us
 
 `cbx` runs from any directory, picks a project with fzf when you name none, and has completions. `cbx -h` lists its commands, and [cbx.md](docs/guides/cbx.md) describes them. Each command runs a recipe of [`sbx/mod.just`](sbx/mod.just), which `just sbx` lists.
 
-| Command                        | What it does                                                |
-| ------------------------------ | ----------------------------------------------------------- |
-| `cbx claude my-project`        | Start Claude Code in a project (also `codex`, `pi`, `omp`)  |
-| `cbx resume claude my-project` | Continue the newest session of that project                 |
-| `cbx projects`                 | List the projects (`--table` and `--group` show the mounts) |
-| `cbx add acme`                 | Mount the org dir `~/Repositories/acme` as a group          |
-| `cbx rename my-project name`   | Rename a repo, or a mount                                   |
-| `cbx cd my-project`            | Open a fish shell in a project                              |
-| `cbx top`                      | Show the CPU and memory of the agents, live                 |
-| `cbx transcript <pattern>`     | Copy a session to the other side, the Mac or the sandbox    |
-| `cbx --start`, `cbx --stop`    | Start and stop the sandbox                                  |
+| Command                        | What it does                                                           |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| `cbx claude my-project`        | Start Claude Code in a project (also `codex`, `pi`, `omp`, `freehand`) |
+| `cbx resume claude my-project` | Continue the newest session of that project                            |
+| `cbx projects`                 | List the projects (`--table` and `--group` show the mounts)            |
+| `cbx add acme`                 | Mount the org dir `~/Repositories/acme` as a group                     |
+| `cbx rename my-project name`   | Rename a repo, or a mount                                              |
+| `cbx cd my-project`            | Open a fish shell in a project                                         |
+| `cbx top`                      | Show the CPU and memory of the agents, live                            |
+| `cbx transcript <pattern>`     | Copy a session to the other side, the Mac or the sandbox               |
+| `cbx --start`, `cbx --stop`    | Start and stop the sandbox                                             |
 
 Recipes for work that `cbx` does not do:
 

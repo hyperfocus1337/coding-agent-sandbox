@@ -98,9 +98,9 @@ true'
 # moves it to the new id on /clear. Pi (the agent-state extension) and Codex (its hooks) write
 # /tmp/agent-state/<mark>.state and .session, as coding-agent-config sets them up.
 #
-# shortcut: the Claude file is internal to Claude Code, and Oh My Pi writes no state, so it
-# never holds the Mac awake and its binding stays AGENT_RESUME. Move Claude to hooks if the file
-# changes, and add a writer when Oh My Pi gets an extension API.
+# shortcut: the Claude file is internal to Claude Code, and Oh My Pi and Freehand write no
+# state, so they never hold the Mac awake and their binding stays AGENT_RESUME. Move Claude to
+# hooks if the file changes, and add a writer when Oh My Pi gets an extension API.
 # shellcheck disable=SC2016
 probe_script='
 state= id=

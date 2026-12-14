@@ -1,8 +1,8 @@
 # Completions for the `cbx` function (functions/cbx.fish).
 #
 # Three positions get completed:
-#   1. the first token: the agents (`claude`, `codex`, `pi`, `omp`) and the commands
-#      of the sandbox
+#   1. the first token: the agents (`claude`, `codex`, `pi`, `omp`, `freehand`) and the
+#      commands of the sandbox
 #   2. the argument to an agent, to `resume <agent>` and to `cd`: the projects
 #   3. the arguments to `add`: the kinds group and project, then org dirs under
 #      ~/Repositories that are not mounted as groups yet, or a dir after
@@ -34,6 +34,7 @@ complete -c cbx -n __fish_use_subcommand -a claude -d "Run Claude in a project"
 complete -c cbx -n __fish_use_subcommand -a codex -d "Run Codex in a project"
 complete -c cbx -n __fish_use_subcommand -a pi -d "Run Pi in a project"
 complete -c cbx -n __fish_use_subcommand -a omp -d "Run Oh My Pi in a project"
+complete -c cbx -n __fish_use_subcommand -a freehand -d "Run Freehand in a project"
 complete -c cbx -n __fish_use_subcommand -a resume -d "Continue an earlier session of an agent"
 
 # Targets, first position only
@@ -53,7 +54,7 @@ complete -c cbx -n __fish_use_subcommand -l stop -d "Stop the sandbox"
 complete -c cbx -s h -l help -d "Show usage"
 
 # `cbx <agent> <project>`
-complete -c cbx -n "__fish_is_nth_token 2; and __fish_seen_subcommand_from claude codex pi omp; and not __fish_seen_subcommand_from resume" -a '(_cbx_projects)' -d Project
+complete -c cbx -n "__fish_is_nth_token 2; and __fish_seen_subcommand_from claude codex pi omp freehand; and not __fish_seen_subcommand_from resume" -a '(_cbx_projects)' -d Project
 
 # The view flags of `cbx projects` and `cbx top`. Each takes one, so none is offered
 # once one is given.
@@ -65,7 +66,7 @@ complete -c cbx -n "__fish_seen_subcommand_from top; and not __fish_seen_argumen
 complete -c cbx -n "__fish_seen_subcommand_from top; and not __fish_seen_argument -l sessions -l htop -l ps -l stats" -l stats -d "vmstat totals of the microVM, live"
 
 # `cbx resume <agent> <project>`
-complete -c cbx -n "__fish_seen_subcommand_from resume; and __fish_is_nth_token 2" -a 'claude codex pi omp' -d Agent
+complete -c cbx -n "__fish_seen_subcommand_from resume; and __fish_is_nth_token 2" -a 'claude codex pi omp freehand' -d Agent
 complete -c cbx -n "__fish_seen_subcommand_from resume; and __fish_is_nth_token 3" -a '(_cbx_projects)' -d Project
 
 # `cbx cd <path>`; only the projects are offered

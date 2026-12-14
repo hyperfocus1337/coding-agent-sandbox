@@ -28,6 +28,12 @@ class AgentUsageTests(unittest.TestCase):
         self.assertEqual(usage.kind("node-MainThread", GEMINI), "gemini")
         self.assertEqual(usage.kind("opencode.exe", "/x/opencode.exe"), "opencode")
         self.assertEqual(usage.kind("pi", "pi"), "pi")
+        self.assertEqual(usage.kind("freehand", "freehand -c"), "freehand")
+        self.assertEqual(
+            usage.kind("python3.15", "/x/venv/bin/python /x/venv/bin/freehand -c"),
+            "freehand",
+        )
+        self.assertIsNone(usage.kind("fish", "fish -C cd repo; freehand -c"))
         self.assertIsNone(usage.kind("fish", "fish -C cd repo; pi --approve"))
         self.assertIsNone(usage.kind("pip", "pip install"))
         # the monitor holds the script, and so the claude pattern, in its command line
