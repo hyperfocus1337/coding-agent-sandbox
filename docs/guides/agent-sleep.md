@@ -1,10 +1,10 @@
 # Keep the Mac awake while an agent works
 
-When the Mac sleeps, the Docker VM pauses, and every agent in the container stops with it. Locking the Mac is not a problem, but idle sleep is. [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh), which starts every agent recipe, therefore holds `caffeinate -i` on the Mac while the agent of its session works. When the agent waits for your next prompt, `exec.sh` lets the Mac sleep again.
+When the Mac sleeps, the sandbox pauses, and every agent in it stops with it. Locking the Mac is not a problem, but idle sleep is. [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh), which starts each session of `just sbx run`, therefore holds `caffeinate -i` on the Mac while the agent of its session works. When the agent waits for your next prompt, `exec.sh` lets the Mac sleep again.
 
 ## How it works
 
-Every 5 seconds, `exec.sh` asks the container with `docker exec` whether the agent works. It finds the agent by the `AGENT_EXEC_ID` mark that it gives each session. The agents report in different ways:
+Every 5 seconds, `exec.sh` asks the sandbox with `sbx exec` whether the agent works. It finds the agent by the `AGENT_EXEC_ID` mark that it gives each session. The agents report in different ways:
 
 | Agent    | Reports through                                                                                          | Set up in           |
 | -------- | -------------------------------------------------------------------------------------------------------- | ------------------- |
@@ -17,7 +17,7 @@ While the state is `working`, `exec.sh` runs `caffeinate -i -w <pid of exec.sh>`
 
 The same probe gives the session id for the [resume label](agent-resume.md) in Herdr.
 
-For a session in a sandbox of Docker Sandboxes (`just sbx run`), `exec.sh` asks the sandbox with `sbx exec`, and the rest is the same. In a check on 2026-12-13, the `caffeinate` assertion was present while an agent in a sandbox worked. The behavior of a sandbox during a forced sleep of the Mac, such as a closed lid, is not checked.
+In a check on 2026-12-13, the `caffeinate` assertion was present while an agent in a sandbox worked. The behavior of a sandbox during a forced sleep of the Mac, such as a closed lid, is not checked. The same `exec.sh` does this for the devcontainer, with `docker exec`: the coding-agent-container repository has that guide.
 
 ## Check it
 
@@ -31,15 +31,17 @@ One line for each working session shows a `PreventUserIdleSystemSleep` assertion
 
 ## Agents that herdr-core starts
 
-An agent that herdr-core (`hc`) starts in the container does not go through `exec.sh`: a tab on the `sandbox` machine in the Herdr window, or a helper of another agent. [`scripts/agents/hc-awake.sh`](../../scripts/agents/hc-awake.sh) covers these agents. It runs on the Mac, and every 5 seconds it reads the terminals of the host core with `hc ls --json`. While a terminal of the machine reports the status `working`, it holds `caffeinate -i`.
+An agent that herdr-core (`hc`) starts in the sandbox does not go through `exec.sh`: a tab on the `sbx` machine in the Herdr window, or a helper of another agent. See [Herdr](docker-sandboxes.md#herdr) for the machine. [`scripts/agents/hc-awake.sh`](../../scripts/agents/hc-awake.sh) covers these agents. It runs on the Mac, and every 5 seconds it reads the terminals of the host core with `hc ls --json`. While a terminal of the machine reports the status `working`, it holds `caffeinate -i`.
 
 One assertion covers all terminals of the machine, and it stays until the last one stops work. The script does not run `hc` when no core process runs, because each `hc` command starts a stopped core.
 
-The launchd agent `local.hyperfocus.hc-awake` of the chezmoi repository starts the script at login and keeps it running. Its log is `~/Library/Logs/hc-awake.error.log`. To run it by hand:
+The launchd agent `local.hyperfocus.hc-awake` of the chezmoi repository starts the script for the machine `sbx` at login and keeps it running. Its log is `~/Library/Logs/hc-awake.error.log`. To run it by hand:
 
 ```sh
-scripts/agents/hc-awake.sh sandbox
+scripts/agents/hc-awake.sh sbx
 ```
+
+Without a name, the script watches the machine `sandbox`, which is the name of the devcontainer.
 
 Oh My Pi reports its status to `hc`, so here it gets sleep prevention too.
 

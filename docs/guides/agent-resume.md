@@ -1,23 +1,23 @@
 # Resume an agent session in a reopened Herdr tab
 
-A closed terminal tab hangs up the agent, so [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh) stops the agent in the container. The transcripts stay in the named volumes. In Herdr, `exec.sh` also keeps a resume command in the terminal label `coding-agent-sandbox.resume`, with `hc label`. The `reopen-tab` mod of the chezmoi repository records the label while the tab is open, and ⌘⇧T runs the command in the reopened tab as `fish -C '<command>'`. So the tab gets back into the session that it showed.
+A closed terminal tab hangs up the agent, so [`scripts/agents/exec.sh`](../../scripts/agents/exec.sh) stops the agent in the sandbox. The transcripts stay in the shared folders of the [agent-state kit](docker-sandboxes.md#agent-state). In Herdr, `exec.sh` also keeps a resume command in the terminal label `coding-agent-sandbox.resume`, with `hc label`. The `reopen-tab` mod of the coding-agent-config repository records the label while the tab is open, and ⌘⇧T runs the command in the reopened tab as `fish -C '<command>'`. So the tab gets back into the session that it showed.
 
 Herdr keeps its terminals running when it quits, so a Herdr quit does not hang up the agent. Outside Herdr (`HC_TERMINAL_ID` is not set), `exec.sh` keeps nothing.
 
-`exec.sh` also starts the sessions of a sandbox of Docker Sandboxes (`just sbx run`), and keeps the label for them in the same way. [`cbx`](cbx.md) sets the two variables for a sandbox session, with commands that start with `cbx resume`. `reopen-tab` does not run these commands yet, see [Security](#security).
+[`cbx`](cbx.md#herdr) sets the commands that `exec.sh` keeps, and they start with `cbx resume`. The same `exec.sh` keeps the label for the devcontainer, with commands of `cas`: the coding-agent-container repository has that guide.
 
 ## What the label keeps
 
-The caller names up to two host commands in the environment of `exec.sh`. A plain `just claude` sets neither and keeps nothing.
+The caller names up to two host commands in the environment of `exec.sh`. A plain `just sbx run` sets neither and keeps nothing.
 
-| Variable          | Kept                                      | Example from `cas`                          |
-| ----------------- | ----------------------------------------- | ------------------------------------------- |
-| `AGENT_RESUME`    | From the start                            | `cas resume claude groups/acme/renovate`    |
-| `AGENT_RESUME_ID` | Once the session has a saved user message | `cas resume claude {} groups/acme/renovate` |
+| Variable          | Kept                                      | Example from `cbx`                                          |
+| ----------------- | ----------------------------------------- | ----------------------------------------------------------- |
+| `AGENT_RESUME`    | From the start                            | `cbx resume claude /Users/me/Repositories/acme/renovate`    |
+| `AGENT_RESUME_ID` | Once the session has a saved user message | `cbx resume claude {} /Users/me/Repositories/acme/renovate` |
 
-`cas` sets `AGENT_RESUME` only for a session that it resumes. A new session has nothing to resume before its first message, so its tab keeps no command until then, and an older label of that tab is removed.
+The project in the command is its folder on the Mac. `cbx` sets `AGENT_RESUME` only for a session that it resumes. A new session has nothing to resume before its first message, so its tab keeps no command until then, and an older label of that tab is removed.
 
-`{}` is the session id. Every 5 seconds, `exec.sh` asks the container which session the agent is in, with the same probe that [keeps the Mac awake](agent-sleep.md). The id changes on `/clear` and `/new`, and when the agent switches to another session. The id comes from the container and goes into a command that the host runs, so `exec.sh` takes it only when it is a strict UUID.
+`{}` is the session id. Every 5 seconds, `exec.sh` asks the sandbox which session the agent is in, with the same probe that [keeps the Mac awake](agent-sleep.md). The id changes on `/clear` and `/new`, and when the agent switches to another session. The id comes from the sandbox and goes into a command that the host runs, so `exec.sh` takes it only when it is a strict UUID.
 
 | Agent    | Session id from                                                              | Saved when                                            |
 | -------- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -26,20 +26,20 @@ The caller names up to two host commands in the environment of `exec.sh`. A plai
 | Codex    | the same file, from the `UserPromptSubmit` hook                              | `~/.codex/sessions/*/*/*/rollout-*-<id>.jsonl` exists |
 | Oh My Pi | nothing                                                                      |                                                       |
 
-Oh My Pi publishes no session id. Its tab keeps the `AGENT_RESUME` command of a resumed session, such as `cas resume omp <project>`, which continues the newest session of the project. A new Oh My Pi session keeps no label. When two sessions run in one project, both tabs come back in the newest one.
+Oh My Pi publishes no session id. So `cbx` sets `AGENT_RESUME` for each Oh My Pi session, also a new one: `cbx resume omp <project>`, which continues the newest session of the project. When two sessions run in one project, both tabs come back in the newest one.
 
 ## When the label stays
 
-| End of the session                                 | Label   |
-| -------------------------------------------------- | ------- |
-| Hangup: tab closed                                 | Stays   |
-| The container stopped: stop, restart, Mac shutdown | Stays   |
-| The agent exited, and the container runs           | Removed |
+| End of the session                               | Label   |
+| ------------------------------------------------ | ------- |
+| Hangup: tab closed                               | Stays   |
+| The sandbox stopped: stop, restart, Mac shutdown | Stays   |
+| The agent exited, and the sandbox runs           | Removed |
 
-After a stop, ⌘⇧T runs the command in a container that is down, and `cas` asks to start it. When you then run another command in that tab and close it, ⌘⇧T still runs the label.
+After a stop, ⌘⇧T runs the command for a sandbox that is down, and `cbx` starts the sandbox with no question. When you then run another command in that tab and close it, ⌘⇧T still runs the label.
 
 ## Security
 
-The image has `hc` (herdr-core), but the container has no access to the Herdr socket of the host, so only `exec.sh` on the host sets the label. `reopen-tab` runs only a label that starts with `cas resume `.
+`exec.sh` runs on the Mac and sets the label there. `reopen-tab` runs only a label that starts with `cas resume ` or `cbx resume `. The one part of the command that comes from the sandbox is the session id, which `exec.sh` takes only as a strict UUID.
 
-A host Herdr that adds the container as a machine also gives the container no `label` access, but it can give the container access to a host terminal. The Herdr guide of the coding-agent-container repository has the details.
+The image has `hc` (herdr-core). A host Herdr that adds the sandbox as a machine (`just sbx herdr-add`) gives the programs in the sandbox a connection to the host core. What that connection permits was checked for the devcontainer only: the Herdr guide of the coding-agent-container repository has the results.
