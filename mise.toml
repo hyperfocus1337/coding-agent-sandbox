@@ -5,7 +5,7 @@
 # from here:
 #   Dockerfile.base       -> yq, starship
 #   Dockerfile.node       -> node, pnpm, yarn, npm:oxfmt, the other npm: tools except @playwright/cli (mermaid-cli and the AI CLIs via `pnpm add -g`; not mise)
-#   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, git-lfs, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp, worktrunk
+#   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, git-lfs, shfmt, gitleaks, betterleaks, vale, dcg, rclone, emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp, worktrunk, d2
 #   Dockerfile.python     -> python, uv, the pypi: tools, npm:@playwright/cli (also installs semgrep via `uv tool`, Chromium via `uv run`; not mise)
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
 #
@@ -115,6 +115,12 @@ vale = "3.30.0"
 # backends; the conda backend installs the prebuilt conda-forge package.
 "conda:ffmpeg" = { version = "9.1.0", os = ["linux"] }
 yt-dlp = { version = "2026.12.06", rename_exe = "yt-dlp", os = ["linux"] }
+
+# Diagram compiler for the architect command of the herdr-architect mod (Dockerfile.tooling).
+# Keep the version equal to the host pin, as `update mise` on the host does: a plan that compiles
+# here must compile the same in the Plan tab on the Mac. rsvg-convert, which makes the PNGs, is
+# the apt package librsvg2-bin.
+d2 = "0.11.0"
 
 # Python CLIs from PyPI (Dockerfile.python). mise installs each one with uv into its own
 # environment, on the python pinned above. An environment links to the minor version of that

@@ -59,6 +59,7 @@ PostgreSQL clients use major version 18 from the official PGDG APT repository, w
 | `wget`                 |                                 | HTTP download (gh keyring fetch)                        |
 | `dnsutils`             | `dig`, `nslookup`               | DNS debugging                                           |
 | `jq`                   |                                 | JSON processor                                          |
+| `librsvg2-bin`         | `rsvg-convert`                  | SVG to PNG, for the `architect` diagrams                |
 | `tree`                 |                                 | directory tree view                                     |
 | `man-db`               | `man`                           | manual pages                                            |
 | `perl-doc`             | `perldoc`                       | `--help` for Perl scripts (git-autofixup)               |

@@ -55,6 +55,7 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     wget \
     dnsutils \
     jq \
+    librsvg2-bin \
     tree \
     man-db \
     perl-doc \
@@ -256,9 +257,9 @@ USER $USERNAME
 # extracts the release binary. git-autofixup (also not in the registry) uses the github
 # backend too, which fetches the Perl script from the release. dcg (destructive
 # command guard) also uses the github backend. rclone syncs files to and from cloud storage.
-# worktrunk (`wt`) manages git worktrees.
+# worktrunk (`wt`) manages git worktrees. d2 compiles the diagrams of the architect command.
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
-RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone conda:ffmpeg yt-dlp worktrunk
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone conda:ffmpeg yt-dlp worktrunk d2
 
 # The fish function of worktrunk, and its completions: `wt switch` changes the directory of the
 # shell only through the function. `wt config shell install` writes the same to the dotfiles of
