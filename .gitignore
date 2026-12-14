@@ -4,5 +4,8 @@ docs/host
 .ruff_cache
 __pycache__
 
-# Git worktrees of this repo, kept out of the folder cas runs from
+# The folders that the sandbox mounts, which name local paths
+sbx/mounts.yml
+
+# Git worktrees of this repo
 .claude/worktrees/

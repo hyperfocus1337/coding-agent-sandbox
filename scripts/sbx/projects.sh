@@ -7,9 +7,9 @@
 #        projects.sh --group <sandbox>
 #
 # The projects are those of the devcontainer, with the same keys: the git repos in the group
-# mounts of the compose override, such as acme/renovate, and the project mounts, such as chezmoi.
+# mounts of the mount list, such as acme/renovate, and the project mounts, such as chezmoi.
 # A sandbox mounts each of these folders at its host path, so a project is a folder on the Mac
-# and the walk runs there. The override is the source, not `sbx ls`, which takes a second: a mount
+# and the walk runs there. The mount list is the source, not `sbx ls`, which takes a second: a mount
 # that was added after the sandbox was created is listed, and run.sh refuses it.
 #
 # Without <target>, prints one key per line, sorted.
@@ -21,24 +21,22 @@
 #   - The name of a group, such as acme: the folder of the group.
 # Exits 1 when the target names no folder.
 #
-# --mount prints the name that the mount recipes of the devcontainer take in the place of the
-# folder: its path below /workspaces, such as groups/acme/renovate. `cbx rename` gives it to
-# `just rename-project`.
+# --mount prints the name that the mount recipes take in the place of the folder: its path below
+# /workspaces, such as groups/acme/renovate. `cbx rename` gives it to `just rename-project`.
 #
-# --table compares the mounts of the override with the folders that the sandbox mounts, as
-# scripts/projects/table.sh does for the devcontainer. --group prints each mount as a heading,
-# with its project keys below. The states:
-#   mounted   in the override and in the sandbox
-#   pending   in the override, not in the sandbox: a new sandbox mounts it
+# --table compares the mounts of the mount list with the folders that the sandbox mounts. --group
+# prints each mount as a heading, with its project keys below. The states:
+#   mounted   in the mount list and in the sandbox
+#   pending   in the mount list, not in the sandbox: a new sandbox mounts it
 #   missing   the folder on the Mac is gone
-#   unlisted  in the sandbox, not in the override
+#   unlisted  in the sandbox, not in the mount list
 # Without a sandbox, each mount whose folder exists shows as pending. REPOS counts the repos on
 # the Mac, so a pending mount has its count too.
 #
 # shortcut: a name with a subfolder, such as renovate/src, is refused, where resolve.sh of the
 # devcontainer resolves it. Give the path of the subfolder. Add the form when a caller needs it.
 #
-# The repository is the main checkout, as in create.sh: the override is only there.
+# The repository is the main checkout, as in create.sh: the mount list is only there.
 #
 # Run via: just sbx projects [--table | --group], just sbx resolve-project <target>,
 # just sbx mount-path <target>
@@ -61,8 +59,8 @@ if (($# > 1)) || [[ -n "$mode" && $# -ne 1 ]]; then
   exit 2
 fi
 
-# The walk of scripts/projects/list.sh: one level at a time, and it stops at a folder that has
-# .git, so it never enters a repo.
+# The walk goes one level at a time, and it stops at a folder that has .git, so it never enters
+# a repo.
 walk() {
   local d
   for d in "$1"/*/; do
@@ -96,7 +94,7 @@ while IFS= read -r line; do
     projects+="${dest#projects/}"$'\t'"$source"$'\n'
     paths+="$dest"$'\n'
   fi
-done < <([[ ! -f "$OVERRIDE" ]] || all_mounts)
+done < <([[ ! -f "$MOUNTS" ]] || all_mounts)
 
 if [[ -z "$mode" && $# -eq 0 ]]; then
   printf '%s' "$projects" | cut -f1 | sort

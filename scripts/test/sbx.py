@@ -75,7 +75,7 @@ class SbxRecipeTests(unittest.TestCase):
         # The recipes pass physical paths, and the macOS temp folder is behind a symlink.
         self.home = Path(directory.name).resolve()
         # A copy of the recipes in a repository of its own, so the recipes read the config/ and
-        # the compose override of the test, not the ones of this checkout.
+        # the mount list of the test, not the ones of this checkout.
         self.root = self.home / "Repositories" / "acme" / "sandbox"
         self.root.mkdir(parents=True)
         shutil.copy(ROOT / "Justfile", self.root)
@@ -154,10 +154,10 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(self.calls("ssh-add"), [["-l"]])
         self.assertIn("Warning: the SSH agent has no keys", result.stderr)
 
-    def write_override(self):
-        override = self.root / ".devcontainer" / "docker-compose.override.yml"
-        override.parent.mkdir()
-        override.write_text(
+    def write_mounts(self):
+        mounts = self.root / "sbx" / "mounts.yml"
+        mounts.parent.mkdir(exist_ok=True)
+        mounts.write_text(
             "services:\n"
             "  sandbox:\n"
             "    volumes:\n"
@@ -166,10 +166,10 @@ class SbxRecipeTests(unittest.TestCase):
             "      - ${HOME}/Repositories/acme:/workspaces/groups/acme:delegated\n"
         )
 
-    def test_create_mounts_the_folders_of_the_compose_override_at_their_host_paths(
+    def test_create_mounts_the_folders_of_the_mount_list_at_their_host_paths(
         self,
     ):
-        self.write_override()
+        self.write_mounts()
         changes = self.home / ".local" / "state" / "agent-changes"
 
         result = self.just("create")
@@ -258,7 +258,7 @@ class SbxRecipeTests(unittest.TestCase):
 
     # --- cbx recipe tests ---
     def test_projects_lists_the_keys_and_resolves_a_name_to_its_folder(self):
-        self.write_override()
+        self.write_mounts()
         (self.project / ".git").mkdir()
         group = self.project.parent
 
@@ -277,7 +277,7 @@ class SbxRecipeTests(unittest.TestCase):
             self.assertEqual((result.returncode, result.stdout), (1, ""))
 
     def test_table_names_the_state_of_each_mount(self):
-        self.write_override()
+        self.write_mounts()
         (self.project / ".git").mkdir()
         sandbox = json.loads(self.sandbox)
         sandbox[0]["mounts"].append(f"{self.home}/other:{self.home}/other")
@@ -303,7 +303,7 @@ class SbxRecipeTests(unittest.TestCase):
         )
 
     def test_mount_path_names_a_folder_as_the_mount_recipes_do(self):
-        self.write_override()
+        self.write_mounts()
         (self.project / ".git").mkdir()
 
         for target, path in (
@@ -484,7 +484,7 @@ class SbxRecipeTests(unittest.TestCase):
         (self.root / "config" / ".ssh" / "config").write_text(ssh_config)
         (self.home / ".ssh").mkdir()
         (self.home / ".ssh" / "work-key.pub").write_text("ssh-ed25519 AAAA example\n")
-        self.write_override()
+        self.write_mounts()
 
         result = self.just(
             "seed",

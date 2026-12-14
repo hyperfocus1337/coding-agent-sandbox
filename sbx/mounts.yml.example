@@ -1,0 +1,13 @@
+# Copy this file to mounts.yml and edit the paths for your machine. mounts.yml is not in git, so
+# your local paths stay private. `cbx add` and `cbx rename` write the lines for you.
+#
+# The sandbox mounts each folder at its path on the Mac. A group line names an org dir under
+# ~/Repositories, so the sandbox has every repo in it, also one cloned later. A project line names
+# one dir from outside that tree. The text after the first colon is the key of the mount:
+# /workspaces/groups/<org> or /workspaces/projects/<name>. scripts/projects/lib.sh has the format.
+
+services:
+  sandbox:
+    volumes:
+      - ${HOME}/Repositories/your-org:/workspaces/groups/your-org:delegated
+      - ${HOME}/.local/share/chezmoi:/workspaces/projects/chezmoi:delegated

@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
-# Shared helpers for the project mount recipes: add-project, project-source,
-# rename-project and projects-table. Sourced, not run.
+# Shared helpers for the project mount recipes: add-project, project-source and
+# rename-project, and for scripts/sbx/projects.sh. Sourced, not run.
 #
-# Projects reach the container as bind mounts declared in the compose override, one line
-# each under services.sandbox.volumes. A group mount puts an org dir under
-# ~/Repositories at /workspaces/groups/<org>, with every repo in it. A project mount puts
-# one dir from outside that tree at /workspaces/projects/<name>. These functions are the
-# only readers and writers of that line, so its format is defined in mount_line below and
-# nowhere else.
+# The sandbox mounts the folders of the mount list, one line each. A group line names an org
+# dir under ~/Repositories, with every repo in it. A project line names one dir from outside
+# that tree. These functions are the only readers and writers of that line, so its format is
+# defined in mount_line below and nowhere else.
+#
+# shortcut: a line has the format of the compose override of the devcontainer, where the file
+# came from, and the destination below /workspaces is only the key of the mount (groups/<org>
+# or projects/<name>): the sandbox mounts each folder at its path on the Mac. Change it to a
+# plain list of folders when the coding-agent-container repository no longer reads the format.
 #
 # Callers set PROG, then source this file next to themselves.
 
-# The file the mounts live in. The Justfile holds the same path as its OVERRIDE
-# variable, which is what compose is pointed at.
-OVERRIDE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.devcontainer/docker-compose.override.yml"
+# The file the mounts live in. It is not in git: sbx/mounts.yml.example shows its lines.
+MOUNTS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/sbx/mounts.yml"
 
 # --- The mount line format ---
 
@@ -37,7 +39,7 @@ line_dest() {
   printf '%s\n' "${dest#/workspaces/}"
 }
 
-# The source path of a mount line, in the ${HOME} form the override stores
+# The source path of a mount line, in the ${HOME} form the mount list stores
 line_source() {
   sed -E 's/^[[:space:]]*-[[:space:]]*//' <<<"${1%%:*}"
 }
@@ -50,7 +52,7 @@ line_flag() {
 # --- Paths ---
 
 # Compose expands ${HOME} at up time, so a path inside the home dir is stored in that
-# form and the override stays portable to a machine with a different home.
+# form and the mount list stays portable to a machine with a different home.
 # shellcheck disable=SC2016  # ${HOME} is written literally, compose expands it
 to_compose_path() {
   case "$1" in
@@ -60,7 +62,7 @@ to_compose_path() {
 }
 
 # The inverse. ${HOME} is expanded by compose, not by the shell, so it has to go before
-# a path out of the override names anything on disk.
+# a path out of the mount list names anything on disk.
 from_compose_path() {
   printf '%s\n' "${1/#\$\{HOME\}/$HOME}"
 }
@@ -91,7 +93,7 @@ mount_dest() {
 
 # Every group and project mount line
 all_mounts() {
-  awk -F: '$2 ~ "^/workspaces/(groups|projects)/[^/]+$"' "$OVERRIDE"
+  awk -F: '$2 ~ "^/workspaces/(groups|projects)/[^/]+$"' "$MOUNTS"
 }
 
 # Every mount line whose destination is this path below /workspaces.
@@ -100,7 +102,7 @@ all_mounts() {
 # is the one field unique per mount, and an exact compare cannot be fooled by a project
 # name that contains a regex character.
 mount_lines() {
-  awk -F: -v want="/workspaces/$1" '$2 == want' "$OVERRIDE"
+  awk -F: -v want="/workspaces/$1" '$2 == want' "$MOUNTS"
 }
 
 # The one mount line that holds a path below /workspaces: groups/acme and
@@ -120,7 +122,7 @@ find_mount() {
     return 1
   fi
   if [[ "$(grep -c '' <<<"$lines")" -gt 1 ]]; then
-    echo "$PROG: '$dest' is mounted more than once in $OVERRIDE, so fix that first" >&2
+    echo "$PROG: '$dest' is mounted more than once in $MOUNTS, so fix that first" >&2
     return 1
   fi
   printf '%s\n' "$lines"
@@ -129,7 +131,7 @@ find_mount() {
 # --- The table ---
 
 # Print the mounts as a table, or with --group as one heading per mount with its project
-# keys below. Shared by table.sh of the devcontainer and scripts/sbx/projects.sh.
+# keys below. scripts/sbx/projects.sh calls it.
 #
 # A row is five fields with a tab between: the dir groups or projects, the name, the
 # state, the repo count and the source. `paths` holds the project paths below
@@ -159,10 +161,10 @@ print_mounts() {
 
 # --- Writing ---
 
-# Replace one whole line in the override. Read whole, then written back with `>`, which
+# Replace one whole line in the mount list. Read whole, then written back with `>`, which
 # truncates the file in place and so keeps its mode.
 replace_line() {
   local old="$1" new="$2" contents
-  contents="$(awk -v old="$old" -v new="$new" '$0 == old { print new; next } 1' "$OVERRIDE")"
-  printf '%s\n' "$contents" >"$OVERRIDE"
+  contents="$(awk -v old="$old" -v new="$new" '$0 == old { print new; next } 1' "$MOUNTS")"
+  printf '%s\n' "$contents" >"$MOUNTS"
 }

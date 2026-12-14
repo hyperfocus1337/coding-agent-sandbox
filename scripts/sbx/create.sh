@@ -4,21 +4,20 @@
 # Usage: create.sh <name> <image>
 #
 # sbx accepts the template, the kit and the folders only when it creates a sandbox. The folders
-# are the sources of the group and project mounts of the compose override. sbx mounts each one at
+# are the sources of the group and project mounts of the mount list. sbx mounts each one at
 # its host path, so a path in the sandbox is the path on the Mac, and the history of an agent
 # names the same paths on both. The first folder is the main workspace of the sandbox: the mount
 # that holds this repository, or this repository when no mount holds it.
 #
 # The repository is the main checkout, also when this script runs from a git worktree: sbx
-# finds the shared folders of the kit by the absolute path of the kit folder, and the compose
-# override is only in the main checkout.
+# finds the shared folders of the kit by the absolute path of the kit folder, and the mount
+# list is only in the main checkout.
 #
-# mise trusts each mise.toml below the folders, as it does below /workspaces in the devcontainer.
-# NODE_OPTIONS and PI_OAUTH_CALLBACK_HOST are the values of .devcontainer/docker-compose.yml: a
-# published port of a sandbox, as one of the devcontainer, does not reach a callback server that
-# listens only on 127.0.0.1.
+# mise trusts each mise.toml below the folders. NODE_OPTIONS and PI_OAUTH_CALLBACK_HOST are the
+# values that the devcontainer has: a published port of a sandbox does not reach a callback
+# server that listens only on 127.0.0.1.
 #
-# The sandbox also gets the other folders that the compose override gives the devcontainer:
+# The sandbox also gets these folders:
 #   - The temp folder of the macOS user and the clipboard folder of Raycast, read-only. The
 #     terminal pastes the path of a pasted image, which is in one of them.
 #   - ~/.local/state/agent-changes, where the track-session-changes hook of coding-agent-config
@@ -60,7 +59,7 @@ while IFS= read -r line; do
   else
     rest+=("$folder")
   fi
-done < <([[ ! -f "$OVERRIDE" ]] || all_mounts)
+done < <([[ ! -f "$MOUNTS" ]] || all_mounts)
 # bash 3.2 of macOS fails on an empty array with `set -u`.
 folders=("$first" ${rest[@]+"${rest[@]}"})
 

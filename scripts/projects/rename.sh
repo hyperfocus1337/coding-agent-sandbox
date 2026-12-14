@@ -9,8 +9,8 @@
 # Two cases:
 #   a mount (groups/acme, projects/chezmoi)   moves the host dir and rewrites the mount
 #       line. Renaming only one of the two leaves the other pointing at a name that is
-#       gone, and docker recreates a mount whose source is missing as an empty dir on
-#       the host. Applying it is the caller's job, with `just up`.
+#       gone. Applying it is the caller's job: a sandbox gets its folders only when it is
+#       created.
 #   a path inside a mount (groups/acme/renovate)   moves the host dir only. The mount
 #       shows the new name at once, so this exits 4: done, and no restart needed.
 #
@@ -75,4 +75,4 @@ fi
 # the source and the destination change, so the consistency flag is carried over.
 replace_line "$line" "$(mount_line "$(dirname "$src")/$new" "$new_dest" "$(line_flag "$line")")"
 echo "renamed: $old -> $new_dest"
-echo "Run \`just up\` to apply it, which recreates the container and kills whatever runs inside."
+echo "Remove the sandbox to apply it: the next start creates it again, with the folder."

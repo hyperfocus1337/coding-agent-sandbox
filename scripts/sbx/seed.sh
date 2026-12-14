@@ -65,7 +65,7 @@ if docker container inspect "$container" >/dev/null 2>&1; then
       echo "Skipped $path: the copy failed." >&2
     fi
   done < <(jq -r 'to_entries[] | "\(.key)\t\(.value)"' <<<"$mounts")
-  if [[ ${#copied[@]} -gt 0 && -f "$OVERRIDE" ]]; then
+  if [[ ${#copied[@]} -gt 0 && -f "$MOUNTS" ]]; then
     maps=()
     while IFS= read -r line; do
       maps+=(--map "/workspaces/$(line_dest "$line")=$(from_compose_path "$(line_source "$line")")")
@@ -85,12 +85,12 @@ fi
 # --- direnv ---
 
 # The folders are the ones of create.sh: this repository, and the sources of the group and
-# project mounts of the compose override.
+# project mounts of the mount list.
 if direnv="$(jq -er '.["/home/agent/.config/direnv"]' <<<"$mounts")"; then
   prefixes=("$root")
   while IFS= read -r line; do
     prefixes+=("$(from_compose_path "$(line_source "$line")")")
-  done < <([[ ! -f "$OVERRIDE" ]] || all_mounts)
+  done < <([[ ! -f "$MOUNTS" ]] || all_mounts)
   printf '# Written by the seed of the sandbox. direnv approves each .envrc below these folders.\n[whitelist]\nprefix = %s\n' \
     "$(jq -cn '$ARGS.positional' --args "${prefixes[@]}")" >"$direnv/direnv.toml"
   echo "Wrote the direnv config."

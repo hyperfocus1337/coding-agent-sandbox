@@ -10,7 +10,7 @@
 
 # The project keys, from the same script as `just sbx projects`. It runs the script
 # directly: through just it would cost one more process per completion. It reads the
-# compose override and walks the folders on the Mac, so it needs no sandbox.
+# mount list and walks the folders on the Mac, so it needs no sandbox.
 function _cbx_projects --description "List the projects of the coding-agent-sandbox sandbox"
     bash $HOME/Repositories/agents/coding-agent-sandbox/scripts/sbx/projects.sh 2>/dev/null
 end

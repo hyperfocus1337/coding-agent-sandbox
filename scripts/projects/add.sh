@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Append a group or project bind mount to the compose override.
+# Append a group or project mount to the mount list of the sandbox.
 #
 # Usage: add.sh [--dry-run] [--group | --project] <path> [consistency]
 #
@@ -12,10 +12,10 @@
 # ~/Repositories. --project mounts the dir itself as /workspaces/projects/<name>, also a
 # repo under ~/Repositories, but not an org dir, which is a group.
 #
-# Exits 3 when a mount in the override already holds the path, which is how `cas add`
+# Exits 3 when a mount in the mount list already holds the path, which is how `cbx add`
 # knows there is nothing left to apply. --dry-run prints what it would mount and changes
-# nothing, with the same exit 3, so cas can skip its restart question. Applying a new
-# mount is the caller's job, with `just up`.
+# nothing, with the same exit 3, so cbx can skip its question. Applying a new mount is the
+# caller's job: a sandbox gets its folders only when it is created.
 #
 # Run from the repository root via: just add-project [--dry-run] <path> [consistency]
 set -euo pipefail
@@ -105,6 +105,6 @@ if [[ "$dry_run" == true ]]; then
   echo "would mount: $dir as /workspaces/$dest"
   exit 0
 fi
-mount_line "$(to_compose_path "$dir")" "$dest" "$consistency" >>"$OVERRIDE"
+mount_line "$(to_compose_path "$dir")" "$dest" "$consistency" >>"$MOUNTS"
 echo "mounted: $dir as /workspaces/$dest"
-echo "Run \`just up\` to apply it, which recreates the container and kills whatever runs inside."
+echo "Remove the sandbox to apply it: the next start creates it again, with the folder."
