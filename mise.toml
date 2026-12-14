@@ -129,6 +129,10 @@ yt-dlp = { version = "2026.12.06", rename_exe = "yt-dlp", os = ["linux"] }
 "pypi:ansible-lint" = "26.11.1"
 # Structural code search; the commands are ast-grep and sg.
 "pypi:ast-grep-cli" = "0.51.3"
+# Freehand, an agent harness with one bash tool; the command is freehand. It has no approval
+# prompts: its pre_bash hook, from coding-agent-config, runs dcg. Login and sessions: ~/.freehand.
+# Keep the version equal to the host pin, as `update mise` on the host does.
+"pypi:freehand-ai" = "0.1.5"
 # Hugging Face CLI. Token: ~/.cache/huggingface/token, set with `hf auth login` or HF_TOKEN.
 "pypi:hf" = "2.6.0"
 # Converts PDF, Office and other files to Markdown; markitdown-mcp is its MCP server.

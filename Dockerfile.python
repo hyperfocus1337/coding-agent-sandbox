@@ -29,7 +29,7 @@ ENV UV_LINK_MODE=copy
 # Python CLIs from PyPI via mise's pypi backend, which installs each one with uv into its own
 # environment. Versions, extras and the reason for each tool are in the mise.toml baked into
 # the base image. markitdown pins its own Python, which mise fetches from GitHub: hence the token.
-RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install pypi:ansible-core pypi:ansible-lint pypi:ast-grep-cli pypi:hf pypi:markitdown pypi:markitdown-mcp pypi:oci-cli pypi:pyrefly pypi:pyright pypi:pytest pypi:python-gitlab pypi:ruff
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install pypi:ansible-core pypi:ansible-lint pypi:ast-grep-cli pypi:freehand-ai pypi:hf pypi:markitdown pypi:markitdown-mcp pypi:oci-cli pypi:pyrefly pypi:pyright pypi:pytest pypi:python-gitlab pypi:ruff
 
 # semgrep: static analysis / SAST. A uv tool and not a pypi: tool of mise: see mise.toml.
 RUN uv tool install semgrep
