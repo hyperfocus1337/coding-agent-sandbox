@@ -390,7 +390,9 @@ just sbx cloud-template
 
 Without `--oauth`, `sbx` asks for an API key. `just sbx cloud-template` uploads the local template as `coding-agent-sandbox`, with 4 CPUs and 8192 MiB of memory, and each sandbox from the template has that size. For another size, pass a shape of `sbx --cloud template load --help`, such as `just sbx cloud-template 2 4096`. The name must be unique in the account, so before a new upload remove the old template with `sbx --cloud template rm coding-agent-sandbox`.
 
-The upload needs the Docker of the Mac to run, and free disk space of the image size: `sbx` writes the image to a temporary tar before it sends it. On 2026-12-14 the upload of the 15.9 GB image failed. The registry push stopped with a 401 after 5 minutes and 5 layers, `sbx` changed to a stream of the tar at 1.2 to 2.0 MiB/s, and that stream ended after 1 hour 34 minutes and about 5 GB with `cloud service request failed: unknown`. The line had 66 Mbps of spare uplink at that time. `sbx --cloud create --image-ref <image>` starts a sandbox from an image in a registry and needs no upload, but the cloud must be able to pull that image, and this path is not checked.
+The upload needs the Docker of the Mac to run, and free disk space of the image size: `sbx` writes the image to a temporary tar before it sends it. On 2026-12-14 the upload of the 15.9 GB image failed. The registry push stopped with a 401 after 5 minutes and 5 layers, `sbx` changed to a stream of the tar at 1.2 to 2.0 MiB/s, and that stream ended after 1 hour 34 minutes and about 5 GB with `cloud service request failed: unknown`. The line had 66 Mbps of spare uplink at that time.
+
+`sbx --cloud create --image-ref <image>` starts a sandbox from an image in a registry and needs no upload, but the cloud must be able to pull that image. On the same day this created a sandbox from the public image `docker.io/docker/sandbox-templates:shell` in 12 seconds, and from a copy of that image in a private Docker Hub repository of the account in 23 seconds, with no secret for the registry. The image of this repository is not yet in a registry, so its pull time is not checked.
 
 ### Create or move
 
