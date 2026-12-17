@@ -1,9 +1,14 @@
 # Recipes for the sandbox of Docker Sandboxes (sbx): `just sbx <recipe>`.
 # See docs/sandboxes/README.md. The recipes run in this folder, except `run`.
 
-# The agent image with the sudo rule of Dockerfile.sbx, as an sbx template. Local only, not
-# published.
-IMAGE := "coding-agent-sandbox/devcontainer-sbx:local"
+# The agent image with the sudo rule of Dockerfile.sbx, as an sbx template. `build` makes this
+# one on the local agent image and loads it into sbx. Not published.
+LOCAL_IMAGE := "coding-agent-sandbox/devcontainer-sbx:local"
+
+# The template of a new sandbox. SBX_TEMPLATE (.env) names an image in a registry in its place,
+# such as the one that CI pushes to GHCR: sbx then pulls the newest one at each create, and
+# `build` is not necessary. See docs/sandboxes/template.md.
+IMAGE := if env("SBX_TEMPLATE", "") == "" { LOCAL_IMAGE } else { env("SBX_TEMPLATE") }
 
 # The sandbox of the recipes. It mounts the folders of the mount list, mounts.yml. SBX_NAME names
 # another sandbox, with the same template, kit and folders: `SBX_NAME=example just sbx run fish`.
@@ -31,7 +36,7 @@ default:
 # Create the sandbox, when it does not exist, with the template, the kit and the folders.
 [group('sandbox')]
 create:
-    @bash ../scripts/sbx/setup/create.sh "{{ NAME }}" "{{ IMAGE }}"
+    @bash ../scripts/sbx/setup/create.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}"
 
 # sbx has no start command. `sbx exec` starts a stopped sandbox, and the kit keeps it running.
 
@@ -140,10 +145,10 @@ top VIEW="":
 build:
     #!/usr/bin/env bash
     set -euo pipefail
-    docker build --tag "{{ IMAGE }}" --file ../Dockerfile.sbx ..
+    docker build --tag "{{ LOCAL_IMAGE }}" --file ../Dockerfile.sbx ..
     fifo="$(mktemp -u)"
     mkfifo "$fifo"
-    docker image save "{{ IMAGE }}" > "$fifo" &
+    docker image save "{{ LOCAL_IMAGE }}" > "$fifo" &
     writer=$!
     # When sbx fails before it opens the pipe, the writer stays blocked in its open of the pipe.
     trap 'kill "$writer" 2>/dev/null || true; rm -f "$fifo"' EXIT
@@ -285,6 +290,14 @@ backup-check:
 disk-usage:
     @sbx df
     @sbx exec "{{ NAME }}" sh -c 'df -h / /var/lib/docker && docker system df'
+
+# The answer is for a sandbox with a template of a registry. See the header of outdated.sh.
+
+# Tell whether the registry has a newer template than the one of the sandbox.
+[group('maintenance')]
+[no-exit-message]
+outdated:
+    @bash ../scripts/sbx/maintenance/outdated.sh "{{ NAME }}"
 
 # Safe: keeps the volumes and the images in use. The templates on the Mac are not in it, see
 # "Measured cost" in docs/sandboxes/template.md.

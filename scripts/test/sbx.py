@@ -26,6 +26,12 @@ IMAGE = "coding-agent-sandbox/devcontainer-sbx:local"
 NAME = "coding-agent-sandbox"
 CONTAINER = "coding-agent-sandbox-devcontainer"
 CLOUD_IMAGE = "docker.io/acme/example:latest"
+REGISTRY_IMAGE = "ghcr.io/acme/example:latest"
+# The docker call that reads the digest of the tag of a template in a registry
+INSPECT = [
+    *("buildx", "imagetools", "inspect", REGISTRY_IMAGE),
+    *("--format", "{{.Manifest.Digest}}"),
+]
 
 # --- Command stubs ---
 # Each logs its arguments, and `sbx secret` also logs its stdin. sbx answers `ls` with STUB_LS,
@@ -102,6 +108,10 @@ class SbxRecipeTests(unittest.TestCase):
             stub.write_text(STUB)
             stub.chmod(0o755)
         self.log = self.home / "log"
+        # Where create.sh writes the template of the sandbox, for outdated.sh
+        self.template = (
+            self.home / ".local" / "state" / "coding-agent-sandbox" / "template" / NAME
+        )
         (self.home / "tmp").mkdir()
         self.env = {
             **os.environ,
@@ -115,6 +125,7 @@ class SbxRecipeTests(unittest.TestCase):
         # The tests run in Herdr too, so no test keeps a resume command on its terminal
         for name in (
             *("SBX_NAME", "SBX_SSH_KEYS", "SBX_CLOUD_IMAGE", "SBX_CLOUD_TTL"),
+            "SBX_TEMPLATE",
             *("AGENT_RESUME", "AGENT_RESUME_ID"),
         ):
             self.env.pop(name, None)
@@ -214,12 +225,59 @@ class SbxRecipeTests(unittest.TestCase):
             ],
         )
         self.assertTrue(changes.is_dir())
+        # The local template needs no registry, and outdated.sh finds it without a digest
+        self.assertEqual(self.calls("docker"), [])
+        self.assertEqual(self.template.read_text(), f"{IMAGE}\n")
 
     def test_create_keeps_the_sandbox_that_exists(self):
         result = self.just("create", STUB_LS=self.sandbox)
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls("sbx"), [["ls", "--format", "json"]])
+
+    def test_create_takes_a_template_of_a_registry_at_the_digest_of_its_tag(self):
+        result = self.just(
+            "create", SBX_TEMPLATE=REGISTRY_IMAGE, STUB_MANIFEST="sha256:abc"
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls("docker"), [INSPECT])
+        self.assertEqual(
+            self.calls("sbx")[1][:5],
+            [
+                *("create", "--pull", "missing"),
+                *("--template", "ghcr.io/acme/example@sha256:abc"),
+            ],
+        )
+        self.assertEqual(self.template.read_text(), f"{REGISTRY_IMAGE} sha256:abc\n")
+
+    def test_outdated_compares_the_digest_of_the_create_with_the_registry(self):
+        self.template.parent.mkdir(parents=True)
+        for record, now, ls, answer in (
+            (f"{REGISTRY_IMAGE} sha256:abc", "sha256:abc", self.sandbox, "current"),
+            (f"{REGISTRY_IMAGE} sha256:abc", "sha256:def", self.sandbox, "outdated"),
+            (IMAGE, "sha256:def", self.sandbox, "local"),
+            (f"{REGISTRY_IMAGE} sha256:abc", "sha256:def", "[]", "missing"),
+        ):
+            with self.subTest(answer):
+                self.log.unlink(missing_ok=True)
+                self.template.write_text(record + "\n")
+
+                result = self.just("outdated", STUB_MANIFEST=now, STUB_LS=ls)
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.split(":")[0], answer)
+                # Only a template of a registry needs the registry
+                self.assertEqual(
+                    self.calls("docker"),
+                    [INSPECT] if answer in ("current", "outdated") else [],
+                )
+
+    def test_outdated_names_a_sandbox_without_a_record_local(self):
+        result = self.just("outdated", STUB_LS=self.sandbox)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.split(":")[0], "local")
 
     def test_run_creates_the_sandbox_and_starts_the_agent_in_the_folder(self):
         result = self.just(

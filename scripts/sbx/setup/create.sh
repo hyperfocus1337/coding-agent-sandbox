@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 # Create the sandbox of the sbx recipes, when it does not exist.
 #
-# Usage: create.sh <name> <image>
+# Usage: create.sh <name> <image> <local image>
+#
+# The image is the template. The local image is the one that `just sbx build` loads into sbx, and
+# sbx takes it as it is. Each other image is in a registry: docker reads the digest that its tag
+# has now, and sbx pulls that digest when it does not have it. So a new sandbox gets the newest
+# template of the registry, and a later push does not change what this create takes. sbx pulls a
+# private image with a registry secret, see docs/sandboxes/template.md.
+#
+# The template of the sandbox goes into ~/.local/state/coding-agent-sandbox/template/<name>, as
+# the image and its digest, or the image alone for the local one. outdated.sh reads it, because
+# `sbx inspect` shows the image that sbx made from the template and the kit, not the template.
 #
 # sbx accepts the template, the kit and the folders only when it creates a sandbox. The folders
 # are the sources of the group and project mounts of the mount list. sbx mounts each one at
@@ -38,8 +48,10 @@
 set -euo pipefail
 
 PROG="$(basename "$0" .sh)"
-name="${1?usage: $PROG <name> <image>}"
-image="${2?usage: $PROG <name> <image>}"
+usage="usage: $PROG <name> <image> <local image>"
+name="${1?$usage}"
+image="${2?$usage}"
+local_image="${3?$usage}"
 
 if sbx ls --format json | jq -e --arg name "$name" 'any(.name == $name)' >/dev/null; then
   exit 0
@@ -73,12 +85,30 @@ done
 mkdir -p "$HOME/.local/state/agent-changes"
 others+=("$HOME/.local/state/agent-changes:/home/agent/.local/state/agent-changes")
 
-sbx create --pull never --template "$image" --kit "$root/sbx/kits/agent-state" \
+template="$image"
+pull=never
+record="$image"
+if [[ "$image" != "$local_image" ]]; then
+  if ! digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"; then
+    echo "$PROG: docker cannot read $image. See docs/sandboxes/template.md." >&2
+    exit 1
+  fi
+  # The tag is after the last colon of the last path part. A name without a tag is :latest.
+  repo="$image"
+  if [[ "${image##*/}" == *:* ]]; then repo="${image%:*}"; fi
+  template="$repo@$digest"
+  pull=missing
+  record="$image $digest"
+fi
+
+sbx create --pull "$pull" --template "$template" --kit "$root/sbx/kits/agent-state" \
   --name "$name" -e "MISE_TRUSTED_CONFIG_PATHS=$(
     IFS=:
     printf '%s' "${folders[*]}"
   )" \
   -e NODE_OPTIONS=--max-old-space-size=4096 -e PI_OAUTH_CALLBACK_HOST=0.0.0.0 \
   shell "${folders[@]}" "${others[@]}"
+mkdir -p "$HOME/.local/state/coding-agent-sandbox/template"
+echo "$record" >"$HOME/.local/state/coding-agent-sandbox/template/$name"
 sbx exec "$name" bash "$root/scripts/sbx/setup/git-config.sh"
 bash "$root/scripts/sbx/setup/home.sh" "$name" >/dev/null
