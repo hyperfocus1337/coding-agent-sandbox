@@ -29,6 +29,18 @@ Use **`just build-base`**, **`just build-node`**, **`just build-tooling`**, **`j
 
 Languages (Node, Python), package managers (pnpm, yarn, uv), and the pinned release binaries (git-delta, git-lfs, glab, just, just-lsp, terraform, yq, starship, shfmt, gitleaks, betterleaks, vale, dcg, rclone, worktrunk, and in the extras layer Emacs from conda-forge) are all installed and version-pinned via [mise](https://github.com/jdx/mise). Every version lives in one file, [`mise.toml`](../../mise.toml) at the repo root, which is COPY'd into the base image as mise's global config; each layer installs its subset with `mise install`. To bump a version, edit `mise.toml` and rebuild. See [version-management.md](version-management.md) for the per-layer breakdown, backends, and adding tools. git is the one exception: it has no binary release for mise to fetch, so `Dockerfile.tooling` compiles it from the official tarball with the version and hashes pinned in that block's `ARG`s.
 
+## Retries of network steps
+
+A build step that reads from the network tries again after a failure, so a short upstream error does not fail a build of more than 2 hours:
+
+| Step                           | Retry                                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `apt-get update`               | `retry apt-get update`. [`retry`](../../scripts/image/retry.sh) runs it at most 5 times, 30 seconds apart.    |
+| `curl` that writes a file      | `--retry 5 --retry-all-errors`: 5 more attempts after each error, also a 404, with waits of 1, 2, 4, 8, 16 s. |
+| `curl` that writes into a pipe | `--retry 5`: 5 more attempts after a timeout or an HTTP 408, 429, 500, 502, 503 or 504.                       |
+
+A piped `curl` does not get `--retry-all-errors`, because a new attempt after a partial download sends the first bytes into the pipe two times. `Dockerfile.base` installs `retry`, so a layer that calls it needs a parent image that has it. `Dockerfile.sbx` does not call it, so `just sbx build` also works on an older agent image. The downloads that an installer script or `mise install` makes have no retry of their own here. After an upstream error that lasts longer, run the failed jobs again with `gh run rerun <run-id> --failed`.
+
 ## GitHub Actions builds
 
 In **GitHub Actions** (`.github/workflows/docker-devcontainer.yml`), six independent jobs (`build-base`, `build-node`, `build-tooling`, `build-python`, `build-extras`, `build-agent`) each build and push their own image to GHCR with metadata-driven tags (branch, PR, semver, SHA, `latest` on the default branch). Each job is a separate runner: `devcontainer-base` is pushed and pullable the moment its job finishes, regardless of whether the downstream `node`/`tooling`/`python`/`extras`/`agent` jobs are still running or have failed. Downstream jobs pin **`BASE_IMAGE`** to the upstream **digest** so child images match exactly. On **pull requests** images are not pushed, so the downstream jobs fall back to the parent's `:latest` tag on GHCR for Dockerfile validation.

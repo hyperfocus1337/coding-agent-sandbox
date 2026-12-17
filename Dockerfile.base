@@ -32,6 +32,10 @@ RUN ln -s "/home/$USERNAME" /home/user
 # them here if you ever need `man ls`.
 RUN sed -i '\|path-exclude /usr/share/man/\*|d' /etc/dpkg/dpkg.cfg.d/docker
 
+# retry runs a command again when it fails. Each `apt-get update` of this file and of the layers
+# above goes through it, because one apt repository that changes during the build fails the step.
+COPY --chmod=0755 scripts/image/retry.sh /usr/local/bin/retry
+
 # Minimal shell + OS baseline. Only what the base's own steps and shell need: the
 # fish login shell, curl/ca-certificates/gnupg for repos and apt keyrings,
 # openssh-client for the ssh-keyscan below, neovim/direnv/fzf for the shell, plus
@@ -42,7 +46,7 @@ RUN sed -i '\|path-exclude /usr/share/man/\*|d' /etc/dpkg/dpkg.cfg.d/docker
 # git, so the tooling image is the first one that has a git.
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
-    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    retry apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     less \
 #   git  -> built from source in Dockerfile.tooling, see the git block there
     procps \
@@ -76,10 +80,10 @@ RUN sed -i '/^# *en_US.UTF-8 UTF-8$/s/^# *//' /etc/locale.gen && locale-gen
 # https://github.com/jdx/mise/blob/main/docs/mise-cookbook/docker.md
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends extrepo \
+    retry apt-get update && apt-get install -y --no-install-recommends extrepo \
     && extrepo enable mise \
     && apt-get remove -y --auto-remove extrepo \
-    && apt-get update \
+    && retry apt-get update \
     && apt-get install -y --no-install-recommends mise build-essential
 
 # mise data + config live outside $HOME (like NPM_CONFIG_PREFIX below) so the

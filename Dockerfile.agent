@@ -17,19 +17,19 @@ USER $USERNAME
 
 # Install Claude Code CLI official installation script
 # https://code.claude.com/docs/en/setup
-RUN curl -fsSL https://claude.ai/install.sh | bash
+RUN curl -fsSL --retry 5 https://claude.ai/install.sh | bash
 
 # Install Tessl CLI
-RUN curl -fsSL https://get.tessl.io | sh
+RUN curl -fsSL --retry 5 https://get.tessl.io | sh
 
 # Install Agent Package Manager (apm)
 # https://microsoft.github.io/apm/
-RUN curl -sSL https://aka.ms/apm-unix | APM_INSTALL_DIR="$HOME/.local/bin" sh
+RUN curl -sSL --retry 5 https://aka.ms/apm-unix | APM_INSTALL_DIR="$HOME/.local/bin" sh
 
 # Install Oh My Pi (omp) prebuilt binary to ~/.local/bin. --binary skips the
 # bun-based source install the script picks when bun is on PATH.
 # https://github.com/can1357/oh-my-pi
-RUN curl -fsSL https://omp.sh/install | sh -s -- --binary
+RUN curl -fsSL --retry 5 https://omp.sh/install | sh -s -- --binary
 
 # Install herdr-core (hc) to ~/.local/bin, so an agent can start terminals in the container
 # and a host Herdr can add the container as a machine. The script checks the sha256 of the
@@ -37,7 +37,7 @@ RUN curl -fsSL https://omp.sh/install | sh -s -- --binary
 # The state folder exists in the image, owned by agent, so the named volume that
 # docker-compose.yml mounts there takes that owner on its first use.
 # https://releases.herdr.dev/core/install.sh
-RUN curl -fsSL https://releases.herdr.dev/core/install.sh | sh && \
+RUN curl -fsSL --retry 5 https://releases.herdr.dev/core/install.sh | sh && \
     mkdir -p "$HOME/.local/state/herdr-core"
 
 # The fish update function, in the fish system path, as config.fish in

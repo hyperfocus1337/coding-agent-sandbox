@@ -8,6 +8,7 @@ python3 scripts/test/entrypoint.py
 python3 scripts/test/exec.py
 python3 scripts/test/hc-awake.py
 python3 scripts/test/projects.py
+python3 scripts/test/retry.py
 python3 scripts/test/sbx.py
 python3 scripts/test/transcript.py
 ```
@@ -26,5 +27,6 @@ scripts/test/cbx-resume.sh
 | `exec.py`        | `../agents/exec.sh`                  |
 | `hc-awake.py`    | `../agents/hc-awake.sh`              |
 | `projects.py`    | `../projects/*.sh`                   |
+| `retry.py`       | `../image/retry.sh`                  |
 | `sbx.py`         | `../../sbx/*.just`, `../sbx/*/*`     |
 | `transcript.py`  | `../agents/transcript.py`            |

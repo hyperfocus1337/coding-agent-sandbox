@@ -22,13 +22,13 @@ USER root
 # Azure CLI via official Microsoft install script (apt repo set up internally).
 # https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-linux?pivots=apt
 # Config file: ~/.azure/config — must be configured (e.g. `az login`) before usage is enabled.
-RUN curl -fsSL 'https://azurecliprod.blob.core.windows.net/$root/deb_install.sh' | bash
+RUN curl -fsSL --retry 5 'https://azurecliprod.blob.core.windows.net/$root/deb_install.sh' | bash
 
 # AWS CLI v2 from the official AWS bundle (no apt package — vendor-recommended path).
 # https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html
 # Config files: ~/.aws/config and ~/.aws/credentials — must be configured (e.g. `aws configure`) before usage is enabled.
 RUN ARCH=$(uname -m) && \
-    curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip && \
+    curl -fsSL --retry 5 --retry-all-errors "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip && \
     unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/awscliv2.zip /tmp/aws
 
 # Playwright: system deps + Chromium (root). PLAYWRIGHT_BROWSERS_PATH + chown so $USERNAME can run browsers.
