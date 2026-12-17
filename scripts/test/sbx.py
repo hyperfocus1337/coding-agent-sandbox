@@ -178,6 +178,13 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(self.calls("ssh-add"), [["-l"]])
         self.assertIn("Warning: the SSH agent has no keys", result.stderr)
 
+    def test_access_overview_loads_the_keys_before_the_probe(self):
+        result = self.just("access-overview", SBX_SSH_KEYS="work-key")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        log = [json.loads(line)[:2] for line in self.log.read_text().splitlines()]
+        self.assertEqual(log, [["ssh-add", "-q"], ["ssh-add", "-l"], ["sbx", "exec"]])
+
     def write_mounts(self):
         mounts = self.root / "sbx" / "mounts.yml"
         mounts.parent.mkdir(exist_ok=True)

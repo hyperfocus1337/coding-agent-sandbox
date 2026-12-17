@@ -308,9 +308,10 @@ prune:
     sbx exec "{{ NAME }}" docker system prune -f
 
 # The report names accounts and hosts, so it lands in docs/host/, which is gitignored. The script
-# goes in as the bash -c argument.
+# goes in as the bash -c argument. `keys` runs first, because without keys in the SSH agent of
+# the Mac each SSH probe reports a rejected key.
 
 # Write a Markdown overview of the access that glab, gh, aws, az, oci and SSH have in the sandbox.
 [group('maintenance')]
-access-overview:
+access-overview: keys
     @mkdir -p ../docs/host && sbx exec "{{ NAME }}" bash -c "$(cat ../scripts/sbx/maintenance/access-overview.sh)" > ../docs/host/access-overview-sbx.md && echo "wrote docs/host/access-overview-sbx.md"

@@ -7,7 +7,7 @@ The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/s
 | `just sbx run <agent> [folder] [arguments]`                          | Starts an agent in the sandbox, in a folder that the sandbox mounts.                                            |
 | `just sbx create`                                                    | Creates the sandbox, when it does not exist. `run` and `seed` do this.                                          |
 | `just sbx seed`                                                      | Fills the shared folders of the kit from the devcontainer and from `config/`.                                   |
-| `just sbx keys`                                                      | Loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac. `run` does this.                                |
+| `just sbx keys`                                                      | Loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac. `start`, `run` and `access-overview` do this.   |
 | `just sbx ssh-dir`                                                   | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.                                              |
 | `just sbx build`                                                     | Builds the template and loads it into `sbx`.                                                                    |
 | `just sbx start`, `stop`, `rm`, `status`                             | Start, stop or remove the sandbox, or print its state. `stop` and `rm` do not ask.                              |
