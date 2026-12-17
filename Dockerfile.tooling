@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # Adds general (non-node) developer tooling on top of the node devcontainer image:
-# GitHub CLI, GitLab CLI, OpenTofu, Docker, cloud CLIs (Azure/AWS), git-delta, git-lfs, just, just-lsp,
-# shfmt, gitleaks, betterleaks, dcg, rclone, chezmoi, Emacs, git (built from the official source
-# tarball, newer than trixie apt). Node packages live in Dockerfile.node; AI agent installers in
-# Dockerfile.agent.
+# GitHub CLI, GitLab CLI, OpenTofu, Docker, git-delta, git-lfs, just, just-lsp, shfmt, gitleaks,
+# betterleaks, dcg, rclone, chezmoi, git (built from the official source tarball, newer than
+# trixie apt). Node packages live in Dockerfile.node; AI agent installers in Dockerfile.agent; the
+# large tools that the cloud template skips (Azure/AWS CLIs, Emacs, ffmpeg) in Dockerfile.extras.
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-node:latest
 FROM ${BASE_IMAGE}
 
@@ -88,7 +88,7 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
 #
 # Everything git lives in this one block on purpose: build deps, tarball, build, man pages,
 # purge. To bump: change GIT_VERSION and both hashes together, taking them from
-# https://mirrors.edge.kernel.org/pub/software/scm/git/sha256sums.asc, which the kernel.org
+# https://cdn.kernel.org/pub/software/scm/git/sha256sums.asc, which the kernel.org
 # checksum autosigner (key 632D3A06589DA6B1) signs. The maintainer, Junio C Hamano (key
 # 20D04E5A713660A7), signs each tarball in git-<version>.tar.sign. Both keys are in kernel.org's
 # pgpkeys.git. --without-tcltk skips gitk/git-gui, so no tcl/tk; build-essential comes from
@@ -120,7 +120,7 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
         libssl-dev \
         libpcre2-dev; \
     apt-mark manual libcurl4t64 libexpat1 zlib1g libssl3t64 libpcre2-8-0; \
-    mirror="https://mirrors.edge.kernel.org/pub/software/scm/git"; \
+    mirror="https://cdn.kernel.org/pub/software/scm/git"; \
     cd /tmp; \
     curl -fsSLO "$mirror/git-${GIT_VERSION}.tar.xz"; \
     curl -fsSLO "$mirror/git-manpages-${GIT_VERSION}.tar.xz"; \
@@ -227,18 +227,6 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     docker buildx version; \
     docker compose version
 
-# Azure CLI via official Microsoft install script (apt repo set up internally).
-# https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-linux?pivots=apt
-# Config file: ~/.azure/config — must be configured (e.g. `az login`) before usage is enabled.
-RUN curl -fsSL 'https://azurecliprod.blob.core.windows.net/$root/deb_install.sh' | bash
-
-# AWS CLI v2 from the official AWS bundle (no apt package — vendor-recommended path).
-# https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html
-# Config files: ~/.aws/config and ~/.aws/credentials — must be configured (e.g. `aws configure`) before usage is enabled.
-RUN ARCH=$(uname -m) && \
-    curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip && \
-    unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/awscliv2.zip /tmp/aws
-
 # The git-lfs filter, in the system git config (/usr/local/etc/gitconfig): the devcontainer can
 # bind mount a ~/.gitconfig, which replaces a filter that `git lfs install` writes for the user.
 # These are the 4 values that `git lfs install --system` writes. mise installs the git-lfs binary
@@ -259,7 +247,9 @@ USER $USERNAME
 # command guard) also uses the github backend. rclone syncs files to and from cloud storage.
 # worktrunk (`wt`) manages git worktrees. d2 compiles the diagrams of the architect command.
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
-RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone conda:ffmpeg yt-dlp worktrunk d2
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone worktrunk d2
 
 # The fish function of worktrunk, and its completions: `wt switch` changes the directory of the
 # shell only through the function. `wt config shell install` writes the same to the dotfiles of
@@ -275,20 +265,11 @@ RUN --mount=type=bind,source=config/.tflint.hcl,target=/tmp/tflint.hcl \
     --mount=type=secret,id=github_token,env=GITHUB_TOKEN \
     tflint --init --config /tmp/tflint.hcl
 
-# Emacs for agents to test Emacs Lisp code headlessly, e.g. `emacs --batch -l ert -l foo-test.el
-# -f ert-run-tests-batch-and-exit`. The conda backend installs the prebuilt conda-forge package
-# with all its libraries and a GCC toolchain for native compilation, so nothing compiles here.
-# Its own step because it is about 1.2 GB: a version bump of the tools above does not fetch it
-# again. Why conda and not apt or a source build: see mise.toml.
-# mise.toml pins only Emacs: the 113 conda dependencies resolve again on each build, so the check
-# fails the build if a new resolution breaks native compilation, tree-sitter or TLS.
-RUN mise install conda:emacs && \
-    emacs --batch --eval '(unless (and (native-comp-available-p) (treesit-available-p) (gnutls-available-p)) (kill-emacs 1))'
-
 # GitHub Stacked PRs (gh stack) extension: break large changes into small, stacked PRs.
 # Installs into the user-owned gh extension dir (~/.local/share/gh). Requires the gh CLI above.
 # https://github.github.com/gh-stack/
-RUN gh extension install github/gh-stack
+RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    gh extension install github/gh-stack
 
 # Chezmoi: manage dotfiles across machines. Installer's default target is ./bin, so pin -b to
 # the user-local bin dir already on PATH.

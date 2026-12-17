@@ -17,6 +17,9 @@ CONTAINER := "coding-agent-sandbox-devcontainer"
 # docker.io/acme/coding-agent-sandbox:latest. `cloud-image` pushes it, and `cloud-create` starts a
 # sandbox from it.
 CLOUD_IMAGE := env("SBX_CLOUD_IMAGE", "")
+# The image chain of the cloud template: the agent layer on python, without the extras layer.
+CLOUD_BASE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python:latest"
+CLOUD_AGENT := "coding-agent-sandbox/devcontainer-agent:cloud"
 
 # This repository and the coding-agent-config repository next to it. The sandbox mounts each
 # folder at its path on the Mac, so these are their paths in the sandbox too.
@@ -312,7 +315,17 @@ access-overview:
 # the next run. A push to a repository that does not exist creates it with the default visibility
 # of the account, which can be public: create the repository as private first.
 
-# Push the template image to the registry of SBX_CLOUD_IMAGE, for `cloud-create`.
+# The cloud takes an image of at most 3 GiB compressed. So the cloud template builds
+# Dockerfile.agent on the python image, without the large tools of Dockerfile.extras, and then
+# Dockerfile.sbx on that. The python image is the local one, or the one of GHCR when Docker has none.
+
+# The size check: docker shows no compressed size, so the recipe first pushes the template as the
+# size-check tag of the same repository and adds up the compressed layer sizes of that manifest.
+# Above 2.9 GiB it stops, and the real tag stays as it was. The margin is for the packages that
+# a rebuild resolves again, such as the conda dependencies, and for a stale python image of GHCR,
+# which is above 5 GiB. Below the limit, the push of the real tag sends only the manifest.
+
+# Build the cloud template and push it to the registry of SBX_CLOUD_IMAGE, for `cloud-create`.
 [group('cloud')]
 cloud-image:
     #!/usr/bin/env bash
@@ -321,8 +334,25 @@ cloud-image:
         echo "Set SBX_CLOUD_IMAGE in .env. See docs/sandboxes/cloud.md." >&2
         exit 1
     fi
-    docker tag "{{ IMAGE }}" "{{ CLOUD_IMAGE }}"
-    docker push "{{ CLOUD_IMAGE }}"
+    docker build --build-arg BASE_IMAGE="{{ CLOUD_BASE }}" \
+        --tag "{{ CLOUD_AGENT }}" --file ../Dockerfile.agent ..
+    docker build --build-arg BASE_IMAGE="{{ CLOUD_AGENT }}" \
+        --tag "{{ CLOUD_IMAGE }}" --file ../Dockerfile.sbx ..
+    ref="{{ CLOUD_IMAGE }}"
+    repo="$ref"
+    if [[ "${ref##*/}" == *:* ]]; then repo="${ref%:*}"; fi
+    docker tag "$ref" "$repo:size-check"
+    docker push "$repo:size-check"
+    bytes="$(docker buildx imagetools inspect --raw "$repo:size-check" | jq -e '[.layers[].size] | add')"
+    docker image rm "$repo:size-check" >/dev/null
+    gib="$(awk -v b="$bytes" 'BEGIN { printf "%.2f", b / 1073741824 }')"
+    if (( bytes > 3113851289 )); then
+        echo "The template is $gib GiB compressed, above 2.9 GiB, so $ref is not pushed." >&2
+        echo "See the size section of docs/sandboxes/cloud.md." >&2
+        exit 1
+    fi
+    echo "The template is $gib GiB compressed."
+    docker push "$ref"
     echo "Run: just sbx cloud-create <name> [folder]"
 
 # FOLDER is in a git repository on the Mac. See the header of cloud.sh for what travels.

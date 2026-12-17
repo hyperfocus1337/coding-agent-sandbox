@@ -13,7 +13,7 @@ Prerequisites: macOS on Apple silicon, Docker (Docker Desktop or OrbStack) for t
    ```bash
    just pull        # pull the prebuilt images from GHCR
    # or
-   just build       # build all five layers locally
+   just build       # build all six layers locally
    just sbx build   # build the template and load it into Docker Sandboxes
    ```
 
@@ -59,14 +59,14 @@ Recipes for work that `cbx` does not do:
 | `just sbx install-extensions` | Install the Claude plugins, skills and MCP servers    |
 | `just sbx backup`             | Back up the shared folders of the sandbox             |
 | `just update`                 | Bump the `mise.toml` pins and update the agents       |
-| `just build`                  | Build all five image layers locally                   |
+| `just build`                  | Build all six image layers locally                    |
 | `just pull`                   | Pull the prebuilt images from GHCR                    |
 
 ## What's inside
 
-The image is a stack of five layers (`base` → `node` → `tooling` → `python` → `agent`). The top `devcontainer-agent` image has the agent CLIs and the developer tooling that they use. [`Dockerfile.sbx`](Dockerfile.sbx) adds one layer to it for the template of the sandbox.
+The image is a stack of six layers (`base` → `node` → `tooling` → `python` → `extras` → `agent`). The top `devcontainer-agent` image has the agent CLIs and the developer tooling that they use. [`Dockerfile.sbx`](Dockerfile.sbx) adds one layer to it for the template of the sandbox. The cloud template skips `extras`, see [Cloud sandboxes](docs/sandboxes/cloud.md#size-limit-of-the-image).
 
-- [Image layers](docs/tooling/images.md): what each of the five Dockerfiles adds.
+- [Image layers](docs/tooling/images.md): what each of the six Dockerfiles adds.
 - [apt packages](docs/tooling/apt-packages.md): the OS packages of the base and tooling layers.
 
 | Path                 | Description                                                                                                    |

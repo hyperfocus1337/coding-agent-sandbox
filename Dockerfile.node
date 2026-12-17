@@ -24,7 +24,9 @@ USER $USERNAME
 # `pnpm add -g` steps below resolve pnpm through the mise shim and install into the
 # PNPM_HOME set in the base image.
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
-RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install node pnpm yarn npm:oxfmt
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install node pnpm yarn npm:oxfmt
 
 # Keep the pnpm store on /, out of the projects. Each project is its own virtiofs mount
 # under /workspaces, and pnpm cannot hardlink across filesystems, so without this it
@@ -45,7 +47,8 @@ RUN mkdir -p "$pnpm_config_store_dir"
 # ESLint, Oxlint, Biome, knip, depcheck, ts-prune, neonctl, cf, chrome-devtools-mcp) via mise's
 # npm backend, each in its own folder under MISE_DATA_DIR. Versions and the reason for each tool
 # are in the mise.toml baked into the base image.
-RUN mise install npm:typescript npm:prettier npm:markdownlint-cli2 npm:eslint npm:oxlint npm:@biomejs/biome npm:knip npm:depcheck npm:ts-prune npm:neonctl npm:cf npm:chrome-devtools-mcp
+RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install npm:typescript npm:prettier npm:markdownlint-cli2 npm:eslint npm:oxlint npm:@biomejs/biome npm:knip npm:depcheck npm:ts-prune npm:neonctl npm:cf npm:chrome-devtools-mcp
 
 # Mermaid CLI (mmdc): render .mmd diagrams to SVG/PNG/PDF via a headless browser (puppeteer).
 # PUPPETEER_SKIP_DOWNLOAD stops puppeteer's postinstall from fetching its own Chromium (which
@@ -53,19 +56,26 @@ RUN mise install npm:typescript npm:prettier npm:markdownlint-cli2 npm:eslint np
 # distro chromium apt-installed in Dockerfile.tooling, which runs headless as the non-root user
 # with no --no-sandbox flag through the SUID sandbox of the chromium-sandbox package. The env is
 # also picked up by ad-hoc `pnpm dlx @mermaid-js/mermaid-cli` runs.
-# shortcut: on pnpm and unpinned, not a pinned npm: tool of mise, because mise refuses the
+# shortcut: on pnpm with an ARG pin, not a pinned npm: tool of mise, because mise refuses the
 # dependency chromium-bidi@157.0.8090-0 of 12.2.0: that version has no trusted publisher and an
 # earlier one had. Move it to mise.toml when a mermaid-cli release installs with mise.
 # https://github.com/mermaid-js/mermaid-cli
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+ARG MERMAID_CLI_VERSION=12.2.0
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g @mermaid-js/mermaid-cli
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g "@mermaid-js/mermaid-cli@${MERMAID_CLI_VERSION}"
 
 # ----- npm-based AI CLIs -----
 # The npm-installed agent CLIs live here with the rest of the node packages. The
 # curl/script-based agent installers (Claude Code, Tessl, apm) are in
-# Dockerfile.agent instead.
+# Dockerfile.agent instead. The ACP adapters (codex-acp, claude-agent-acp, pi-acp) are in
+# Dockerfile.extras: agent-shell on the Mac starts them with `docker exec`, and nothing does that
+# in a cloud sandbox.
+# Each package has an ARG pin, so that a rebuild installs the same version and the image size
+# changes only with a bump. To bump: `pnpm view <package> version`, then edit the ARG.
+# `just update-agents` still updates Codex and pi to the latest release in a running container.
 
 # Sandbox runtime system deps (bubblewrap/socat/seccomp) as root, next to the
 # @anthropic-ai/sandbox-runtime npm package below that drives them.
@@ -76,54 +86,49 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
 USER $USERNAME
 
 # Claude Code sandbox runtime (npm). System deps installed as root just above.
+ARG SANDBOX_RUNTIME_VERSION=0.0.83
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g @anthropic-ai/sandbox-runtime
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g "@anthropic-ai/sandbox-runtime@${SANDBOX_RUNTIME_VERSION}"
 
 # Codex CLI
 # https://developers.openai.com/codex/cli
+ARG CODEX_VERSION=0.178.0
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g @openai/codex
-
-# Codex ACP adapter: runs Codex as an Agent Client Protocol agent (`codex-acp`)
-# https://github.com/agentclientprotocol/codex-acp
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g @agentclientprotocol/codex-acp
-
-# Claude Code ACP adapter: runs Claude Code as an Agent Client Protocol agent
-# (`claude-agent-acp`), for agent-shell in Emacs
-# https://github.com/agentclientprotocol/claude-agent-acp
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g @agentclientprotocol/claude-agent-acp
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g "@openai/codex@${CODEX_VERSION}"
 
 # Gemini CLI
 # https://geminicli.com/docs/get-started/installation/
 # Allow the native builds of node-pty and keytar, which npm ran by default.
+ARG GEMINI_CLI_VERSION=0.74.0
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g --allow-build=node-pty --allow-build=@github/keytar @google/gemini-cli
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g --allow-build=node-pty --allow-build=@github/keytar "@google/gemini-cli@${GEMINI_CLI_VERSION}"
 
 # OpenCode
 # https://opencode.ai/docs/
 # pnpm skips dependency build scripts unless allowed. opencode-ai needs its postinstall
 # to link the platform binary, or the `opencode` command fails.
+ARG OPENCODE_VERSION=1.19.6
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g --allow-build=opencode-ai opencode-ai
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g --allow-build=opencode-ai "opencode-ai@${OPENCODE_VERSION}"
 
 # GitLab Duo CLI
 # https://docs.gitlab.com/user/gitlab_duo_cli/
+ARG DUO_CLI_VERSION=9.16.0
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g @gitlab/duo-cli
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g "@gitlab/duo-cli@${DUO_CLI_VERSION}"
 
 # Pi coding agent
 # https://pi.dev/docs/latest
 # --ignore-scripts is the vendor-documented flag; the package has no postinstall step.
+ARG PI_VERSION=1.10.0
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g --ignore-scripts @earendil-works/pi-coding-agent
-
-# Pi ACP adapter: runs pi as an Agent Client Protocol agent (`pi-acp`), for
-# agent-shell in Emacs
-# https://www.npmjs.com/package/pi-acp
-RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
-    pnpm add -g pi-acp
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}"
 
 # ----- smoke test -----
 
@@ -132,7 +137,7 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 # some CLIs write config on the first run, and those files would seed the config volumes.
 RUN --mount=type=tmpfs,target=/tmp/smoke-home \
     export HOME=/tmp/smoke-home; \
-    for cli in mmdc srt codex codex-acp claude-agent-acp gemini opencode duo pi pi-acp; do \
+    for cli in mmdc srt codex gemini opencode duo pi; do \
         timeout 60 "$cli" --version </dev/null >/dev/null \
             || { echo "smoke test: $cli --version failed" >&2; exit 1; }; \
     done

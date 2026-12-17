@@ -1,0 +1,104 @@
+# syntax=docker/dockerfile:1
+# Large tools that a cloud sandbox does not need, on top of the python devcontainer image: the
+# Playwright browser stack, Ansible (ansible-lint is in Dockerfile.python), Emacs, ffmpeg, yt-dlp
+# and the Azure, AWS and Oracle Cloud CLIs.
+# The cloud of Docker Sandboxes takes an image of at most 3 GiB compressed, so
+# `just sbx cloud-image` builds Dockerfile.agent on the python image and skips this layer. The cloud
+# template keeps the apt Chromium of Dockerfile.tooling, for chrome-devtools-mcp. devcontainer-agent
+# builds on this layer and has every tool. See docs/sandboxes/cloud.md.
+ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python:latest
+FROM ${BASE_IMAGE}
+
+# Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.
+ARG USERNAME=agent
+
+# Numeric uid/gid for the cache mounts below: must match the non-root user.
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+# ----- Root: vendor installers -----
+USER root
+
+# Azure CLI via official Microsoft install script (apt repo set up internally).
+# https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-linux?pivots=apt
+# Config file: ~/.azure/config — must be configured (e.g. `az login`) before usage is enabled.
+RUN curl -fsSL 'https://azurecliprod.blob.core.windows.net/$root/deb_install.sh' | bash
+
+# AWS CLI v2 from the official AWS bundle (no apt package — vendor-recommended path).
+# https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html
+# Config files: ~/.aws/config and ~/.aws/credentials — must be configured (e.g. `aws configure`) before usage is enabled.
+RUN ARCH=$(uname -m) && \
+    curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip && \
+    unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/awscliv2.zip /tmp/aws
+
+# Playwright: system deps + Chromium (root). PLAYWRIGHT_BROWSERS_PATH + chown so $USERNAME can run browsers.
+# Single `uv run` so the ephemeral playwright env is resolved once (not per subcommand), with a
+# build cache mount for uv so the driver/node download is reused across builds and kept out of the
+# image layer. chown stays in the same RUN so the browser tree is written with final ownership and
+# never duplicated into a second layer. `--no-shell` skips the chromium-headless-shell build, halving
+# the browser download; drop it if headed Chromium is needed at runtime.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# shortcut: held at 1.65.2 because 1.65.3 bundles Node v26.14.0, whose arm64 build dies with
+# SIGILL under the CI's QEMU 10.2.3; bump when a newer playwright or QEMU builds arm64 again.
+ARG PLAYWRIGHT_VERSION=1.65.2
+RUN --mount=type=cache,target=/root/.cache/uv \
+  mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" && \
+  uv run --with "playwright==$PLAYWRIGHT_VERSION" sh -c 'playwright install-deps && playwright install --no-shell chromium' && \
+  chown -R "$USERNAME:$USERNAME" "$PLAYWRIGHT_BROWSERS_PATH"
+
+# ----- User: tools of mise (versions in mise.toml) -----
+USER $USERNAME
+
+# Microsoft Playwright agent CLI + skills bundle, via mise's npm backend (version in mise.toml).
+# Distinct from the `playwright` browser package installed above: this is the agent-facing CLI
+# from microsoft/playwright-cli.
+RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install npm:@playwright/cli
+
+# CloakBrowser: stealth Chromium drop-in replacement for Playwright (CloakHQ/CloakBrowser).
+# Installed as a uv tool from PyPI with the [geoip] extra (geoip2 + socksio for proxy-IP
+# timezone/locale auto-detection). Entry points land in UV_TOOL_BIN_DIR. Library use at
+# runtime: `uv run --with 'cloakbrowser[geoip]' python ...`. Stealth Chromium binary
+# (~200MB) is fetched on first use into the per-user cloakbrowser cache, not here.
+# RUN uv tool install "cloakbrowser[geoip]"
+
+# Emacs for agents to test Emacs Lisp code headlessly, e.g. `emacs --batch -l ert -l foo-test.el
+# -f ert-run-tests-batch-and-exit`. The conda backend installs the prebuilt conda-forge package
+# with all its libraries and a GCC toolchain for native compilation, so nothing compiles here.
+# Its own step because it is about 1.2 GB: a version bump of the tools below does not fetch it
+# again. Why conda and not apt or a source build: see mise.toml.
+# mise.toml pins only Emacs: the 113 conda dependencies resolve again on each build, so the check
+# fails the build if a new resolution breaks native compilation, tree-sitter or TLS.
+RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install conda:emacs && \
+    emacs --batch --eval '(unless (and (native-comp-available-p) (treesit-available-p) (gnutls-available-p)) (kill-emacs 1))'
+
+# ffmpeg and yt-dlp for the watch@claude-video plugin, Ansible, and the Oracle Cloud CLI.
+# The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install conda:ffmpeg yt-dlp pypi:ansible-core pypi:oci-cli
+
+# ACP adapters: run Codex, Claude Code and pi as Agent Client Protocol agents, for agent-shell in
+# Emacs on the Mac, which starts them with `docker exec`. Nothing does that in a cloud sandbox, so
+# they are here and not in Dockerfile.node. If agent-shell reaches a cloud sandbox later (through
+# `sbx exec`), move them back. ARG pins: see the npm-based AI CLIs in Dockerfile.node.
+# https://github.com/agentclientprotocol/codex-acp
+# https://github.com/agentclientprotocol/claude-agent-acp
+# https://www.npmjs.com/package/pi-acp
+ARG CODEX_ACP_VERSION=2.16.0
+ARG CLAUDE_AGENT_ACP_VERSION=0.118.0
+ARG PI_ACP_VERSION=0.0.36
+RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    pnpm add -g "@agentclientprotocol/codex-acp@${CODEX_ACP_VERSION}" \
+        "@agentclientprotocol/claude-agent-acp@${CLAUDE_AGENT_ACP_VERSION}" \
+        "pi-acp@${PI_ACP_VERSION}"
+
+# Run each adapter once, as the smoke test of Dockerfile.node does for the other CLIs.
+RUN --mount=type=tmpfs,target=/tmp/smoke-home \
+    export HOME=/tmp/smoke-home; \
+    for cli in codex-acp claude-agent-acp pi-acp; do \
+        timeout 60 "$cli" --version </dev/null >/dev/null \
+            || { echo "smoke test: $cli --version failed" >&2; exit 1; }; \
+    done

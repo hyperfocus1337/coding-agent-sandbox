@@ -2,7 +2,7 @@
 # Variables (shared across sections)
 # ──────────────────────────────────────────────────────────────────────────────
 
-# Five-layer image chain: base -> node -> tooling -> python -> agent.
+# Six-layer image chain: base -> node -> tooling -> python -> extras -> agent.
 # Each is published independently in CI. Used by both Registry (pull) and Image builds.
 IMAGE_BASE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-base"
 # Adds Node + all npm-global packages (JS dev tools + npm-based AI CLIs) on top of base.
@@ -11,7 +11,9 @@ IMAGE_NODE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-node"
 IMAGE_TOOLING := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-tooling"
 # Adds Python + uv and the Playwright browser stack (Chromium + system deps) on top of tooling.
 IMAGE_PYTHON := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python"
-# Adds script-based AI agent installers + agent config (Claude Code, Tessl, apm) on top of python. The sbx template of Dockerfile.sbx builds on this image.
+# Adds the large tools that the cloud template skips (Emacs, ffmpeg, Azure/AWS/Oracle CLIs) on top of python.
+IMAGE_EXTRAS := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-extras"
+# Adds script-based AI agent installers + agent config (Claude Code, Tessl, apm) on top of extras. The sbx template of Dockerfile.sbx builds on this image.
 IMAGE_AGENT := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent"
 
 # The sandbox of Docker Sandboxes that runs the agents. The recipes are in sbx/mod.just. See
@@ -120,9 +122,9 @@ rename-project OLD NEW:
 TZ := env("TZ", "Europe/Amsterdam")
 VERSION := "local"
 
-# Build all five images (base -> node -> tooling -> python -> agent).
+# Build all six images (base -> node -> tooling -> python -> extras -> agent).
 [group('build')]
-build: build-base build-node build-tooling build-python build-agent
+build: build-base build-node build-tooling build-python build-extras build-agent
 
 # --- One layer at a time, in chain order ---
 
@@ -169,11 +171,21 @@ build-python:
         --file Dockerfile.python \
         .
 
-# Agent layer on top of {{ IMAGE_PYTHON }}:latest (top of chain; the sbx template builds on it).
+# Extras layer on top of {{ IMAGE_PYTHON }}:latest (large tools that the cloud template skips).
+[group('build')]
+build-extras:
+    docker build \
+        --build-arg BASE_IMAGE="{{ IMAGE_PYTHON }}:latest" \
+        --tag "{{ IMAGE_EXTRAS }}:{{ VERSION }}" \
+        --tag "{{ IMAGE_EXTRAS }}:latest" \
+        --file Dockerfile.extras \
+        .
+
+# Agent layer on top of {{ IMAGE_EXTRAS }}:latest (top of chain; the sbx template builds on it).
 [group('build')]
 build-agent:
     docker build \
-        --build-arg BASE_IMAGE="{{ IMAGE_PYTHON }}:latest" \
+        --build-arg BASE_IMAGE="{{ IMAGE_EXTRAS }}:latest" \
         --tag "{{ IMAGE_AGENT }}:{{ VERSION }}" \
         --tag "{{ IMAGE_AGENT }}:latest" \
         --file Dockerfile.agent \

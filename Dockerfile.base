@@ -167,7 +167,11 @@ COPY --chown=$USERNAME:$USERNAME mise.toml /usr/local/share/mise/config.toml
 # now live in Dockerfile.node (the next layer); the NPM_CONFIG_PREFIX + PATH env above is
 # declared here so it is already in place when that layer installs node.
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
-RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install yq starship
+# The cache mount keeps the download caches of mise, uv and pnpm in ~/.cache out of the layers: they
+# were 3.5 GB of the agent image. Each later step that installs as $USERNAME mounts it too.
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install yq starship
 
 # Copy user configurations. Fish and nvim config go to system paths, not ~/.config:
 # ~/.config is a named volume (docker-compose.yml), which seeds from the image only

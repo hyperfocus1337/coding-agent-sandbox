@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-# Adds Python + uv and the Playwright browser stack on top of the tooling devcontainer image.
+# Adds Python + uv and the Python CLIs on top of the tooling devcontainer image. The Playwright
+# browser stack is in Dockerfile.extras.
 # Override BASE_IMAGE via `--build-arg` (Justfile/CI pin the tooling devcontainer).
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-tooling:latest
 FROM ${BASE_IMAGE}
@@ -16,7 +17,9 @@ ARG USER_GID=1000
 # Versions come from the mise.toml baked into the base image. mise's standalone
 # Python build bundles pip and venv, so no apt python3 is needed.
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
-RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install python uv
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install python uv
 
 # Land `uv tool install` calls in ~/.local/bin (writable by $USERNAME, already on PATH
 # from the base image). Without this, uv's default can vary by version.
@@ -29,41 +32,12 @@ ENV UV_LINK_MODE=copy
 # Python CLIs from PyPI via mise's pypi backend, which installs each one with uv into its own
 # environment. Versions, extras and the reason for each tool are in the mise.toml baked into
 # the base image. markitdown pins its own Python, which mise fetches from GitHub: hence the token.
-RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN mise install pypi:ansible-core pypi:ansible-lint pypi:ast-grep-cli pypi:freehand-ai pypi:hf pypi:markitdown pypi:markitdown-mcp pypi:oci-cli pypi:pyrefly pypi:pyright pypi:pytest pypi:python-gitlab pypi:ruff
+# ansible-lint is here and not in Dockerfile.extras: the lint-code hook of coding-agent-config
+# runs it, also in the cloud template, which skips extras.
+RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
+    --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install pypi:ansible-lint pypi:ast-grep-cli pypi:freehand-ai pypi:hf pypi:markitdown pypi:markitdown-mcp pypi:pyrefly pypi:pyright pypi:pytest pypi:python-gitlab pypi:ruff
 
 # semgrep: static analysis / SAST. A uv tool and not a pypi: tool of mise: see mise.toml.
-RUN uv tool install semgrep
-
-# ===== Playwright (merged from the former Dockerfile.playwright layer) =====
-
-# Python image ends as non-root; Playwright install-deps uses sudo when not root, which fails in `docker build`.
-USER root
-
-# Playwright: system deps + Chromium (root). PLAYWRIGHT_BROWSERS_PATH + chown so $USERNAME can run browsers.
-# Single `uv run` so the ephemeral playwright env is resolved once (not per subcommand), with a
-# build cache mount for uv so the driver/node download is reused across builds and kept out of the
-# image layer. chown stays in the same RUN so the browser tree is written with final ownership and
-# never duplicated into a second layer. `--no-shell` skips the chromium-headless-shell build, halving
-# the browser download; drop it if headed Chromium is needed at runtime.
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-# shortcut: held at 1.65.2 because 1.65.3 bundles Node v26.14.0, whose arm64 build dies with
-# SIGILL under the CI's QEMU 10.2.3; bump when a newer playwright or QEMU builds arm64 again.
-ARG PLAYWRIGHT_VERSION=1.65.2
-RUN --mount=type=cache,target=/root/.cache/uv \
-  mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" && \
-  uv run --with "playwright==$PLAYWRIGHT_VERSION" sh -c 'playwright install-deps && playwright install --no-shell chromium' && \
-  chown -R "$USERNAME:$USERNAME" "$PLAYWRIGHT_BROWSERS_PATH"
-
-USER ${USERNAME}
-
-# Microsoft Playwright agent CLI + skills bundle, via mise's npm backend (version in mise.toml).
-# Distinct from the `playwright` browser package installed above: this is the agent-facing CLI
-# from microsoft/playwright-cli.
-RUN mise install npm:@playwright/cli
-
-# CloakBrowser: stealth Chromium drop-in replacement for Playwright (CloakHQ/CloakBrowser).
-# Installed as a uv tool from PyPI with the [geoip] extra (geoip2 + socksio for proxy-IP
-# timezone/locale auto-detection). Entry points land in UV_TOOL_BIN_DIR. Library use at
-# runtime: `uv run --with 'cloakbrowser[geoip]' python ...`. Stealth Chromium binary
-# (~200MB) is fetched on first use into the per-user cloakbrowser cache, not here.
-# RUN uv tool install "cloakbrowser[geoip]"
+RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    uv tool install semgrep

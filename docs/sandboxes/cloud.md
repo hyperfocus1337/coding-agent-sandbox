@@ -2,7 +2,7 @@
 
 `sbx --cloud` runs a sandbox on the infrastructure of Docker. A cloud sandbox has no folder of the Mac: not the folders of [Folders](folders.md#folders), and not the shared folders of [Agent state](folders.md#agent-state). So it starts with the tools of its image, no repository and no agent login, and the SSH agent of the Mac does not reach it. Local and cloud sandboxes are separate lists: `sbx ls` does not show a cloud sandbox.
 
-On 2026-12-14, with `sbx` 0.56.0, `cloud-push`, `cloud-fetch`, `cloud-ttl` and `cloud-rm` ran against a cloud sandbox with the stock `shell` agent. `cloud-image` pushed the template image on the same day, but `cloud-create` failed on the size limit of the cloud, see [Size limit of the image](#size-limit-of-the-image). A cloud sandbox with the tools of this repository needs a smaller image, which does not exist yet.
+On 2026-12-14, with `sbx` 0.56.0, `cloud-push`, `cloud-fetch`, `cloud-ttl` and `cloud-rm` ran against a cloud sandbox with the stock `shell` agent. `cloud-image` pushed the template image on the same day, but `cloud-create` failed on the size limit of the cloud, see [Size limit of the image](#size-limit-of-the-image). Since 2026-12-16, `cloud-image` builds a smaller cloud template, without the large tools of the extras layer: 2.81 GiB on 2026-12-17. See [Size limit of the image](#size-limit-of-the-image). A cloud sandbox from that template is not checked yet.
 
 `to-local` and `to-cloud` ran on the same day with a stock `shell` sandbox: the move to the Mac took 106 seconds, and the move back, with a repository, about 3.5 minutes. `to-cloud` is not checked with the sandbox of this repository, which has the kit and the folders of the mount list. The logins of the secret store are not checked.
 
@@ -16,7 +16,7 @@ sbx --cloud secret set openai --oauth
 just sbx cloud-image
 ```
 
-Without `--oauth`, `sbx` asks for an API key. `just sbx cloud-image` pushes the local template image to the registry name in `SBX_CLOUD_IMAGE` (`.env`), such as `docker.io/acme/coding-agent-sandbox:latest`. `cloud-create` starts each sandbox from that image with `sbx --cloud create --image-ref`, with 4 CPUs and 8 GiB of memory. The cloud pulls a private repository of Docker Hub with the Docker account of `sbx login`, so it needs no secret for the registry.
+Without `--oauth`, `sbx` asks for an API key. `just sbx cloud-image` builds the cloud template and pushes it to the registry name in `SBX_CLOUD_IMAGE` (`.env`), such as `docker.io/acme/coding-agent-sandbox:latest`. The cloud template is `Dockerfile.agent` and `Dockerfile.sbx` on the `devcontainer-python` image, without the extras layer. `cloud-create` starts each sandbox from that image with `sbx --cloud create --image-ref`, with 4 CPUs and 8 GiB of memory. The cloud pulls a private repository of Docker Hub with the Docker account of `sbx login`, so it needs no secret for the registry.
 
 Create the repository as private before the first push. A push to a repository that does not exist creates it with the default visibility of the account, which can be public.
 
@@ -33,9 +33,37 @@ The cloud takes an image of at most 3.00 GiB compressed, and the template image 
 | `devcontainer-agent`   | 5.52 GiB        |
 | The `sbx` template     | 5.58 GiB        |
 
+On 2026-12-16 two changes made the images smaller:
+
+- Each step that installs as `agent` mounts a build cache on `~/.cache`. Before, the download caches of mise, uv and pnpm were 3.5 GB of the image. This made the full agent image 1.03 GiB smaller, and it has the same tools.
+- [`Dockerfile.extras`](../../Dockerfile.extras) holds the large tools that a cloud sandbox does not need: the Playwright browser stack, Ansible (without ansible-lint, which the lint-code hook of coding-agent-config needs), Emacs, ffmpeg, yt-dlp and the Azure, AWS and Oracle Cloud CLIs. `devcontainer-agent` builds on it. The cloud template skips it and keeps the apt Chromium of the tooling layer for `chrome-devtools-mcp` and the Mermaid CLI.
+
+The table gives the compressed sizes of the arm64 build of that day. They are the sums of the compressed layers after a `docker push` to a registry on the Mac:
+
+| Image                                        | Compressed size |
+| -------------------------------------------- | --------------- |
+| `devcontainer-python`                        | 2.80 GiB        |
+| `devcontainer-agent`, with the extras layer  | 4.29 GiB        |
+| The cloud template, without the extras layer | 2.82 GiB        |
+
 An image below the limit works: on the same day `--image-ref` created a sandbox from the public image `docker.io/docker/sandbox-templates:shell` in 12 seconds, and from a copy of that image in a private Docker Hub repository in 23 seconds.
 
+On 2026-12-17 a rebuild with no change to the repository made the cloud template 3.13 GiB. The `pnpm add -g` packages had no version pin: `codex-acp` grew from below 32 MiB to 165 MiB, and `opencode-ai` from 77 MiB to 155 MiB. These changes brought the template back to 2.81 GiB, with `ansible-lint` in it:
+
+- Each `pnpm add -g` package has an `ARG` pin, so the size changes only with a bump.
+- The ACP adapters (`codex-acp`, `claude-agent-acp`, `pi-acp`) moved to `Dockerfile.extras`. agent-shell on the Mac starts them with `docker exec`, and nothing does that in a cloud sandbox.
+- `just sbx cloud-image` pushes the template as the `size-check` tag first and adds up its compressed layers. Above 2.9 GiB it stops, and the tag of `SBX_CLOUD_IMAGE` stays as it was.
+
 `sbx --cloud template load` is the other way to the cloud: it uploads a tar of the image from the Mac. It failed for the template image on 2026-12-14. The registry push stopped with a 401 after 5 minutes, and the stream that `sbx` changed to ended after 1 hour 34 minutes and about 5 GB with `cloud service request failed: unknown`.
+
+### Kits and the size limit
+
+On 2026-12-16, with `sbx` 0.56.0, a test checked if kits get around the limit: two mixins of 1.66 GiB of random data each, which are below the limit one at a time and above it together. The test did not get to the size check of the cloud, but it showed how a cloud sandbox gets its kits:
+
+- `sbx --cloud create shell --kit <folder> --kit <folder>` builds each kit on the Mac, then puts the two kits and the `shell` kit into one image (`3 kits — assembling into one image`) and uploads it as one cloud template. So the cloud gets the sum of the kits, as with `cloud-image`. A split of the image into kits makes a smaller image only when a sandbox uses fewer kits.
+- The build of a kit needs a Buildx builder with the `docker-container` driver. With the `docker` driver of OrbStack, the build stops with `OCI exporter is not supported for the docker driver`. `BUILDX_BUILDER=<builder>` selects the builder for one command.
+- The upload failed two times, after 68.6 and 44.5 minutes, at about 0.8 MB/s. The chunked push stopped at 256 MiB of the first blob of 1.66 GiB, the token request got `401 Unauthorized`, and the stream that `sbx` changed to ended with `upload kit image: cloud service request failed: bad gateway`. This is the failure of `template load`.
+- `docker buildx build <folder> -f <folder>/<kit>.yaml -t <ref> --push` publishes a kit. The push of the two kits to Docker Hub took 32 minutes. `sbx` names a kit after its repository, so two kits from one repository stop the create with `duplicate kit name`. The descriptor has no field for the name.
 
 ## Create or move
 
