@@ -2,25 +2,25 @@
 
 The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/sbx/`, and `just sbx` lists them. The fish function [`cbx`](../guides/cbx.md) is a front end to them, with the command forms of `cas`: it picks a project by its name, and it asks before it stops agent sessions.
 
-| Recipe                                                           | Does                                                                                                            |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `just sbx run <agent> [folder] [arguments]`                      | Starts an agent in the sandbox, in a folder that the sandbox mounts.                                            |
-| `just sbx create`                                                | Creates the sandbox, when it does not exist. `run` and `seed` do this.                                          |
-| `just sbx seed`                                                  | Fills the shared folders of the kit from the devcontainer and from `config/`.                                   |
-| `just sbx keys`                                                  | Loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac. `run` does this.                                |
-| `just sbx ssh-dir`                                               | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.                                              |
-| `just sbx build`                                                 | Builds the template and loads it into `sbx`.                                                                    |
-| `just sbx start`, `stop`, `rm`, `status`                         | Start, stop or remove the sandbox, or print its state. `stop` and `rm` do not ask.                              |
-| `just sbx projects [view]`                                       | List the projects, or the mounts with their state (`--table`, `--group`).                                       |
-| `just sbx resolve-project <name>`, `mount-path <name>`           | Print the folder of a project, or its path below `/workspaces` of the devcontainer.                             |
-| `just sbx transcript <pattern>`                                  | Copy a session transcript to `/tmp/copied-sessions` on the other side, the Mac or the sandbox.                  |
-| `just sbx sessions <command>`, `agents`                          | List the Claude sessions with the command that resumes each, or all agent sessions.                             |
-| `just sbx top [view]`                                            | Watch the agents, the sessions (`--sessions`), htop (`--htop`), the processes (`--ps`) or `vmstat` (`--stats`). |
-| `just sbx backup`, `backups`, `restore <folder>`, `backup-check` | Back up or restore the shared folders of the kit. See [Backup](folders.md#backup).                              |
-| `just sbx update-agents`, `bump`, `update`, `install-extensions` | Update the agents or the `mise.toml` pins, or install the extensions. See [Updates](#updates).                  |
-| `just sbx access-overview`                                       | Writes the access of glab, gh, aws, az, oci and SSH in the sandbox to `docs/host/access-overview-sbx.md`.       |
-| `just sbx disk-usage`, `prune`                                   | Show the disk use of `sbx`, of the sandbox and of its Docker, or clean that Docker.                             |
-| `just sbx cloud-create`, `to-cloud`, `to-local`, `cloud-fetch`   | Create a cloud sandbox, move the sandbox there, or fetch its work. See [Cloud sandboxes](cloud.md).             |
+| Recipe                                                               | Does                                                                                                            |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `just sbx run <agent> [folder] [arguments]`                          | Starts an agent in the sandbox, in a folder that the sandbox mounts.                                            |
+| `just sbx create`                                                    | Creates the sandbox, when it does not exist. `run` and `seed` do this.                                          |
+| `just sbx seed`                                                      | Fills the shared folders of the kit from the devcontainer and from `config/`.                                   |
+| `just sbx keys`                                                      | Loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac. `run` does this.                                |
+| `just sbx ssh-dir`                                                   | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.                                              |
+| `just sbx build`                                                     | Builds the template and loads it into `sbx`.                                                                    |
+| `just sbx start`, `stop`, `rm`, `status`                             | Start, stop or remove the sandbox, or print its state. `stop` and `rm` do not ask.                              |
+| `just sbx projects [view]`                                           | List the projects, or the mounts with their state (`--table`, `--group`).                                       |
+| `just sbx resolve-project <name>`, `mount-path <name>`               | Print the folder of a project, or its path below `/workspaces` of the devcontainer.                             |
+| `just sbx transcript <pattern>`                                      | Copy a session transcript to `/tmp/copied-sessions` on the other side, the Mac or the sandbox.                  |
+| `just sbx sessions <command>`, `agents`                              | List the Claude sessions with the command that resumes each, or all agent sessions.                             |
+| `just sbx top [view]`                                                | Watch the agents, the sessions (`--sessions`), htop (`--htop`), the processes (`--ps`) or `vmstat` (`--stats`). |
+| `just sbx backup`, `backups`, `restore <folder>`, `backup-check`     | Back up or restore the shared folders of the kit. See [Backup](folders.md#backup).                              |
+| `just sbx update-agents`, `bump`, `update`, `install-extensions`     | Update the agents or the `mise.toml` pins, or install the extensions. See [Updates](#updates).                  |
+| `just sbx access-overview`                                           | Writes the access of glab, gh, aws, az, oci and SSH in the sandbox to `docs/host/access-overview-sbx.md`.       |
+| `just sbx disk-usage`, `prune`                                       | Show the disk use of `sbx`, of the sandbox and of its Docker, or clean that Docker.                             |
+| `just sbx cloud create`, `cloud move`, `cloud return`, `cloud fetch` | Create a cloud sandbox, move the sandbox there, or fetch its work. See [Cloud sandboxes](cloud.md).             |
 
 A view of `just sbx top` ends in the sandbox when its terminal closes. `sbx exec` leaves a program running after a hangup, so [`scripts/sbx/top.sh`](../../scripts/sbx/top.sh) marks the program of each view and stops it then.
 

@@ -36,7 +36,7 @@
 # a private repository of Docker Hub with the Docker account of `sbx login`. The sandbox gets 4
 # CPUs and 8 GiB of memory, the shape `medium` of `sbx --cloud create --help`.
 #
-# Run via: just sbx cloud-create, to-cloud, cloud-push or cloud-fetch
+# Run via: just sbx cloud create, cloud move, cloud push or cloud fetch
 set -euo pipefail
 
 PROG="$(basename "$0" .sh)"

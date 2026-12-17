@@ -36,7 +36,7 @@ CLOUD_IMAGE = "docker.io/acme/example:latest"
 # STUB_AGENT_EMPTY is set. With STUB_HOLD, an `sbx exec -it` runs until a signal stops it. docker
 # answers the `ls` of restic with a snapshot that holds the folders in STUB_STORED. With
 # STUB_CLOUD_CP, `sbx --cloud cp` keeps the file that goes up there, and gives it back on the way
-# down.
+# down. docker answers `buildx imagetools inspect` with STUB_MANIFEST, or with a manifest of 1 KB.
 STUB = """#!/usr/bin/env python3
 import json, os, shutil, sys, time
 name, args = os.path.basename(sys.argv[0]), sys.argv[1:]
@@ -70,6 +70,8 @@ if name == "sbx" and args[:2] == ["--cloud", "cp"] and "STUB_CLOUD_CP" in os.env
         shutil.copy(args[2], os.environ["STUB_CLOUD_CP"])
     else:
         shutil.copy(os.environ["STUB_CLOUD_CP"], args[3])
+if name == "docker" and args[:3] == ["buildx", "imagetools", "inspect"]:
+    print(os.environ.get("STUB_MANIFEST", '{"layers": [{"size": 1000}]}'))
 if name == "ssh-add" and args == ["-l"] and os.environ.get("STUB_AGENT_EMPTY"):
     sys.exit(1)
 """
@@ -651,7 +653,7 @@ class SbxRecipeTests(unittest.TestCase):
         kept = self.home / "kept.bundle"
 
         result = self.just(
-            *("cloud-create", "task", "example"),
+            *("cloud", "create", "task", "example"),
             SBX_CLOUD_IMAGE=CLOUD_IMAGE,
             SBX_CLOUD_TTL="2h",
             STUB_CLOUD_CP=str(kept),
@@ -689,7 +691,7 @@ class SbxRecipeTests(unittest.TestCase):
         self,
     ):
         result = self.just(
-            "cloud-create", "task", "example", SBX_CLOUD_IMAGE=CLOUD_IMAGE
+            "cloud", "create", "task", "example", SBX_CLOUD_IMAGE=CLOUD_IMAGE
         )
 
         self.assertEqual(result.returncode, 1)
@@ -699,28 +701,58 @@ class SbxRecipeTests(unittest.TestCase):
     def test_cloud_create_refuses_without_an_image_before_the_create(self):
         self.commit()
 
-        result = self.just("cloud-create", "task", "example")
+        result = self.just("cloud", "create", "task", "example")
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Set SBX_CLOUD_IMAGE in .env.", result.stderr)
         self.assertEqual(self.calls("sbx"), [])
 
-    def test_cloud_image_pushes_the_template_under_the_name_for_the_cloud(self):
-        self.assertEqual(self.just("cloud-image").returncode, 1)
+    def test_cloud_image_pushes_the_template_after_the_size_check(self):
+        self.assertEqual(self.just("cloud", "image").returncode, 1)
         self.assertEqual(self.calls("docker"), [])
 
-        result = self.just("cloud-image", SBX_CLOUD_IMAGE=CLOUD_IMAGE)
+        result = self.just("cloud", "image", SBX_CLOUD_IMAGE=CLOUD_IMAGE)
 
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("The template is 0.00 GiB compressed.", result.stdout)
+        agent, sbx, *rest = self.calls("docker")
         self.assertEqual(
-            self.calls("docker"),
-            [["tag", IMAGE, CLOUD_IMAGE], ["push", CLOUD_IMAGE]],
+            agent[-3:], ["--file", f"{self.root}/Dockerfile.agent", str(self.root)]
         )
+        self.assertEqual(sbx[:3], ["build", "--build-arg", f"BASE_IMAGE={agent[4]}"])
+        self.assertEqual(sbx[4], CLOUD_IMAGE)
+        check = "docker.io/acme/example:size-check"
+        self.assertEqual(
+            rest,
+            [
+                ["tag", CLOUD_IMAGE, check],
+                ["push", check],
+                ["buildx", "imagetools", "inspect", "--raw", check],
+                ["image", "rm", check],
+                ["push", CLOUD_IMAGE],
+            ],
+        )
+
+    def test_cloud_image_stops_above_the_size_limit_before_the_push(self):
+        layers = [{"size": 2 * 1024**3}, {"size": 1024**3}]
+
+        result = self.just(
+            "cloud",
+            "image",
+            SBX_CLOUD_IMAGE=CLOUD_IMAGE,
+            STUB_MANIFEST=json.dumps({"layers": layers}),
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            "The template is 3.00 GiB compressed, above 2.9 GiB", result.stderr
+        )
+        self.assertNotIn(["push", CLOUD_IMAGE], self.calls("docker"))
 
     def test_to_cloud_refuses_a_repository_without_a_commit_before_the_move(self):
         self.git("init", "--quiet")
 
-        result = self.just("to-cloud", "example")
+        result = self.just("cloud", "move", "example")
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("has no commit to take to the cloud.", result.stderr)
@@ -729,7 +761,7 @@ class SbxRecipeTests(unittest.TestCase):
     def test_to_cloud_moves_the_sandbox_under_its_name_then_takes_the_repository(self):
         self.commit()
 
-        result = self.just("to-cloud", "example", SBX_NAME="work")
+        result = self.just("cloud", "move", "example", SBX_NAME="work")
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
@@ -741,10 +773,10 @@ class SbxRecipeTests(unittest.TestCase):
     def test_cloud_fetch_brings_the_branches_and_head_back_as_remote_refs(self):
         head = self.commit()
         kept = self.home / "kept.bundle"
-        self.just("cloud-push", "task", "example", STUB_CLOUD_CP=str(kept))
+        self.just("cloud", "push", "task", "example", STUB_CLOUD_CP=str(kept))
         self.log.unlink()
 
-        result = self.just("cloud-fetch", "task", "example", STUB_CLOUD_CP=str(kept))
+        result = self.just("cloud", "fetch", "task", "example", STUB_CLOUD_CP=str(kept))
 
         self.assertEqual(result.returncode, 0, result.stderr)
         folder = "/home/agent/workspace/example"
