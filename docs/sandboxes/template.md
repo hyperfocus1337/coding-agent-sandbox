@@ -37,12 +37,12 @@ sbx template rm <image>
 
 ## The template of GHCR
 
-The last job of the workflow `Build sandbox images`, `build-sbx`, builds `Dockerfile.sbx` on the agent image of the same run and pushes it as `ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-sbx`. Its `:latest` tag moves only after all seven jobs passed, so a failed run leaves the last good template in place.
+The last job of the workflow `Build sandbox images`, `build-sbx`, builds `Dockerfile.sbx` on the agent image of the same run and pushes it as `ghcr.io/hyperfocus1337/coding-agent-sandbox/template`. Its `:latest` tag moves only after all seven jobs passed, so a failed run leaves the last good template in place.
 
 With `SBX_TEMPLATE` in `.env`, a new sandbox takes that template, and `just pull` and `just sbx build` are not necessary:
 
 ```bash
-SBX_TEMPLATE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-sbx:latest
+SBX_TEMPLATE=ghcr.io/hyperfocus1337/coding-agent-sandbox/template:latest
 ```
 
 At each create, `create.sh` reads the digest that the tag has at that moment, with the registry login of `docker`, and `sbx` pulls that digest when it does not have it. So `cbx --recreate` gets the newest template that CI pushed. A sandbox that exists does not change. `just sbx outdated` tells whether the registry has a newer template than the one of the sandbox:

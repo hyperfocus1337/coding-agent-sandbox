@@ -64,7 +64,7 @@ Recipes for work that `cbx` does not do:
 
 ## What's inside
 
-The image is a stack of six layers (`base` → `node` → `tooling` → `python` → `extras` → `agent`). The top `devcontainer-agent` image has the agent CLIs and the developer tooling that they use. [`Dockerfile.sbx`](Dockerfile.sbx) adds one layer to it for the template of the sandbox. The cloud template skips `extras`, see [Cloud sandboxes](docs/sandboxes/cloud.md#size-limit-of-the-image).
+The image is a stack of six layers (`base` → `node` → `tooling` → `python` → `extras` → `agent`). The top `agent` image has the agent CLIs and the developer tooling that they use. [`Dockerfile.sbx`](Dockerfile.sbx) adds one layer to it for the template of the sandbox. The cloud template skips `extras`, see [Cloud sandboxes](docs/sandboxes/cloud.md#size-limit-of-the-image).
 
 - [Image layers](docs/tooling/images.md): what each of the six Dockerfiles adds.
 - [apt packages](docs/tooling/apt-packages.md): the OS packages of the base and tooling layers.

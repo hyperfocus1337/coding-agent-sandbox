@@ -18,7 +18,7 @@ sbx --cloud secret set openai --oauth
 just sbx cloud image
 ```
 
-Without `--oauth`, `sbx` asks for an API key. `just sbx cloud image` builds the cloud template and pushes it to the registry name in `SBX_CLOUD_IMAGE` (`.env`), such as `docker.io/acme/coding-agent-sandbox:latest`. The cloud template is `Dockerfile.agent` and `Dockerfile.sbx` on the `devcontainer-python` image, without the extras layer. `cloud create` starts each sandbox from that image with `sbx --cloud create --image-ref`, with 4 CPUs and 8 GiB of memory. The cloud pulls a private repository of Docker Hub with the Docker account of `sbx login`, so it needs no secret for the registry.
+Without `--oauth`, `sbx` asks for an API key. `just sbx cloud image` builds the cloud template and pushes it to the registry name in `SBX_CLOUD_IMAGE` (`.env`), such as `docker.io/acme/coding-agent-sandbox:latest`. The cloud template is `Dockerfile.agent` and `Dockerfile.sbx` on the `python` image, without the extras layer. `cloud create` starts each sandbox from that image with `sbx --cloud create --image-ref`, with 4 CPUs and 8 GiB of memory. The cloud pulls a private repository of Docker Hub with the Docker account of `sbx login`, so it needs no secret for the registry.
 
 Create the repository as private before the first push. A push to a repository that does not exist creates it with the default visibility of the account, which can be public.
 
@@ -27,7 +27,7 @@ Create the repository as private before the first push. A push to a repository t
 The cloud takes an image of at most 3.00 GiB compressed. A larger image fails at `cloud create` with `image exceeds maximum allowed size`. These parts of the image chain keep the cloud template below the limit:
 
 - Each step that installs as `agent` mounts a build cache on `~/.cache`, so the download caches of mise, uv and pnpm, about 3.5 GB, are not in the image.
-- [`Dockerfile.extras`](../../Dockerfile.extras) holds the large tools that a cloud sandbox does not need: the Playwright browser stack, Ansible, Emacs, ffmpeg, yt-dlp, the Azure, AWS and Oracle Cloud CLIs, and the ACP adapters (`codex-acp`, `claude-agent-acp`, `pi-acp`). agent-shell on the Mac starts the adapters with `docker exec`, and nothing does that in a cloud sandbox. `devcontainer-agent` builds on the extras layer, and the cloud template skips it.
+- [`Dockerfile.extras`](../../Dockerfile.extras) holds the large tools that a cloud sandbox does not need: the Playwright browser stack, Ansible, Emacs, ffmpeg, yt-dlp, the Azure, AWS and Oracle Cloud CLIs, and the ACP adapters (`codex-acp`, `claude-agent-acp`, `pi-acp`). agent-shell on the Mac starts the adapters with `docker exec`, and nothing does that in a cloud sandbox. `agent` builds on the extras layer, and the cloud template skips it.
 - ansible-lint is in `Dockerfile.python` and not in the extras layer, because the lint-code hook of coding-agent-config runs it. The cloud template keeps the apt Chromium of the tooling layer for `chrome-devtools-mcp` and the Mermaid CLI.
 - Each `pnpm add -g` package has an `ARG` pin, so the size changes only with a version bump. A package without a pin takes its latest release at each build, which can add more than 100 MiB.
 - `just sbx cloud image` pushes the template as the `size-check` tag first and adds up its compressed layers. Above 2.9 GiB it stops, and the tag of `SBX_CLOUD_IMAGE` keeps the image that it has.
@@ -36,8 +36,8 @@ The table gives the compressed sizes of the arm64 build. They are the sums of th
 
 | Image                                        | Compressed size | Measured   |
 | -------------------------------------------- | --------------- | ---------- |
-| `devcontainer-python`                        | 2.80 GiB        | 2026-12-16 |
-| `devcontainer-agent`, with the extras layer  | 4.29 GiB        | 2026-12-16 |
+| `python`                                     | 2.80 GiB        | 2026-12-16 |
+| `agent`, with the extras layer               | 4.29 GiB        | 2026-12-16 |
 | The cloud template, without the extras layer | 2.81 GiB        | 2026-12-17 |
 
 An image below the limit works: on 2026-12-16 `--image-ref` created a sandbox from the public image `docker.io/docker/sandbox-templates:shell` in 12 seconds, and from a copy of that image in a private Docker Hub repository in 23 seconds.

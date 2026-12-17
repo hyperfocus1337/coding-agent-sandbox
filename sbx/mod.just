@@ -3,7 +3,7 @@
 
 # The agent image with the sudo rule of Dockerfile.sbx, as an sbx template. `build` makes this
 # one on the local agent image and loads it into sbx. Not published.
-LOCAL_IMAGE := "coding-agent-sandbox/devcontainer-sbx:local"
+LOCAL_IMAGE := "coding-agent-sandbox/template:local"
 
 # The template of a new sandbox. SBX_TEMPLATE (.env) names an image in a registry in its place,
 # such as the one that CI pushes to GHCR: sbx then pulls the newest one at each create, and
@@ -138,7 +138,7 @@ top VIEW="":
 
 # sbx template load reads a tar file. A named pipe streams the image into it, so no 17 GB tar
 # lands on disk. docker image save refuses a pipe as -o, but writes to one on stdout. The base
-# image is the default of Dockerfile.sbx: the local devcontainer-agent:latest.
+# image is the default of Dockerfile.sbx: the local agent:latest.
 
 # Build the sbx template from Dockerfile.sbx and load it into Docker Sandboxes.
 [group('setup')]

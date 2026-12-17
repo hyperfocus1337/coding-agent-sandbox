@@ -8,8 +8,8 @@
 CLOUD_IMAGE := env("SBX_CLOUD_IMAGE", "")
 
 # The image chain of the cloud template: the agent layer on python, without the extras layer.
-CLOUD_BASE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python:latest"
-CLOUD_AGENT := "coding-agent-sandbox/devcontainer-agent:cloud"
+CLOUD_BASE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/python:latest"
+CLOUD_AGENT := "coding-agent-sandbox/agent:cloud"
 
 # The chezmoi source of the agent config that `create` applies in the new sandbox. It must be
 # public. An empty SBX_CLOUD_CONFIG skips the step.

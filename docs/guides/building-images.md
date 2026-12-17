@@ -10,12 +10,12 @@ just build
 
 This runs **`build-base`** → **`build-node`** → **`build-tooling`** → **`build-python`** → **`build-extras`** → **`build-agent`**, producing six images tagged with `VERSION` (default `local`) and `latest`:
 
-- `ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-base:{VERSION,latest}`
-- `…/devcontainer-node:{VERSION,latest}`
-- `…/devcontainer-tooling:{VERSION,latest}`
-- `…/devcontainer-python:{VERSION,latest}`
-- `…/devcontainer-extras:{VERSION,latest}`
-- `…/devcontainer-agent:{VERSION,latest}`
+- `ghcr.io/hyperfocus1337/coding-agent-sandbox/base:{VERSION,latest}`
+- `…/node:{VERSION,latest}`
+- `…/tooling:{VERSION,latest}`
+- `…/python:{VERSION,latest}`
+- `…/extras:{VERSION,latest}`
+- `…/agent:{VERSION,latest}`
 
 ## Building a single layer
 
@@ -43,7 +43,7 @@ A piped `curl` does not get `--retry-all-errors`, because a new attempt after a 
 
 ## GitHub Actions builds
 
-In **GitHub Actions** (`.github/workflows/sandbox-images.yml`), seven independent jobs (`build-base`, `build-node`, `build-tooling`, `build-python`, `build-extras`, `build-agent`, `build-sbx`) each build and push their own image to GHCR with metadata-driven tags (branch, PR, semver, SHA, `latest` on the default branch). Each job is a separate runner: `devcontainer-base` is pushed and pullable the moment its job finishes, regardless of whether the downstream `node`/`tooling`/`python`/`extras`/`agent`/`sbx` jobs are still running or have failed. `build-sbx` builds `Dockerfile.sbx`, the template of Docker Sandboxes, see [template.md](../sandboxes/template.md#the-template-of-ghcr). Downstream jobs pin **`BASE_IMAGE`** to the upstream **digest** so child images match exactly. On **pull requests** images are not pushed, so the downstream jobs fall back to the parent's `:latest` tag on GHCR for Dockerfile validation.
+In **GitHub Actions** (`.github/workflows/sandbox-images.yml`), seven independent jobs (`build-base`, `build-node`, `build-tooling`, `build-python`, `build-extras`, `build-agent`, `build-sbx`) each build and push their own image to GHCR with metadata-driven tags (branch, PR, semver, SHA, `latest` on the default branch). Each job is a separate runner: `base` is pushed and pullable the moment its job finishes, regardless of whether the downstream `node`/`tooling`/`python`/`extras`/`agent`/`sbx` jobs are still running or have failed. `build-sbx` builds `Dockerfile.sbx`, the template of Docker Sandboxes, see [template.md](../sandboxes/template.md#the-template-of-ghcr). Downstream jobs pin **`BASE_IMAGE`** to the upstream **digest** so child images match exactly. On **pull requests** images are not pushed, so the downstream jobs fall back to the parent's `:latest` tag on GHCR for Dockerfile validation.
 
 Tool and language versions are not build-args: they are pinned in `mise.toml` and installed per layer with `mise install` (see [version-management.md](version-management.md)).
 
@@ -55,16 +55,16 @@ The images ship with **no** personal state, so they are safe to publish. Git ide
 
 The following variables can be overridden at invocation time (see the `Justfile` for the full list):
 
-| Variable        | Default                                                            | Description                                                                                           |
-| --------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `TZ`            | `Europe/Amsterdam` (or `$TZ` from the environment)                 | Timezone baked into the image                                                                         |
-| `IMAGE_BASE`    | `ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-base`    | Registry/repository path for the base image (`Dockerfile.base`)                                       |
-| `IMAGE_NODE`    | `ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-node`    | Registry/repository path for the Node child image (`Dockerfile.node`)                                 |
-| `IMAGE_TOOLING` | `ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-tooling` | Registry/repository path for the tooling child image (`Dockerfile.tooling`)                           |
-| `IMAGE_PYTHON`  | `ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python`  | Registry/repository path for the Python child image (`Dockerfile.python`)                             |
-| `IMAGE_EXTRAS`  | `ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-extras`  | Registry/repository path for the extras child image (`Dockerfile.extras`)                             |
-| `IMAGE_AGENT`   | `ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent`   | Registry/repository path for the agent top image (`Dockerfile.agent`)                                 |
-| `VERSION`       | `local`                                                            | Primary image tag for **all six** images (also written into `IMAGE_VERSION` for the base image stamp) |
+| Variable        | Default                                               | Description                                                                                           |
+| --------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `TZ`            | `Europe/Amsterdam` (or `$TZ` from the environment)    | Timezone baked into the image                                                                         |
+| `IMAGE_BASE`    | `ghcr.io/hyperfocus1337/coding-agent-sandbox/base`    | Registry/repository path for the base image (`Dockerfile.base`)                                       |
+| `IMAGE_NODE`    | `ghcr.io/hyperfocus1337/coding-agent-sandbox/node`    | Registry/repository path for the Node child image (`Dockerfile.node`)                                 |
+| `IMAGE_TOOLING` | `ghcr.io/hyperfocus1337/coding-agent-sandbox/tooling` | Registry/repository path for the tooling child image (`Dockerfile.tooling`)                           |
+| `IMAGE_PYTHON`  | `ghcr.io/hyperfocus1337/coding-agent-sandbox/python`  | Registry/repository path for the Python child image (`Dockerfile.python`)                             |
+| `IMAGE_EXTRAS`  | `ghcr.io/hyperfocus1337/coding-agent-sandbox/extras`  | Registry/repository path for the extras child image (`Dockerfile.extras`)                             |
+| `IMAGE_AGENT`   | `ghcr.io/hyperfocus1337/coding-agent-sandbox/agent`   | Registry/repository path for the agent top image (`Dockerfile.agent`)                                 |
+| `VERSION`       | `local`                                               | Primary image tag for **all six** images (also written into `IMAGE_VERSION` for the base image stamp) |
 
 Example, override the timezone:
 

@@ -4,7 +4,7 @@
 # betterleaks, dcg, rclone, chezmoi, git (built from the official source tarball, newer than
 # trixie apt). Node packages live in Dockerfile.node; AI agent installers in Dockerfile.agent; the
 # large tools that the cloud template skips (Azure/AWS CLIs, Emacs, ffmpeg) in Dockerfile.extras.
-ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-node:latest
+ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/node:latest
 FROM ${BASE_IMAGE}
 
 # Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.

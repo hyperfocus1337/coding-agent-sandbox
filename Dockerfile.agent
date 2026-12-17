@@ -6,7 +6,7 @@
 # npm packages live here, so an agent-CLI bump that only touches this layer does not
 # rebuild the layers below.
 
-ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-extras:latest
+ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/extras:latest
 FROM ${BASE_IMAGE}
 
 # Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.

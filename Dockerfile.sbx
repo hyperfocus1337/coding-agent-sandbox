@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1
-# Experiment, next to the devcontainer: run the devcontainer-agent image as a Docker Sandboxes
+# Experiment, next to the devcontainer: run the agent image as a Docker Sandboxes
 # (sbx) template. The compose setup does not use this image. `just sbx build` makes it on the local
-# agent image, and CI pushes it to GHCR as devcontainer-sbx. See docs/sandboxes/template.md.
+# agent image, and CI pushes it to GHCR as the image `template`. See docs/sandboxes/template.md.
 #
 # sbx expects a user named agent with UID 1000, passwordless sudo, the proxy variables kept across
 # sudo, and a real /home/agent directory: sbx refuses to start when /home/agent is a symlink. The
 # layers below create that user and that home, so this file adds the sudo rule and Docker Engine.
 
-ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent:latest
+ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/agent:latest
 FROM ${BASE_IMAGE}
 
 USER root

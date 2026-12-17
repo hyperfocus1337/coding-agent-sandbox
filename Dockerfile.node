@@ -3,7 +3,7 @@
 # Node/pnpm/yarn move here out of the base image; the JS dev tooling (npm: tools of mise) and
 # every `pnpm add -g` (the npm-based AI CLIs) live here so all node package installs are in
 # one layer. Script/curl-based AI installers stay in Dockerfile.agent (top layer).
-ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-base:latest
+ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/base:latest
 FROM ${BASE_IMAGE}
 
 # Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.

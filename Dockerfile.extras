@@ -4,9 +4,9 @@
 # and the Azure, AWS and Oracle Cloud CLIs.
 # The cloud of Docker Sandboxes takes an image of at most 3 GiB compressed, so
 # `just sbx cloud image` builds Dockerfile.agent on the python image and skips this layer. The cloud
-# template keeps the apt Chromium of Dockerfile.tooling, for chrome-devtools-mcp. devcontainer-agent
-# builds on this layer and has every tool. See docs/sandboxes/cloud.md.
-ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python:latest
+# template keeps the apt Chromium of Dockerfile.tooling, for chrome-devtools-mcp. The agent
+# image builds on this layer and has every tool. See docs/sandboxes/cloud.md.
+ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/python:latest
 FROM ${BASE_IMAGE}
 
 # Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.

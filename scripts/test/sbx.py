@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).parents[2]
-IMAGE = "coding-agent-sandbox/devcontainer-sbx:local"
+IMAGE = "coding-agent-sandbox/template:local"
 NAME = "coding-agent-sandbox"
 CONTAINER = "coding-agent-sandbox-devcontainer"
 CLOUD_IMAGE = "docker.io/acme/example:latest"

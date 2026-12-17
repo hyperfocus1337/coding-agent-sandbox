@@ -2,7 +2,7 @@
 # Adds Python + uv and the Python CLIs on top of the tooling devcontainer image. The Playwright
 # browser stack is in Dockerfile.extras.
 # Override BASE_IMAGE via `--build-arg` (Justfile/CI pin the tooling devcontainer).
-ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-tooling:latest
+ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/tooling:latest
 FROM ${BASE_IMAGE}
 
 # Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.

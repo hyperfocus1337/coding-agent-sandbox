@@ -66,7 +66,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}/devcontainer-base
+          images: ghcr.io/${{ github.repository }}/base
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -134,7 +134,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}/devcontainer-node
+          images: ghcr.io/${{ github.repository }}/node
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -150,7 +150,7 @@ jobs:
         env:
           DIGEST: ${{ needs.build-base.outputs.digest }}
         run: |
-          repo="ghcr.io/${{ github.repository }}/devcontainer-base"
+          repo="ghcr.io/${{ github.repository }}/base"
           if [ "${{ github.event_name }}" != "pull_request" ] && [ -n "$DIGEST" ]; then
             echo "base=${repo}@${DIGEST}" >> "$GITHUB_OUTPUT"
           else
@@ -214,7 +214,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}/devcontainer-tooling
+          images: ghcr.io/${{ github.repository }}/tooling
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -230,7 +230,7 @@ jobs:
         env:
           DIGEST: ${{ needs.build-node.outputs.digest }}
         run: |
-          repo="ghcr.io/${{ github.repository }}/devcontainer-node"
+          repo="ghcr.io/${{ github.repository }}/node"
           if [ "${{ github.event_name }}" != "pull_request" ] && [ -n "$DIGEST" ]; then
             echo "base=${repo}@${DIGEST}" >> "$GITHUB_OUTPUT"
           else
@@ -296,7 +296,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}/devcontainer-python
+          images: ghcr.io/${{ github.repository }}/python
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -313,7 +313,7 @@ jobs:
         env:
           DIGEST: ${{ needs.build-tooling.outputs.digest }}
         run: |
-          repo="ghcr.io/${{ github.repository }}/devcontainer-tooling"
+          repo="ghcr.io/${{ github.repository }}/tooling"
           if [ "${{ github.event_name }}" != "pull_request" ] && [ -n "$DIGEST" ]; then
             echo "base=${repo}@${DIGEST}" >> "$GITHUB_OUTPUT"
           else
@@ -378,7 +378,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}/devcontainer-extras
+          images: ghcr.io/${{ github.repository }}/extras
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -394,7 +394,7 @@ jobs:
         env:
           DIGEST: ${{ needs.build-python.outputs.digest }}
         run: |
-          repo="ghcr.io/${{ github.repository }}/devcontainer-python"
+          repo="ghcr.io/${{ github.repository }}/python"
           if [ "${{ github.event_name }}" != "pull_request" ] && [ -n "$DIGEST" ]; then
             echo "base=${repo}@${DIGEST}" >> "$GITHUB_OUTPUT"
           else
@@ -461,7 +461,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}/devcontainer-agent
+          images: ghcr.io/${{ github.repository }}/agent
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -477,7 +477,7 @@ jobs:
         env:
           DIGEST: ${{ needs.build-extras.outputs.digest }}
         run: |
-          repo="ghcr.io/${{ github.repository }}/devcontainer-extras"
+          repo="ghcr.io/${{ github.repository }}/extras"
           if [ "${{ github.event_name }}" != "pull_request" ] && [ -n "$DIGEST" ]; then
             echo "base=${repo}@${DIGEST}" >> "$GITHUB_OUTPUT"
           else
@@ -539,7 +539,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}/devcontainer-sbx
+          images: ghcr.io/${{ github.repository }}/template
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -555,7 +555,7 @@ jobs:
         env:
           DIGEST: ${{ needs.build-agent.outputs.digest }}
         run: |
-          repo="ghcr.io/${{ github.repository }}/devcontainer-agent"
+          repo="ghcr.io/${{ github.repository }}/agent"
           if [ "${{ github.event_name }}" != "pull_request" ] && [ -n "$DIGEST" ]; then
             echo "base=${repo}@${DIGEST}" >> "$GITHUB_OUTPUT"
           else

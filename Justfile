@@ -4,17 +4,17 @@
 
 # Six-layer image chain: base -> node -> tooling -> python -> extras -> agent.
 # Each is published independently in CI. Used by both Registry (pull) and Image builds.
-IMAGE_BASE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-base"
+IMAGE_BASE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/base"
 # Adds Node + all npm-global packages (JS dev tools + npm-based AI CLIs) on top of base.
-IMAGE_NODE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-node"
+IMAGE_NODE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/node"
 # Adds general (non-node) developer tooling (gh, glab, tofu, cloud CLIs, git-delta, just, just-lsp, chezmoi) on top of node.
-IMAGE_TOOLING := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-tooling"
+IMAGE_TOOLING := "ghcr.io/hyperfocus1337/coding-agent-sandbox/tooling"
 # Adds Python + uv and the Playwright browser stack (Chromium + system deps) on top of tooling.
-IMAGE_PYTHON := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python"
+IMAGE_PYTHON := "ghcr.io/hyperfocus1337/coding-agent-sandbox/python"
 # Adds the large tools that the cloud template skips (Emacs, ffmpeg, Azure/AWS/Oracle CLIs) on top of python.
-IMAGE_EXTRAS := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-extras"
+IMAGE_EXTRAS := "ghcr.io/hyperfocus1337/coding-agent-sandbox/extras"
 # Adds script-based AI agent installers + agent config (Claude Code, Tessl, apm) on top of extras. The sbx template of Dockerfile.sbx builds on this image.
-IMAGE_AGENT := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-agent"
+IMAGE_AGENT := "ghcr.io/hyperfocus1337/coding-agent-sandbox/agent"
 
 # The sandbox of Docker Sandboxes that runs the agents. The recipes are in sbx/mod.just. See
 # docs/sandboxes/README.md.
