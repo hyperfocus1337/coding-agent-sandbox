@@ -667,7 +667,7 @@ class SbxRecipeTests(unittest.TestCase):
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        create, cp, clone = self.calls("sbx")
+        create, cp, clone, config = self.calls("sbx")
         self.assertEqual(
             create,
             [
@@ -693,6 +693,28 @@ class SbxRecipeTests(unittest.TestCase):
         )
         self.assertIn("changes that are not in a commit", result.stderr)
         self.assertIn("has Git LFS files", result.stderr)
+        # After the repository, the agent config of the default URL
+        self.assertEqual(config[:5], ["--cloud", "exec", "task", "sh", "-c"])
+        self.assertIn("chezmoi apply", config[5])
+        self.assertEqual(
+            config[6:],
+            [
+                "sh",
+                "https://github.com/hyperfocus1337/coding-agent-config.git",
+                "/home/agent/coding-agent-config",
+            ],
+        )
+
+    def test_cloud_create_without_a_config_url_applies_no_config(self):
+        result = self.just(
+            *("cloud", "create", "task"),
+            SBX_CLOUD_IMAGE=CLOUD_IMAGE,
+            SBX_CLOUD_CONFIG="",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (create,) = self.calls("sbx")
+        self.assertEqual(create[:3], ["--cloud", "create", "--name"])
 
     def test_cloud_create_refuses_a_folder_outside_a_repository_before_the_create(
         self,

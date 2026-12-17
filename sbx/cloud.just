@@ -11,6 +11,10 @@ CLOUD_IMAGE := env("SBX_CLOUD_IMAGE", "")
 CLOUD_BASE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/devcontainer-python:latest"
 CLOUD_AGENT := "coding-agent-sandbox/devcontainer-agent:cloud"
 
+# The chezmoi source of the agent config that `create` applies in the new sandbox. It must be
+# public. An empty SBX_CLOUD_CONFIG skips the step.
+CLOUD_CONFIG := env("SBX_CLOUD_CONFIG", "https://github.com/hyperfocus1337/coding-agent-config.git")
+
 # The local sandbox that `move` takes to the cloud, as in mod.just.
 NAME := env("SBX_NAME", "coding-agent-sandbox")
 
@@ -27,13 +31,13 @@ image:
 
 # FOLDER is in a git repository on the Mac. See the header of cloud.sh for what travels.
 
-# Create a cloud sandbox from the image, and take the repository of FOLDER to it.
+# Create a cloud sandbox from the image, take the repository of FOLDER to it, and apply the config.
 [group('sandbox')]
 [no-cd]
 [no-exit-message]
 [positional-arguments]
 create NAME FOLDER="":
-    @bash "{{ source_directory() }}/../scripts/sbx/cloud/cloud.sh" create "$1" "{{ CLOUD_IMAGE }}" "${2:-}"
+    @SBX_CLOUD_CONFIG="{{ CLOUD_CONFIG }}" bash "{{ source_directory() }}/../scripts/sbx/cloud/cloud.sh" create "$1" "{{ CLOUD_IMAGE }}" "${2:-}"
 
 # The cloud sandbox gets the name of the local one. `sbx move` asks first, because the folders
 # of the Mac do not travel. The local sandbox stays: start it again with `just sbx start`.

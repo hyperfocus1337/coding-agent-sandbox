@@ -36,6 +36,11 @@
 # a private repository of Docker Hub with the Docker account of `sbx login`. The sandbox gets 4
 # CPUs and 8 GiB of memory, the shape `medium` of `sbx --cloud create --help`.
 #
+# create then applies the agent config: it clones the chezmoi source of SBX_CLOUD_CONFIG to
+# /home/agent/coding-agent-config and runs `chezmoi apply` on it, as `just chezmoi` of that
+# repository does. The URL must be public, because the cloud sandbox has no login for GitHub. An
+# empty SBX_CLOUD_CONFIG skips the step. A failure only warns, because the sandbox runs already.
+#
 # Run via: just sbx cloud create, cloud move, cloud push or cloud fetch
 set -euo pipefail
 
@@ -71,6 +76,21 @@ bundle() {
     echo "Warning: $repo has Git LFS files. In the cloud they are pointers, not the files." >&2
   fi
   git -C "$repo" bundle create --quiet "$tmp/$(basename "$repo").bundle" --branches --tags HEAD
+}
+
+# Clone the agent config in the sandbox and apply it. No URL: no work.
+config() {
+  local url="$1"
+  [[ -n "$url" ]] || return 0
+  # The sh in the sandbox expands the words: the URL, then the folder.
+  # shellcheck disable=SC2016
+  if sbx --cloud exec "$name" sh -c \
+    'git clone --quiet "$1" "$2" && chezmoi apply --safe=false --force --no-tty --source "$2" --destination "$HOME"' \
+    sh "$url" /home/agent/coding-agent-config; then
+    echo "The agent config of $url is in the cloud sandbox $name"
+  else
+    echo "Warning: the agent config of $url did not apply in the cloud sandbox $name." >&2
+  fi
 }
 
 # Take the bundle of a repository to the sandbox, and clone it there.
@@ -120,6 +140,7 @@ case "$action" in
     sbx --cloud create --name "$name" --image-ref "$image" --cpus 4 --memory 8g \
       ${SBX_CLOUD_TTL:+--ttl "$SBX_CLOUD_TTL"}
     send "$repo"
+    config "${SBX_CLOUD_CONFIG-}"
     ;;
   move)
     repo="$(repo_of "${3:-}")"
