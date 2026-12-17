@@ -131,7 +131,7 @@ restore() {
     jq -r --arg name "$sandbox" 'any(.[]; .name == $name and .status == "running")')"
   if [[ "$running" == true ]]; then
     if [[ -z "${SANDBOX_CONFIRMED:-}" ]]; then
-      sessions="$(bash "$here/agents.sh" "$sandbox")"
+      sessions="$(bash "$here/../run/agents.sh" "$sandbox")"
       [[ -z "$sessions" ]] || printf 'Agent sessions running in %s:\n%s\n' "$sandbox" "$sessions" >&2
       read -r -p "Stop the sandbox $sandbox for the restore? [y/N] " answer
       [[ "$answer" == [yY] ]] || exit 1

@@ -31,7 +31,7 @@ default:
 # Create the sandbox, when it does not exist, with the template, the kit and the folders.
 [group('sandbox')]
 create:
-    @bash ../scripts/sbx/create.sh "{{ NAME }}" "{{ IMAGE }}"
+    @bash ../scripts/sbx/setup/create.sh "{{ NAME }}" "{{ IMAGE }}"
 
 # sbx has no start command. `sbx exec` starts a stopped sandbox, and the kit keeps it running.
 
@@ -67,7 +67,7 @@ status:
 [no-exit-message]
 [positional-arguments]
 run AGENT FOLDER="." *ARGS: keys create
-    @bash "{{ source_directory() }}/../scripts/sbx/run.sh" "{{ NAME }}" "$@"
+    @bash "{{ source_directory() }}/../scripts/sbx/run/run.sh" "{{ NAME }}" "$@"
 
 # --table and --group read the mount list and compare it with the sandbox, so they also show a
 # mount that waits for a new sandbox. They need no running sandbox.
@@ -77,14 +77,14 @@ run AGENT FOLDER="." *ARGS: keys create
 [no-exit-message]
 [positional-arguments]
 projects VIEW="":
-    @bash ../scripts/sbx/projects.sh ${1:+"$1" "{{ NAME }}"}
+    @bash ../scripts/sbx/setup/projects.sh ${1:+"$1" "{{ NAME }}"}
 
 # Print the folder on the Mac that a project name or a path means, or refuse it.
 [group('projects')]
 [no-exit-message]
 [positional-arguments]
 resolve-project PROJECT:
-    @bash ../scripts/sbx/projects.sh "$1"
+    @bash ../scripts/sbx/setup/projects.sh "$1"
 
 # The mount recipes of the Justfile name a folder by its path below /workspaces of the
 # devcontainer, such as groups/acme/renovate. `cbx rename` gets that name here.
@@ -94,7 +94,7 @@ resolve-project PROJECT:
 [no-exit-message]
 [positional-arguments]
 mount-path PROJECT:
-    @bash ../scripts/sbx/projects.sh --mount "$1"
+    @bash ../scripts/sbx/setup/projects.sh --mount "$1"
 
 # RESUME is the command of the caller that resumes a session. Each line ends in that command,
 # the session id and the folder of the session, so cbx passes `cbx resume claude`.
@@ -120,7 +120,7 @@ transcript PATTERN:
 [group('sessions')]
 [no-exit-message]
 agents:
-    @bash ../scripts/sbx/agents.sh "{{ NAME }}"
+    @bash ../scripts/sbx/run/agents.sh "{{ NAME }}"
 
 # A closed terminal stops the view in the sandbox too. See the header of top.sh.
 
@@ -129,7 +129,7 @@ agents:
 [no-exit-message]
 [positional-arguments]
 top VIEW="":
-    @bash ../scripts/sbx/top.sh "{{ NAME }}" "$@"
+    @bash ../scripts/sbx/run/top.sh "{{ NAME }}" "$@"
 
 # sbx template load reads a tar file. A named pipe streams the image into it, so no 17 GB tar
 # lands on disk. docker image save refuses a pipe as -o, but writes to one on stdout. The base
@@ -172,7 +172,7 @@ keys:
 # Fill the shared folders of the kit from the devcontainer and from config/.
 [group('setup')]
 seed: create
-    @bash ../scripts/sbx/seed.sh "{{ NAME }}" "{{ CONTAINER }}"
+    @bash ../scripts/sbx/setup/seed.sh "{{ NAME }}" "{{ CONTAINER }}"
 
 # A tool on the Mac reads the sessions of the sandbox below this folder, as below a home folder.
 # `create` makes the links. Run this after a change of the kit.
@@ -180,7 +180,7 @@ seed: create
 # Link the shared folders of the kit below one folder on the Mac, and print that folder.
 [group('setup')]
 home:
-    @bash ../scripts/sbx/home.sh "{{ NAME }}"
+    @bash ../scripts/sbx/setup/home.sh "{{ NAME }}"
 
 # All sandboxes with the agent-state kit share one ~/.ssh folder on the Mac, for the SSH client
 # config and the public keys. `seed` fills it.
@@ -200,14 +200,14 @@ ssh-dir:
     echo "No sandbox has the agent-state kit. Create one first: just sbx create" >&2
     exit 1
 
-# Herdr reaches the sandbox through scripts/sbx/herdr.sh, which does not start a stopped sandbox.
+# Herdr reaches the sandbox through scripts/sbx/run/herdr.sh, which does not start a stopped sandbox.
 # The machine has the name `sbx`. A machine that was added with `sbx exec` as its command starts
 # the sandbox again after each stop: remove it first with `hc machine rm sbx`.
 
 # Add the sandbox to the machines of the Herdr on the Mac.
 [group('setup')]
 herdr-add:
-    hc machine add --via '{{ ROOT }}/scripts/sbx/herdr.sh {{ NAME }} sh -c' --name sbx
+    hc machine add --via '{{ ROOT }}/scripts/sbx/run/herdr.sh {{ NAME }} sh -c' --name sbx
 
 # The recipes below run a recipe of the Justfile in the sandbox.
 # The sandbox has DEVCONTAINER=true from the image, so such a recipe does its work there. What
@@ -253,12 +253,12 @@ update:
 # Back up the shared folders of the kit, then keep 7 daily, 4 weekly and 6 monthly snapshots.
 [group('backup')]
 backup:
-    @bash ../scripts/sbx/backup.sh backup "{{ NAME }}"
+    @bash ../scripts/sbx/maintenance/backup.sh backup "{{ NAME }}"
 
 # List the backup snapshots.
 [group('backup')]
 backups:
-    @bash ../scripts/sbx/backup.sh snapshots
+    @bash ../scripts/sbx/maintenance/backup.sh snapshots
 
 # FOLDER is a path below the home of the sandbox, such as .claude or .config/gh, or `all`. For
 # a sandbox that runs, it lists the agent sessions, asks, and stops the sandbox. It starts the
@@ -269,12 +269,12 @@ backups:
 [no-exit-message]
 [positional-arguments]
 restore FOLDER SNAPSHOT="latest":
-    @bash ../scripts/sbx/backup.sh restore "{{ NAME }}" "$@"
+    @bash ../scripts/sbx/maintenance/backup.sh restore "{{ NAME }}" "$@"
 
 # Verify the backup repository.
 [group('backup')]
 backup-check:
-    @bash ../scripts/sbx/backup.sh check
+    @bash ../scripts/sbx/maintenance/backup.sh check
 
 # `sbx df` is the disk that Docker Sandboxes uses on the Mac, for the templates and the
 # sandboxes. The other lines are the disks of the sandbox, and the Docker in it. `sbx exec`
@@ -300,4 +300,4 @@ prune:
 # Write a Markdown overview of the access that glab, gh, aws, az, oci and SSH have in the sandbox.
 [group('maintenance')]
 access-overview:
-    @mkdir -p ../docs/host && sbx exec "{{ NAME }}" bash -c "$(cat ../scripts/sbx/access-overview.sh)" > ../docs/host/access-overview-sbx.md && echo "wrote docs/host/access-overview-sbx.md"
+    @mkdir -p ../docs/host && sbx exec "{{ NAME }}" bash -c "$(cat ../scripts/sbx/maintenance/access-overview.sh)" > ../docs/host/access-overview-sbx.md && echo "wrote docs/host/access-overview-sbx.md"

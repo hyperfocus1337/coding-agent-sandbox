@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).parents[1] / "sbx" / "agent-usage.py"
+SCRIPT = Path(__file__).parents[1] / "sbx" / "run" / "agent-usage.py"
 spec = importlib.util.spec_from_file_location("agent_usage", SCRIPT)
 assert spec and spec.loader
 usage = importlib.util.module_from_spec(spec)

@@ -20,11 +20,11 @@ scripts/test/cbx-resume.sh
 
 | File             | Tests                                |
 | ---------------- | ------------------------------------ |
-| `agent-usage.py` | `../sbx/agent-usage.py`              |
+| `agent-usage.py` | `../sbx/run/agent-usage.py`          |
 | `cbx-resume.sh`  | `../../host/fish/functions/cbx.fish` |
 | `entrypoint.py`  | `../image/entrypoint.sh`             |
 | `exec.py`        | `../agents/exec.sh`                  |
 | `hc-awake.py`    | `../agents/hc-awake.sh`              |
 | `projects.py`    | `../projects/*.sh`                   |
-| `sbx.py`         | `../../sbx/mod.just`, `../sbx/*`     |
+| `sbx.py`         | `../../sbx/*.just`, `../sbx/*/*`     |
 | `transcript.py`  | `../agents/transcript.py`            |

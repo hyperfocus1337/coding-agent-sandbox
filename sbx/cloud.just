@@ -23,7 +23,7 @@ default:
 # Build the cloud template and push it to the registry of SBX_CLOUD_IMAGE, for `create`.
 [group('template')]
 image:
-    @bash ../scripts/sbx/cloud-image.sh "{{ CLOUD_IMAGE }}" "{{ CLOUD_BASE }}" "{{ CLOUD_AGENT }}"
+    @bash ../scripts/sbx/cloud/cloud-image.sh "{{ CLOUD_IMAGE }}" "{{ CLOUD_BASE }}" "{{ CLOUD_AGENT }}"
 
 # FOLDER is in a git repository on the Mac. See the header of cloud.sh for what travels.
 
@@ -33,7 +33,7 @@ image:
 [no-exit-message]
 [positional-arguments]
 create NAME FOLDER="":
-    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" create "$1" "{{ CLOUD_IMAGE }}" "${2:-}"
+    @bash "{{ source_directory() }}/../scripts/sbx/cloud/cloud.sh" create "$1" "{{ CLOUD_IMAGE }}" "${2:-}"
 
 # The cloud sandbox gets the name of the local one. `sbx move` asks first, because the folders
 # of the Mac do not travel. The local sandbox stays: start it again with `just sbx start`.
@@ -44,7 +44,7 @@ create NAME FOLDER="":
 [no-exit-message]
 [positional-arguments]
 move FOLDER="":
-    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" move "{{ NAME }}" "${1:-}"
+    @bash "{{ source_directory() }}/../scripts/sbx/cloud/cloud.sh" move "{{ NAME }}" "${1:-}"
 
 # The new sandbox has no kit and no folders of the mount list, and the cloud sandbox stops.
 
@@ -83,7 +83,7 @@ rm CLOUD_NAME:
 [no-exit-message]
 [positional-arguments]
 push CLOUD_NAME FOLDER:
-    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" push "$1" "$2"
+    @bash "{{ source_directory() }}/../scripts/sbx/cloud/cloud.sh" push "$1" "$2"
 
 # Fetch the branches of a cloud sandbox into the repository of FOLDER, as cloud-<name>/<branch>.
 [group('repository')]
@@ -91,4 +91,4 @@ push CLOUD_NAME FOLDER:
 [no-exit-message]
 [positional-arguments]
 fetch CLOUD_NAME FOLDER:
-    @bash "{{ source_directory() }}/../scripts/sbx/cloud.sh" fetch "$1" "$2"
+    @bash "{{ source_directory() }}/../scripts/sbx/cloud/cloud.sh" fetch "$1" "$2"

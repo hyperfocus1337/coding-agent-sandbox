@@ -192,7 +192,7 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(ls, ["ls", "--format", "json"])
         # The new sandbox moves the git settings that sbx wrote into a shared folder
         self.assertEqual(
-            git, ["exec", NAME, "bash", f"{self.root}/scripts/sbx/git-config.sh"]
+            git, ["exec", NAME, "bash", f"{self.root}/scripts/sbx/setup/git-config.sh"]
         )
         # It then links the shared folders of the kit below one folder on the Mac
         self.assertEqual(inspect, ["inspect", NAME, "--format", "json"])
@@ -337,7 +337,14 @@ class SbxRecipeTests(unittest.TestCase):
     def test_herdr_runs_its_command_only_in_a_sandbox_that_runs(self):
         def herdr(status):
             return subprocess.run(
-                ["bash", self.root / "scripts/sbx/herdr.sh", NAME, "sh", "-c", "true"],
+                [
+                    "bash",
+                    self.root / "scripts/sbx/run/herdr.sh",
+                    NAME,
+                    "sh",
+                    "-c",
+                    "true",
+                ],
                 check=False,
                 capture_output=True,
                 text=True,
@@ -362,7 +369,7 @@ class SbxRecipeTests(unittest.TestCase):
                 time.sleep(0.05)
 
         view = subprocess.Popen(
-            ["bash", str(ROOT / "scripts" / "sbx" / "top.sh"), NAME, "--stats"],
+            ["bash", str(ROOT / "scripts" / "sbx" / "run" / "top.sh"), NAME, "--stats"],
             stdin=subprocess.DEVNULL,
             env={**self.env, "STUB_HOLD": "1"},
         )
@@ -594,7 +601,7 @@ class SbxRecipeTests(unittest.TestCase):
 
         for _ in range(2):
             subprocess.run(
-                ["bash", ROOT / "scripts" / "sbx" / "git-config.sh"],
+                ["bash", ROOT / "scripts" / "sbx" / "setup" / "git-config.sh"],
                 check=True,
                 env=self.env,
             )
@@ -813,7 +820,7 @@ class PathsTests(unittest.TestCase):
     def paths(self):
         return subprocess.run(
             [
-                *("python3", str(ROOT / "scripts" / "sbx" / "paths.py")),
+                *("python3", str(ROOT / "scripts" / "sbx" / "setup" / "paths.py")),
                 *("--map", f"{self.OLD}={self.NEW}"),
                 *(
                     f"/home/agent/{name}={self.state / name}"

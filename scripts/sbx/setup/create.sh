@@ -80,5 +80,5 @@ sbx create --pull never --template "$image" --kit "$root/sbx/kits/agent-state" \
   )" \
   -e NODE_OPTIONS=--max-old-space-size=4096 -e PI_OAUTH_CALLBACK_HOST=0.0.0.0 \
   shell "${folders[@]}" "${others[@]}"
-sbx exec "$name" bash "$root/scripts/sbx/git-config.sh"
-bash "$root/scripts/sbx/home.sh" "$name" >/dev/null
+sbx exec "$name" bash "$root/scripts/sbx/setup/git-config.sh"
+bash "$root/scripts/sbx/setup/home.sh" "$name" >/dev/null

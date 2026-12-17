@@ -40,7 +40,7 @@ case "$agent" in
   pi)
     # Pi sends a notification only with its notify extension. The fish expression of the Justfile
     # finds the file in the sandbox. After `--`, fish passes the arguments on as they are.
-    notify="$(just --justfile "$here/../../Justfile" --evaluate PI_NOTIFY_EXTENSION)"
+    notify="$(just --justfile "$here/../../../Justfile" --evaluate PI_NOTIFY_EXTENSION)"
     set -- fish -c "exec pi --approve --extension $notify \$argv" -- "$@"
     ;;
   omp) set -- omp --auto-approve "$@" ;;
@@ -52,4 +52,4 @@ case "$agent" in
 esac
 # `just sbx agents` finds the sessions of the agents by this mark, and reads the agent from it.
 [[ -z "$agent" ]] || set -- env "AGENT_NAME=$agent" "$@"
-AGENT_RUNTIME=sbx exec bash "$here/../agents/exec.sh" "$name" "$folder" "$@"
+AGENT_RUNTIME=sbx exec bash "$here/../../agents/exec.sh" "$name" "$folder" "$@"

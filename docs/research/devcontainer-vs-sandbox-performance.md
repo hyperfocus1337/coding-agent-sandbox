@@ -114,5 +114,5 @@ The two image stores do not share layers, so the agent image is on the Mac two t
 - **CPU on the Mac:** the difference of the CPU time from `ps -o time` for the same processes, divided by the length of the window.
 - **Memory and CPU in the VM:** `MemTotal` minus `MemAvailable` from `/proc/meminfo`, and the busy time from `/proc/stat`.
 - **Memory of a session:** the sum of `Pss` from `/proc/<pid>/smaps_rollup` for the process tree of the session.
-- **Sessions:** each agent started under `script`, which gives it a terminal, with the flags of `scripts/sbx/run.sh`.
+- **Sessions:** each agent started under `script`, which gives it a terminal, with the flags of `scripts/sbx/run/run.sh`.
 - **Timings:** a Python loop around each command in the environment, and `hyperfine` on the Mac for `docker exec` and `sbx exec`.

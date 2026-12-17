@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shared helpers for the project mount recipes: add-project, project-source and
-# rename-project, and for scripts/sbx/projects.sh. Sourced, not run.
+# rename-project, and for scripts/sbx/setup/projects.sh. Sourced, not run.
 #
 # The sandbox mounts the folders of the mount list, one line each. A group line names an org
 # dir under ~/Repositories, with every repo in it. A project line names one dir from outside
@@ -131,7 +131,7 @@ find_mount() {
 # --- The table ---
 
 # Print the mounts as a table, or with --group as one heading per mount with its project
-# keys below. scripts/sbx/projects.sh calls it.
+# keys below. scripts/sbx/setup/projects.sh calls it.
 #
 # A row is five fields with a tab between: the dir groups or projects, the name, the
 # state, the repo count and the source. `paths` holds the project paths below

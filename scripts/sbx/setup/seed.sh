@@ -70,7 +70,7 @@ if docker container inspect "$container" >/dev/null 2>&1; then
     while IFS= read -r line; do
       maps+=(--map "/workspaces/$(line_dest "$line")=$(from_compose_path "$(line_source "$line")")")
     done < <(all_mounts)
-    python3 "$root/scripts/sbx/paths.py" ${maps[@]+"${maps[@]}"} "${copied[@]}"
+    python3 "$root/scripts/sbx/setup/paths.py" ${maps[@]+"${maps[@]}"} "${copied[@]}"
   fi
   if token="$(docker exec -u agent "$container" gh auth token 2>/dev/null)"; then
     sbx secret set github --force <<<"$token"

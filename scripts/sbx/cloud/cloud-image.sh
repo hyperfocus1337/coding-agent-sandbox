@@ -25,7 +25,7 @@ usage="usage: $(basename "$0") <image> <python image> <agent tag>"
 image="${1?$usage}"
 base="${2?$usage}"
 agent="${3?$usage}"
-root="$(cd "$(dirname "$0")/../.." && pwd)"
+root="$(cd "$(dirname "$0")/../../.." && pwd)"
 # 2.9 GiB in bytes
 limit=3113851289
 

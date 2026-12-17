@@ -36,7 +36,7 @@ process.stdout.write(`\x1b]777;notify;${title};${body}\x07`);
 
 That is the same kind of terminal output Claude uses, so it travels out of `sbx exec` the same way.
 
-`just sbx run pi` loads the notification extension by naming its file ([`scripts/sbx/run.sh`](../../scripts/sbx/run.sh)). Fish, in the sandbox, finds the installed package from the `pi` executable. pnpm writes the executable as a shell shim that names its target in a `# cmd-shim-target=` line. npm writes a symlink, so fish resolves it when the shim line is not there:
+`just sbx run pi` loads the notification extension by naming its file ([`scripts/sbx/run/run.sh`](../../scripts/sbx/run/run.sh)). Fish, in the sandbox, finds the installed package from the `pi` executable. pnpm writes the executable as a shell shim that names its target in a `# cmd-shim-target=` line. npm writes a symlink, so fish resolves it when the shim line is not there:
 
 ```fish
 pi --approve --extension (begin; string replace -rf '^# cmd-shim-target=' '' < (command -s pi); or path resolve (command -s pi); end | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')

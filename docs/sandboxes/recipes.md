@@ -22,7 +22,7 @@ The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/s
 | `just sbx disk-usage`, `prune`                                       | Show the disk use of `sbx`, of the sandbox and of its Docker, or clean that Docker.                             |
 | `just sbx cloud create`, `cloud move`, `cloud return`, `cloud fetch` | Create a cloud sandbox, move the sandbox there, or fetch its work. See [Cloud sandboxes](cloud.md).             |
 
-A view of `just sbx top` ends in the sandbox when its terminal closes. `sbx exec` leaves a program running after a hangup, so [`scripts/sbx/top.sh`](../../scripts/sbx/top.sh) marks the program of each view and stops it then.
+A view of `just sbx top` ends in the sandbox when its terminal closes. `sbx exec` leaves a program running after a hangup, so [`scripts/sbx/run/top.sh`](../../scripts/sbx/run/top.sh) marks the program of each view and stops it then.
 
 ## Updates
 

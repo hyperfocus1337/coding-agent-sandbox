@@ -26,7 +26,7 @@ mod sbx
 # an OSC 777 sequence when a run settles, which the host terminal renders. Extensions are
 # opt-in, so --extension loads it. Find Pi's package from its executable: pnpm writes a
 # shell shim that names its target in a `# cmd-shim-target=` line, npm writes a symlink.
-# scripts/sbx/run.sh reads this variable. See docs/guides/agent-notifications.md.
+# scripts/sbx/run/run.sh reads this variable. See docs/guides/agent-notifications.md.
 PI_NOTIFY_EXTENSION := "(begin; string replace -rf '^# cmd-shim-target=' '' < (command -s pi); or path resolve (command -s pi); end | string replace -r '/dist/.*$' '/examples/extensions/notify.ts')"
 
 # ──────────────────────────────────────────────────────────────────────────────

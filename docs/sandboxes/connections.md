@@ -85,7 +85,7 @@ The image has herdr-core (`hc`), so a Herdr on the Mac can add the sandbox as a 
 just sbx herdr-add
 ```
 
-The recipe gives `hc` the script [`herdr.sh`](../../scripts/sbx/herdr.sh) as its `--via` command, and the name `sbx`, because `hc` cannot make a name from a `--via` command. Herdr runs the `--via` command again each time the connection ends, and `sbx exec` starts a stopped sandbox. So with `sbx exec` as the command, a sandbox ran again 2 seconds after each stop. The script runs `sbx exec` only for a sandbox that runs.
+The recipe gives `hc` the script [`herdr.sh`](../../scripts/sbx/run/herdr.sh) as its `--via` command, and the name `sbx`, because `hc` cannot make a name from a `--via` command. Herdr runs the `--via` command again each time the connection ends, and `sbx exec` starts a stopped sandbox. So with `sbx exec` as the command, a sandbox ran again 2 seconds after each stop. The script runs `sbx exec` only for a sandbox that runs.
 
 In a check on 2026-12-13 with the script, a stopped sandbox stayed stopped for 75 seconds, and Herdr showed the machine as `unreachable`. After `just sbx start`, the machine was `connected` again in 4 seconds. To change a machine that was added with `sbx exec`, run `hc machine rm sbx`, then the recipe.
 
