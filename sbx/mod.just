@@ -2,13 +2,16 @@
 # See docs/sandboxes/README.md. The recipes run in this folder, except `run`.
 
 # The agent image with the sudo rule of Dockerfile.sbx, as an sbx template. `build` makes this
-# one on the local agent image and loads it into sbx. Not published.
+# one on the local agent image and loads it into sbx.
 LOCAL_IMAGE := "coding-agent-sandbox/template:local"
 
-# The template of a new sandbox. SBX_TEMPLATE (.env) names an image in a registry in its place,
-# such as the one that CI pushes to GHCR: sbx then pulls the newest one at each create, and
-# `build` is not necessary. See docs/sandboxes/template.md.
-IMAGE := if env("SBX_TEMPLATE", "") == "" { LOCAL_IMAGE } else { env("SBX_TEMPLATE") }
+# The template that CI pushes to GHCR. sbx pulls the newest one at each create, so `build` is
+# not necessary. See docs/sandboxes/template.md.
+REGISTRY_IMAGE := "ghcr.io/hyperfocus1337/coding-agent-sandbox/template:latest"
+
+# The template of a new sandbox. SBX_TEMPLATE names another image in a registry in its place,
+# and an empty SBX_TEMPLATE takes the local template.
+IMAGE := if env("SBX_TEMPLATE", REGISTRY_IMAGE) == "" { LOCAL_IMAGE } else { env("SBX_TEMPLATE", REGISTRY_IMAGE) }
 
 # The sandbox of the recipes. It mounts the folders of the mount list, mounts.yml. SBX_NAME names
 # another sandbox, with the same template, kit and folders: `SBX_NAME=example just sbx run fish`.

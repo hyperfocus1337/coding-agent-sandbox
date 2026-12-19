@@ -125,10 +125,12 @@ class SbxRecipeTests(unittest.TestCase):
         # The tests run in Herdr too, so no test keeps a resume command on its terminal
         for name in (
             *("SBX_NAME", "SBX_SSH_KEYS", "SBX_CLOUD_IMAGE", "SBX_CLOUD_TTL"),
-            "SBX_TEMPLATE",
             *("AGENT_RESUME", "AGENT_RESUME_ID"),
         ):
             self.env.pop(name, None)
+        # The local template, which needs no registry. Without the variable, the template is
+        # the one of GHCR.
+        self.env["SBX_TEMPLATE"] = ""
         # The sandbox as `sbx ls` shows it: the group at its host path, and a folder of the kit
         self.sandbox = json.dumps(
             [
@@ -299,6 +301,20 @@ class SbxRecipeTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls("sbx") + self.calls("docker"), [])
+
+    def test_create_takes_the_template_of_ghcr_without_a_named_template(self):
+        del self.env["SBX_TEMPLATE"]
+
+        result = self.just("create", STUB_MANIFEST="sha256:abc")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.calls("sbx")[1][3:5],
+            [
+                "--template",
+                "ghcr.io/hyperfocus1337/coding-agent-sandbox/template@sha256:abc",
+            ],
+        )
 
     def test_outdated_compares_the_digest_of_the_create_with_the_registry(self):
         self.template.parent.mkdir(parents=True)

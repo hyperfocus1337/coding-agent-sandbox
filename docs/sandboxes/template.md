@@ -28,7 +28,7 @@ Measured on 2026-12-12 with `sbx` 0.56.0, on a Mac with 10 CPUs:
 
 On 2026-12-13, with Docker Engine in the template, the build took 38 s and the load took 4 min 11 s.
 
-Repeat the load after each new agent image. The old image stays in the `sbx` image store, also as a `sandbox-kit-assembled` tag after a sandbox used it, and `sbx template prune` without `--all` does not remove tagged images. To get the disk space back, list the unused images, then remove the old ones by name:
+These numbers are for the local template of `just sbx build`. Repeat the load after each new agent image. The old image stays in the `sbx` image store, also as a `sandbox-kit-assembled` tag after a sandbox used it, and `sbx template prune` without `--all` does not remove tagged images. To get the disk space back, list the unused images, then remove the old ones by name:
 
 ```bash
 sbx template prune --all --dry-run
@@ -39,11 +39,13 @@ sbx template rm <image>
 
 The last job of the workflow `Build sandbox images`, `build-sbx`, builds `Dockerfile.sbx` on the agent image of the same run and pushes it as `ghcr.io/hyperfocus1337/coding-agent-sandbox/template`. Its `:latest` tag moves only after all seven jobs passed, so a failed run leaves the last good template in place.
 
-With `SBX_TEMPLATE` in `.env`, a new sandbox takes that template, and `just pull` and `just sbx build` are not necessary:
+A new sandbox takes that template by default, so `just pull` and `just sbx build` are not necessary. `SBX_TEMPLATE` names another image in a registry. An empty `SBX_TEMPLATE` takes the local template of `just sbx build`:
 
 ```bash
-SBX_TEMPLATE=ghcr.io/hyperfocus1337/coding-agent-sandbox/template:latest
+SBX_TEMPLATE= just sbx create
 ```
+
+`cbx` runs from each directory, where direnv does not load `.env`. So put a `SBX_TEMPLATE` that `cbx` must see in the environment of your shell.
 
 At each create, `create.sh` reads the digest that the tag has at that moment, with the registry login of `docker`, and `sbx` pulls that digest when it does not have it. So `cbx --recreate` gets the newest template that CI pushed. A sandbox that exists does not change. `just sbx outdated` tells whether the registry has a newer template than the one of the sandbox:
 
@@ -58,13 +60,13 @@ The image is private. `sbx` pulls a private image with a registry secret, which 
 
 `cbx --recreate` removes the sandbox before the create, and a pull of the full template took 27 minutes. So it first runs `just sbx pull-template`, which gets the template into `sbx` while the sandbox stays as it is. `sbx` pulls a template only when it creates a sandbox, so [`pull.sh`](../../scripts/sbx/setup/pull.sh) creates the sandbox `<name>-pull` without the kit and the folders, and removes it. With the template in `sbx`, that takes about 20 seconds. A pull that fails stops `cbx --recreate`, and the sandbox stays.
 
-When the create fails after the remove, create the sandbox from the local template, which stays in `sbx` until you remove it:
+When the create fails after the remove, create the sandbox from the local template, if `just sbx build` loaded one. It stays in `sbx` until you remove it:
 
 ```bash
 SBX_TEMPLATE= just sbx start
 ```
 
-The local template is the default until one create with the kit and the folders passed from GHCR. On 2026-12-17, `sbx` 0.56.0 failed to pull a private image of GHCR without a registry secret. On 2026-12-18, with the secret, it pulled the template of 4.99 GB compressed by its digest and created a sandbox with the `shell` agent, without the kit and the folders, in 27 minutes. `sbx` keeps the pulled template, so only a new digest needs a new pull.
+On 2026-12-17, `sbx` 0.56.0 failed to pull a private image of GHCR without a registry secret. On 2026-12-18, with the secret, it pulled the template of 4.99 GB compressed by its digest and created a sandbox with the `shell` agent, without the kit and the folders, in 27 minutes. `sbx` keeps the pulled template, so only a new digest needs a new pull. On 2026-12-19, `cbx --recreate` created the sandbox from the same template with the `agent-state` kit and 24 folders.
 
 ## Limits
 

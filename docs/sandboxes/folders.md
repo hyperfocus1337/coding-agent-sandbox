@@ -46,7 +46,7 @@ With one sandbox, each agent can read and write each mounted folder, as in the d
 The kit in `sbx/kits/agent-state` keeps the logins, settings and history of the agents, as the named volumes of compose do for the devcontainer. A kit is a YAML file that adds settings to a sandbox. `just sbx create` adds the kit when it creates the sandbox, with this command:
 
 ```bash
-sbx create --pull never --template coding-agent-sandbox/template:local --kit <repo>/sbx/kits/agent-state --name coding-agent-sandbox -e MISE_TRUSTED_CONFIG_PATHS=<folder>:<folder> -e NODE_OPTIONS=--max-old-space-size=4096 -e PI_OAUTH_CALLBACK_HOST=0.0.0.0 shell <folder> <folder> <other folder>
+sbx create --pull missing --template ghcr.io/hyperfocus1337/coding-agent-sandbox/template@<digest> --kit <repo>/sbx/kits/agent-state --name coding-agent-sandbox -e MISE_TRUSTED_CONFIG_PATHS=<folder>:<folder> -e NODE_OPTIONS=--max-old-space-size=4096 -e PI_OAUTH_CALLBACK_HOST=0.0.0.0 shell <folder> <folder> <other folder>
 ```
 
 `NODE_OPTIONS` and `PI_OAUTH_CALLBACK_HOST` have the values that the devcontainer has. For the second one, see [Ports](connections.md#ports).

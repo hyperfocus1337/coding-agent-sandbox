@@ -27,7 +27,7 @@ The `allow-all` network policy is global: every local sandbox can reach every ho
 
 ## Build and run
 
-`just sbx build` builds `Dockerfile.sbx` on the local `agent:latest` image and loads the result into `sbx`. Run `just pull` or `just build` first to get a current agent image. A sandbox can also take the template that CI pushes to GHCR, with no build on the Mac: see [The template of GHCR](template.md#the-template-of-ghcr). Then fill the shared folders of the agents one time, and start Claude Code in a folder:
+A new sandbox takes the template that CI pushes to GHCR, with no build on the Mac. The image is private, so `docker` needs a login to `ghcr.io` and `sbx` needs a registry secret: see [The template of GHCR](template.md#the-template-of-ghcr). For a template of your own, `just sbx build` builds `Dockerfile.sbx` on the local `agent:latest` image and loads the result into `sbx`, and an empty `SBX_TEMPLATE` selects it. Run `just pull` or `just build` first to get a current agent image. Then fill the shared folders of the agents one time, and start Claude Code in a folder:
 
 ```bash
 just sbx seed

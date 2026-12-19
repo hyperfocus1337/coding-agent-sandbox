@@ -8,7 +8,7 @@ This repository has the image and the sandbox. The devcontainer that runs the sa
 
 Prerequisites: macOS on Apple silicon, Docker (Docker Desktop or OrbStack) for the image, `sbx`, and [`just`](https://github.com/casey/just). The `cbx` command also needs fish, fzf and fd. [docs/sandboxes](docs/sandboxes/README.md#setup) has the setup of `sbx`.
 
-1. **Get the image**, then build the template of the sandbox from it:
+1. **Get access to the template.** A new sandbox takes the template that CI pushes to GHCR. The image is private, so `docker` needs a login to `ghcr.io` and `sbx` needs a registry secret: see [The template of GHCR](docs/sandboxes/template.md#the-template-of-ghcr). To build the template on the Mac in its place, run these commands and set `SBX_TEMPLATE` to an empty value:
 
    ```bash
    just pull        # pull the prebuilt images from GHCR
