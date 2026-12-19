@@ -184,5 +184,13 @@ check "a refused stop stops nothing and copies nothing" "$(
   cat "$LOG.clipboard" 2>/dev/null
 )" \
   "status 1"
+rm -f "$LOG.clipboard"
+check "recreate gets the template before it asks and removes the sandbox" "$(
+  ANSWER="$WORK/yes" run --recreate 2>/dev/null
+)" \
+  "unset|unset|pull-template
+unset|unset|rm
+unset|unset|start"
+rm -f "$LOG.clipboard"
 
 exit $FAIL

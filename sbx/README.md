@@ -20,6 +20,7 @@ Run them from the repository. `just sbx` lists them. They use the sandbox `codin
 | `just sbx ssh-dir`                          | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.           |
 | `just sbx build`                            | Builds the template from `Dockerfile.sbx` and loads it into `sbx`.           |
 | `just sbx outdated`                         | Tells whether the registry has a newer template than the one of the sandbox. |
+| `just sbx pull-template`                    | Gets the template of a registry into `sbx`, before a create needs it.        |
 | `just sbx cloud create <name> [folder]`     | Creates a sandbox in the cloud of Docker, with the repository of a folder.   |
 | `just sbx cloud move [folder]`              | Moves the disk of the sandbox to the cloud.                                  |
 

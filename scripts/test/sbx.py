@@ -258,6 +258,48 @@ class SbxRecipeTests(unittest.TestCase):
         )
         self.assertEqual(self.template.read_text(), f"{REGISTRY_IMAGE} sha256:abc\n")
 
+    def test_pull_template_gets_the_template_with_a_sandbox_that_it_removes(self):
+        result = self.just(
+            "pull-template",
+            SBX_TEMPLATE=REGISTRY_IMAGE,
+            STUB_MANIFEST="sha256:abc",
+            STUB_LS=self.sandbox,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls("docker"), [INSPECT])
+        self.assertEqual(
+            self.calls("sbx"),
+            [
+                ["ls", "--format", "json"],
+                [
+                    *("--no-input", "create", "--pull", "missing"),
+                    *("--template", "ghcr.io/acme/example@sha256:abc"),
+                    *("--name", f"{NAME}-pull", "--cpus", "2", "--memory", "2g"),
+                    "shell",
+                ],
+                ["rm", "--force", f"{NAME}-pull"],
+            ],
+        )
+
+    def test_pull_template_keeps_a_sandbox_that_it_did_not_make(self):
+        result = self.just(
+            "pull-template",
+            SBX_TEMPLATE=REGISTRY_IMAGE,
+            STUB_MANIFEST="sha256:abc",
+            STUB_LS=json.dumps([{"name": f"{NAME}-pull"}]),
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"the sandbox {NAME}-pull exists", result.stderr)
+        self.assertEqual(self.calls("sbx"), [["ls", "--format", "json"]])
+
+    def test_pull_template_has_nothing_to_do_for_the_local_template(self):
+        result = self.just("pull-template", STUB_LS=self.sandbox)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls("sbx") + self.calls("docker"), [])
+
     def test_outdated_compares_the_digest_of_the_create_with_the_registry(self):
         self.template.parent.mkdir(parents=True)
         for record, now, ls, answer in (

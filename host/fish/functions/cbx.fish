@@ -96,6 +96,9 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
         case --recreate
             set -l state ($just status); or return 1
             if test "$state" != missing
+                # A template of a registry comes first, so the sandbox is not missing for the
+                # time of a pull. A pull that fails leaves the sandbox as it is.
+                $just pull-template || return 1
                 set -l live
                 test "$state" = running; and set live (_cbx_sessions $just)
                 # Asked also when no session runs: the disk of the sandbox goes
@@ -633,6 +636,7 @@ the agent sessions and asks first. The sandbox keeps its mounts: use
 Remove the sandbox and create a new one, with the current mounts,
 template and kit. The project dirs and the shared dirs of the agents
 stay. The packages and the Docker images that were installed in the
-sandbox go. Lists the agent sessions and always asks first."
+sandbox go. Lists the agent sessions and always asks first. A template
+of a registry is pulled before the question, while the sandbox stays."
     end
 end

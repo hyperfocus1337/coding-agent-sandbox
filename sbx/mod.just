@@ -156,6 +156,14 @@ build:
     wait "$writer"
     echo "Run: just sbx run claude <folder>"
 
+# sbx pulls a template only when it creates a sandbox, so this creates one and removes it. The
+# local template needs no pull. `cbx --recreate` runs this before it removes the sandbox.
+
+# Get the template of a registry into Docker Sandboxes, so that the next create needs no pull.
+[group('setup')]
+pull-template:
+    @bash ../scripts/sbx/setup/pull.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}"
+
 # sbx forwards the SSH agent of the Mac into a sandbox, and a sandbox can use each key in that
 # agent. So this loads only the keys that SBX_SSH_KEYS names (.env): file names in ~/.ssh, or
 # absolute paths. The agent loses its keys at a restart of the Mac, so `run` does this each time.

@@ -56,13 +56,15 @@ At each create, `create.sh` reads the digest that the tag has at that moment, wi
 
 The image is private. `sbx` pulls a private image with a registry secret, which `sbx secret set --registry ghcr.io --password-stdin` stores from a token with the scope `read:packages`. `gh auth refresh --scopes read:packages` adds that scope to the token of `gh`, and `gh auth token` prints the token. The secret is a copy of the token, so store it again when `gh` gets a new one.
 
-`cbx --recreate` removes the sandbox before the create. When the pull fails then, create the sandbox from the local template, which stays in `sbx` until you remove it:
+`cbx --recreate` removes the sandbox before the create, and a pull of the full template took 27 minutes. So it first runs `just sbx pull-template`, which gets the template into `sbx` while the sandbox stays as it is. `sbx` pulls a template only when it creates a sandbox, so [`pull.sh`](../../scripts/sbx/setup/pull.sh) creates the sandbox `<name>-pull` without the kit and the folders, and removes it. With the template in `sbx`, that takes about 20 seconds. A pull that fails stops `cbx --recreate`, and the sandbox stays.
+
+When the create fails after the remove, create the sandbox from the local template, which stays in `sbx` until you remove it:
 
 ```bash
 SBX_TEMPLATE= just sbx start
 ```
 
-The local template is the default until one create with the kit and the folders passed from GHCR. On 2026-12-17, `sbx` 0.56.0 failed to pull a private image of GHCR without a registry secret. On 2026-12-18, with the secret, it pulled the template of 4.99 GB compressed by its digest and created a sandbox with the `shell` agent, without the kit and the folders, in 27 minutes. `sbx` keeps the pulled template, so only a new digest needs a new pull. A sandbox that `cbx --recreate` removed is missing during that pull.
+The local template is the default until one create with the kit and the folders passed from GHCR. On 2026-12-17, `sbx` 0.56.0 failed to pull a private image of GHCR without a registry secret. On 2026-12-18, with the secret, it pulled the template of 4.99 GB compressed by its digest and created a sandbox with the `shell` agent, without the kit and the folders, in 27 minutes. `sbx` keeps the pulled template, so only a new digest needs a new pull.
 
 ## Limits
 

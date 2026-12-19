@@ -89,16 +89,11 @@ template="$image"
 pull=never
 record="$image"
 if [[ "$image" != "$local_image" ]]; then
-  if ! digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"; then
-    echo "$PROG: docker cannot read $image. See docs/sandboxes/template.md." >&2
-    exit 1
-  fi
-  # The tag is after the last colon of the last path part. A name without a tag is :latest.
-  repo="$image"
-  if [[ "${image##*/}" == *:* ]]; then repo="${image%:*}"; fi
-  template="$repo@$digest"
+  # shellcheck source-path=SCRIPTDIR
+  . "$root/scripts/sbx/setup/template.sh"
+  template="$(pin_template "$image")"
   pull=missing
-  record="$image $digest"
+  record="$image ${template##*@}"
 fi
 
 sbx create --pull "$pull" --template "$template" --kit "$root/sbx/kits/agent-state" \
