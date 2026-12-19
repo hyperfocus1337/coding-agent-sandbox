@@ -54,7 +54,7 @@ At each create, `create.sh` reads the digest that the tag has at that moment, wi
 | `local`    | The template of the sandbox is not from a registry, so there is no answer. |
 | `missing`  | The sandbox does not exist.                                                |
 
-The image is private. `sbx` pulls a private image with a registry secret, which `sbx secret set --registry ghcr.io --password-stdin` stores from a token with the scope `read:packages`.
+The image is private. `sbx` pulls a private image with a registry secret, which `sbx secret set --registry ghcr.io --password-stdin` stores from a token with the scope `read:packages`. `gh auth refresh --scopes read:packages` adds that scope to the token of `gh`, and `gh auth token` prints the token. The secret is a copy of the token, so store it again when `gh` gets a new one.
 
 `cbx --recreate` removes the sandbox before the create. When the pull fails then, create the sandbox from the local template, which stays in `sbx` until you remove it:
 
@@ -62,7 +62,7 @@ The image is private. `sbx` pulls a private image with a registry secret, which 
 SBX_TEMPLATE= just sbx start
 ```
 
-The local template is the default until one create from GHCR passed. On 2026-12-17, `sbx` 0.56.0 pulled a public image by its digest, and its pull of a private image of GHCR failed without a registry secret. The pull with a registry secret is not tested.
+The local template is the default until one create with the kit and the folders passed from GHCR. On 2026-12-17, `sbx` 0.56.0 failed to pull a private image of GHCR without a registry secret. On 2026-12-18, with the secret, it pulled the template of 4.99 GB compressed by its digest and created a sandbox with the `shell` agent, without the kit and the folders, in 27 minutes. `sbx` keeps the pulled template, so only a new digest needs a new pull. A sandbox that `cbx --recreate` removed is missing during that pull.
 
 ## Limits
 
