@@ -53,7 +53,10 @@ name="${1?$usage}"
 image="${2?$usage}"
 local_image="${3?$usage}"
 
-if sbx ls --format json | jq -e --arg name "$name" 'any(.name == $name)' >/dev/null; then
+# A failed `sbx ls` does not mean that the sandbox is missing. Without the Docker sign-in, sbx
+# refuses each command, and the create below would wait for a sign-in in each terminal.
+sandboxes="$(sbx ls --format json)"
+if jq -e --arg name "$name" 'any(.name == $name)' <<<"$sandboxes" >/dev/null; then
   exit 0
 fi
 

@@ -35,7 +35,8 @@ INSPECT = [
 
 # --- Command stubs ---
 # Each logs its arguments, and `sbx secret` also logs its stdin. sbx answers `ls` with STUB_LS,
-# or with STUB_LS_CREATED after a `create`, `inspect` with STUB_INSPECT, and an `exec` of
+# or with STUB_LS_CREATED after a `create`, or fails with STUB_LS_FAILS, as sbx does without the
+# Docker sign-in. sbx answers `inspect` with STUB_INSPECT, and an `exec` of
 # `claude agents --json` with STUB_AGENTS. docker answers
 # `exec` with a token, as `gh auth token` does, and `cp` writes STUB_CP as history.jsonl into
 # the target. ssh-add answers `-l` with status 1, as an agent without keys does, when
@@ -55,6 +56,8 @@ with open(log, "a") as file:
     file.write(json.dumps(call) + "\\n")
 if name == "sbx" and "-it" in args and "STUB_HOLD" in os.environ:
     time.sleep(30)
+if name == "sbx" and args[0] == "ls" and "STUB_LS_FAILS" in os.environ:
+    sys.exit(1)
 if name == "sbx" and args[0] == "ls":
     print(os.environ.get("STUB_LS_CREATED" if created else "STUB_LS", "[]"))
 if name == "sbx" and args[0] == "exec" and args[-2:] == ["agents", "--json"]:
@@ -242,6 +245,12 @@ class SbxRecipeTests(unittest.TestCase):
         result = self.just("create", STUB_LS=self.sandbox)
 
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls("sbx"), [["ls", "--format", "json"]])
+
+    def test_create_stops_when_sbx_refuses_the_list(self):
+        result = self.just("create", STUB_LS_FAILS="1")
+
+        self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.calls("sbx"), [["ls", "--format", "json"]])
 
     def test_create_takes_a_template_of_a_registry_at_the_digest_of_its_tag(self):
