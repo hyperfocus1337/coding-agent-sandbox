@@ -1,12 +1,56 @@
 # syntax=docker/dockerfile:1
 # Large tools that a cloud sandbox does not need, on top of the python devcontainer image: the
-# Playwright browser stack, Ansible (ansible-lint is in Dockerfile.python), Emacs, ffmpeg, yt-dlp
-# and the Azure, AWS and Oracle Cloud CLIs.
+# Playwright browser stack, Ansible (ansible-lint is in Dockerfile.python), Emacs, ffmpeg, yt-dlp,
+# the Azure, AWS and Oracle Cloud CLIs, and the Cap CLI.
 # The cloud of Docker Sandboxes takes an image of at most 3 GiB compressed, so
 # `just sbx cloud image` builds Dockerfile.agent on the python image and skips this layer. The cloud
 # template keeps the apt Chromium of Dockerfile.tooling, for chrome-devtools-mcp. The agent
 # image builds on this layer and has every tool. See docs/sandboxes/cloud.md.
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/python:latest
+
+# ===== Cap CLI, built from the upstream release tag =====
+#
+# Why a source build: Cap ships the CLI inside Cap Desktop, and for Linux only as an x86_64 .deb
+# of the whole desktop app. Its install script refuses arm64.
+# Why not the commit of a self-hosted Cap server: before e7e5cde (2026-11-05, CapSoftware/Cap#2329)
+# each command for one Cap panics on Linux, because the keyring lookup blocks inside the Tokio
+# runtime. A newer CLI works against an older server.
+# To bump: change CAP_CLI_VERSION and CAP_CLI_COMMIT together. The commit is the one that the tag
+# cap-v<version> points to, and the build fails when they differ. The Rust version of the image
+# must match rust-toolchain.toml at that tag.
+#
+# trixie has FFmpeg 7.1, the major version that Cap links (its CI takes FFmpeg 7 from a prebuilt
+# bundle), and the image below is trixie too, so the binary finds the same sonames at runtime.
+# LTO off and 16 codegen units: with the release profile of Cap, the last rustc step needs more
+# than 8 GiB of memory. The target directory (about 5 GB) is deleted in the same step, so that the
+# layer and the CI cache hold only the binary.
+# shortcut: CI builds arm64 under QEMU, where this step can take hours on a cache miss; if that
+# is too slow, build the binary in its own job on an arm64 runner and COPY it from that image.
+FROM rust:1.88-trixie AS cap-cli
+ARG CAP_CLI_VERSION=0.7.1
+ARG CAP_CLI_COMMIT=7bbbf3f7c59dddf1423900a3efbc75fd7a2f8f4a
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        clang libclang-dev cmake nasm pkg-config \
+        libssl-dev libpipewire-0.3-dev libspa-0.2-dev libasound2-dev libdbus-1-dev libudev-dev \
+        libx11-dev libxrandr-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-xfixes0-dev \
+        libxfixes-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libva-dev libxdo-dev \
+        libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev libavdevice-dev \
+        libswscale-dev libswresample-dev && \
+    rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+ENV CARGO_PROFILE_RELEASE_LTO=off \
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+    CARGO_PROFILE_RELEASE_DEBUG=0 \
+    CARGO_PROFILE_RELEASE_STRIP=symbols
+RUN git init -q . && \
+    git remote add origin https://github.com/CapSoftware/Cap.git && \
+    git fetch -q --depth 1 origin tag "cap-v${CAP_CLI_VERSION}" && \
+    git checkout -q "cap-v${CAP_CLI_VERSION}" && \
+    test "$(git rev-parse HEAD)" = "$CAP_CLI_COMMIT" && \
+    cargo build --release --locked -p cap --bin cap && \
+    cp target/release/cap /cap && \
+    cd / && rm -rf /src "$CARGO_HOME/registry" "$CARGO_HOME/git"
+
 FROM ${BASE_IMAGE}
 
 # Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.
@@ -30,6 +74,15 @@ RUN curl -fsSL --retry 5 'https://azurecliprod.blob.core.windows.net/$root/deb_i
 RUN ARCH=$(uname -m) && \
     curl -fsSL --retry 5 --retry-all-errors "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip && \
     unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/awscliv2.zip /tmp/aws
+
+# Cap CLI from the stage above. libavdevice61 pulls the FFmpeg 7 runtime libraries that the binary
+# links; the ffmpeg of mise below is a conda package with its own libraries and does not serve it.
+# `cap version` loads every shared library, so a missing one fails the build here.
+# Runtime setup, not in the image: CAP_SERVER_URL and CAP_API_KEY, see docs/tooling/images.md.
+COPY --from=cap-cli /cap /usr/local/bin/cap
+RUN apt-get update && apt-get install -y --no-install-recommends libavdevice61 && \
+    rm -rf /var/lib/apt/lists/* && \
+    cap version --json >/dev/null
 
 # Playwright: system deps + Chromium (root). PLAYWRIGHT_BROWSERS_PATH + chown so $USERNAME can run browsers.
 # Single `uv run` so the ephemeral playwright env is resolved once (not per subcommand), with a
