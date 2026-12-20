@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create the sandbox of the sbx recipes, when it does not exist.
 #
-# Usage: create.sh <name> <image> <local image>
+# Usage: create.sh <name> <image> <local image> [--no-config]
 #
 # The image is the template. The local image is the one that `just sbx build` loads into sbx, and
 # sbx takes it as it is. Each other image is in a registry: docker reads the digest that its tag
@@ -40,6 +40,11 @@
 # home.sh then links the shared folders of the kit below one folder on the Mac, for the tools
 # that read the sessions of the sandbox there.
 #
+# A new sandbox has a new disk, so agent-config.sh then applies the agent config again: the
+# chezmoi source in the coding-agent-config repository next to this one. A failure warns, and
+# the sandbox stays. Not with --no-config, which `just sbx seed` gives: the apply would fill the
+# shared folders, and the seed fills only an empty folder.
+#
 # The agent is `shell`:
 # the kit of the stock `claude` agent writes ~/.claude/settings.json again at each create, and
 # that file is in a shared folder.
@@ -48,7 +53,7 @@
 set -euo pipefail
 
 PROG="$(basename "$0" .sh)"
-usage="usage: $PROG <name> <image> <local image>"
+usage="usage: $PROG <name> <image> <local image> [--no-config]"
 name="${1?$usage}"
 image="${2?$usage}"
 local_image="${3?$usage}"
@@ -110,3 +115,9 @@ mkdir -p "$HOME/.local/state/coding-agent-sandbox/template"
 echo "$record" >"$HOME/.local/state/coding-agent-sandbox/template/$name"
 sbx exec "$name" bash "$root/scripts/sbx/setup/git-config.sh"
 bash "$root/scripts/sbx/setup/home.sh" "$name" >/dev/null
+[[ "${4:-}" != --no-config ]] || exit 0
+config="$(dirname "$root")/coding-agent-config"
+if ! sbx exec "$name" bash "$root/scripts/sbx/setup/agent-config.sh" "$config"; then
+  echo "Warning: the agent config is not complete in the sandbox $name." >&2
+  echo "Apply the rest with: SBX_NAME=$name just --justfile $config/Justfile chezmoi-sandbox" >&2
+fi

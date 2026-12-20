@@ -82,7 +82,9 @@ The devcontainer of the coding-agent-container repository has its own list, the 
 
 These commands end the turns that run. So each one lists the agent sessions first: the Claude sessions with the command that resumes each, and the other agents with their folder. Then it asks. When no session runs, `--stop` and `--restart` do not ask. After a yes, the commands that resume the Claude sessions are on the clipboard, one for each line.
 
-`--recreate` always asks, because the disk of the sandbox goes. The project folders and the shared folders of the agents are on the Mac, so they stay. The packages that were installed in the sandbox and the images of its Docker go. With a template of a registry, `--recreate` gets the template into `sbx` before it asks, so the sandbox is not missing for the time of a pull. See [The template of GHCR](../sandboxes/template.md#the-template-of-ghcr).
+`--recreate` always asks, because the disk of the sandbox goes. The project folders and the shared folders of the agents are on the Mac, so they stay. The packages that were installed in the sandbox and the images of its Docker go. The new sandbox gets the agent config of coding-agent-config again, see [The agent config in a new sandbox](../sandboxes/folders.md#the-agent-config-in-a-new-sandbox).
+
+With a template of a registry, `--recreate` gets the template into `sbx` before it asks, so the sandbox is not missing for the time of a pull. See [The template of GHCR](../sandboxes/template.md#the-template-of-ghcr).
 
 ## Differences from cas
 

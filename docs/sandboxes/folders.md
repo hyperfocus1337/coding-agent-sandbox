@@ -120,6 +120,23 @@ Two paths of the table follow from what `sbx` does in a sandbox:
 - `sbx` sets `safe.directory` and `core.checkStat` with `git config --global` at the create. A new sandbox has no `~/.gitconfig` then, so git writes them to `~/.config/git/config`, a file that chezmoi of coding-agent-config manages, and chezmoi then asks before each apply. So `just sbx create` runs [`git-config.sh`](../../scripts/sbx/setup/git-config.sh) in the new sandbox. It moves these lines to `~/.gitconfig`, on the disk of the sandbox, and adds the include of the git identity there. In a check on 2026-12-13, `~/.gitconfig` stayed as it was through a stop and a start.
 - `sbx` sets `GH_TOKEN` to a placeholder, and its proxy puts in the token of the secret store (`sbx secret ls`). A `gh auth login` in the sandbox has no effect, because the variable wins.
 
+### The agent config in a new sandbox
+
+`~/.config/chezmoi` keeps the state of chezmoi: for each file, what chezmoi wrote last. The disk of the sandbox is not shared, so a new sandbox has the state but not the files that chezmoi wrote to the disk, such as `~/.config/fish/conf.d`. chezmoi then asks before it writes each of these files again.
+
+So `just sbx create` runs [`agent-config.sh`](../../scripts/sbx/setup/agent-config.sh) in the new sandbox. It applies the chezmoi source of coding-agent-config, the repository next to this one, in two steps:
+
+1. With `--force`, which does not ask: only the files that are gone, and the folders whose mode changed. Neither has content to lose.
+2. Without `--force`: all the rest, with the scripts of the chezmoi source, as `just chezmoi` of coding-agent-config does.
+
+In the second step chezmoi cannot ask. So it reports a file that changed since chezmoi wrote it, leaves the file as it is, and goes on. The create then prints a warning with the command that asks about each such file.
+
+The script applies nothing in these cases:
+
+- chezmoi has no state, as before the first seed. The seed fills only an empty folder, so `just sbx install-extensions` applies the config after the seed.
+- The sandbox does not mount coding-agent-config.
+- `just sbx seed` creates the sandbox. An apply before the seed would fill the folders, and the seed fills only an empty folder.
+
 ### Read the sessions on the Mac
 
 `sbx` keeps each shared folder in a folder on the Mac with a hash as its name. A tool on the Mac that lists agent sessions looks for them below a home folder, such as `~/.claude/projects`. So `just sbx home` makes `~/.local/state/coding-agent-sandbox/home`, with a link for each shared folder at its path below the home of the sandbox, and prints that folder. `just sbx create` runs it for a new sandbox.

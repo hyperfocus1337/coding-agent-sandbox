@@ -38,8 +38,11 @@ default:
 
 # Create the sandbox, when it does not exist, with the template, the kit and the folders.
 [group('sandbox')]
-create:
-    @bash ../scripts/sbx/setup/create.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}"
+create: (_create "")
+
+# FLAGS: --no-config for a create without the agent config. See the header of create.sh.
+_create FLAGS:
+    @bash ../scripts/sbx/setup/create.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}" {{ FLAGS }}
 
 # sbx has no start command. `sbx exec` starts a stopped sandbox, and the kit keeps it running.
 
@@ -185,9 +188,11 @@ keys:
         echo "Set SBX_SSH_KEYS in .env. See docs/sandboxes/connections.md." >&2
     fi
 
+# A sandbox that the seed creates gets no agent config: the apply would fill the folders first.
+
 # Fill the shared folders of the kit from the devcontainer and from config/.
 [group('setup')]
-seed: create
+seed: (_create "--no-config")
     @bash ../scripts/sbx/setup/seed.sh "{{ NAME }}" "{{ CONTAINER }}"
 
 # A tool on the Mac reads the sessions of the sandbox below this folder, as below a home folder.

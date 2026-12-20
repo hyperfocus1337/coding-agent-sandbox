@@ -211,7 +211,7 @@ class SbxRecipeTests(unittest.TestCase):
         result = self.just("create")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        ls, create, git, inspect = self.calls("sbx")
+        ls, create, git, inspect, config = self.calls("sbx")
         self.assertEqual(ls, ["ls", "--format", "json"])
         # The new sandbox moves the git settings that sbx wrote into a shared folder
         self.assertEqual(
@@ -219,6 +219,15 @@ class SbxRecipeTests(unittest.TestCase):
         )
         # It then links the shared folders of the kit below one folder on the Mac
         self.assertEqual(inspect, ["inspect", NAME, "--format", "json"])
+        # The new disk gets the agent config of the repository next to this one
+        self.assertEqual(
+            config,
+            [
+                *("exec", NAME, "bash"),
+                f"{self.root}/scripts/sbx/setup/agent-config.sh",
+                f"{self.root.parent}/coding-agent-config",
+            ],
+        )
         self.assertEqual(
             create,
             [
@@ -362,7 +371,7 @@ class SbxRecipeTests(unittest.TestCase):
         calls = self.calls("sbx")
         self.assertEqual(
             [call[0] for call in calls],
-            ["ls", "create", "exec", "inspect", "ls", "exec"],
+            ["ls", "create", "exec", "inspect", "exec", "ls", "exec"],
         )
         # exec.sh starts the session, with its mark on the processes of the agent
         self.assertEqual(
@@ -599,7 +608,7 @@ class SbxRecipeTests(unittest.TestCase):
         calls = self.calls("sbx")
         self.assertEqual(
             [call[0] for call in calls],
-            ["ls", "create", "exec", "inspect", "ls", "exec"],
+            ["ls", "create", "exec", "inspect", "exec", "ls", "exec"],
         )
         self.assertEqual(calls[1][calls[1].index("--name") + 1], "example")
         self.assertEqual(calls[-1][8:], ["-w", str(self.project), "example", "fish"])
@@ -753,6 +762,65 @@ class SbxRecipeTests(unittest.TestCase):
                 f"include.path={self.home}/.config/git/gitconfig",
                 "safe.directory=/data/example",
             ],
+        )
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "needs chezmoi")
+    def test_agent_config_writes_the_targets_that_a_new_disk_lost(self):
+        source = self.home / "source"
+        for path, text in (
+            ("dot_config/fish/example.fish", "example\n"),
+            ("dot_claude/rule.md", "rule\n"),
+        ):
+            (source / path).parent.mkdir(parents=True)
+            (source / path).write_text(text)
+        fish = self.home / ".config" / "fish"
+        rule = self.home / ".claude" / "rule.md"
+        # chezmoi keeps its state below HOME only without this variable
+        env = {**self.env}
+        env.pop("XDG_CONFIG_HOME", None)
+
+        def agent_config():
+            return subprocess.run(
+                [*("bash", ROOT / "scripts/sbx/setup/agent-config.sh"), source],
+                check=False,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+
+        # Shared folders that chezmoi never wrote wait for the seed
+        self.assertEqual(agent_config().returncode, 0)
+        self.assertFalse(rule.exists())
+
+        subprocess.run(
+            [*("chezmoi", "apply", "--source", source), "--destination", self.home],
+            check=True,
+            env=env,
+        )
+        # A new sandbox: the disk is new, and the state of chezmoi stays
+        shutil.rmtree(fish)
+        result = agent_config()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((fish / "example.fish").read_text(), "example\n")
+
+        # A file that changed in a shared folder stays, and the new disk gets the others
+        shutil.rmtree(fish)
+        rule.write_text("changed\n")
+        result = agent_config()
+        self.assertEqual(result.returncode, 1)
+        # chezmoi cannot ask, so it reports the file
+        self.assertIn(".claude/rule.md", result.stderr)
+        self.assertEqual(rule.read_text(), "changed\n")
+        self.assertEqual((fish / "example.fish").read_text(), "example\n")
+
+    def test_seed_creates_the_sandbox_without_the_agent_config(self):
+        self.just("seed")
+
+        calls = self.calls("sbx")
+        self.assertEqual(calls[1][0], "create")
+        # An apply before the seed would fill the folders, and the seed fills only an empty one
+        self.assertFalse(
+            any("agent-config.sh" in arg for call in calls for arg in call)
         )
 
     def test_seed_refuses_a_sandbox_from_before_the_git_mount(self):
