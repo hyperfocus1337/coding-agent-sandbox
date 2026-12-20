@@ -76,11 +76,13 @@ RUN ARCH=$(uname -m) && \
     unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/awscliv2.zip /tmp/aws
 
 # Cap CLI from the stage above. libavdevice61 pulls the FFmpeg 7 runtime libraries that the binary
-# links; the ffmpeg of mise below is a conda package with its own libraries and does not serve it.
+# links, with libasound2 and libx11; no package pulls PipeWire, so it is named. The ffmpeg of mise
+# below is a conda package with its own libraries and does not serve the binary.
 # `cap version` loads every shared library, so a missing one fails the build here.
 # Runtime setup, not in the image: CAP_SERVER_URL and CAP_API_KEY, see docs/tooling/images.md.
 COPY --from=cap-cli /cap /usr/local/bin/cap
-RUN apt-get update && apt-get install -y --no-install-recommends libavdevice61 && \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libavdevice61 libpipewire-0.3-0t64 && \
     rm -rf /var/lib/apt/lists/* && \
     cap version --json >/dev/null
 
