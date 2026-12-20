@@ -12,7 +12,7 @@
 # directly: through just it would cost one more process per completion. It reads the
 # mount list and walks the folders on the Mac, so it needs no sandbox.
 function _cbx_projects --description "List the projects of the coding-agent-sandbox sandbox"
-    bash $HOME/Repositories/agents/coding-agent-sandbox/scripts/sbx/setup/projects.sh 2>/dev/null
+    bash $HOME/Repositories/agents/coding-agent-sandbox/scripts/sbx/setup/host/projects.sh 2>/dev/null
 end
 
 # Candidates for `cbx add`: org dirs under ~/Repositories, minus the groups already

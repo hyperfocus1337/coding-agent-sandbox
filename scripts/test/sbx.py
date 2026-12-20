@@ -215,7 +215,13 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(ls, ["ls", "--format", "json"])
         # The new sandbox moves the git settings that sbx wrote into a shared folder
         self.assertEqual(
-            git, ["exec", NAME, "bash", f"{self.root}/scripts/sbx/setup/git-config.sh"]
+            git,
+            [
+                "exec",
+                NAME,
+                "bash",
+                f"{self.root}/scripts/sbx/setup/sandbox/git-config.sh",
+            ],
         )
         # It then links the shared folders of the kit below one folder on the Mac
         self.assertEqual(inspect, ["inspect", NAME, "--format", "json"])
@@ -224,7 +230,7 @@ class SbxRecipeTests(unittest.TestCase):
             config,
             [
                 *("exec", NAME, "bash"),
-                f"{self.root}/scripts/sbx/setup/agent-config.sh",
+                f"{self.root}/scripts/sbx/setup/sandbox/agent-config.sh",
                 f"{self.root.parent}/coding-agent-config",
             ],
         )
@@ -742,7 +748,10 @@ class SbxRecipeTests(unittest.TestCase):
 
         for _ in range(2):
             subprocess.run(
-                ["bash", ROOT / "scripts" / "sbx" / "setup" / "git-config.sh"],
+                [
+                    "bash",
+                    ROOT / "scripts" / "sbx" / "setup" / "sandbox" / "git-config.sh",
+                ],
                 check=True,
                 env=self.env,
             )
@@ -781,7 +790,7 @@ class SbxRecipeTests(unittest.TestCase):
 
         def agent_config():
             return subprocess.run(
-                [*("bash", ROOT / "scripts/sbx/setup/agent-config.sh"), source],
+                [*("bash", ROOT / "scripts/sbx/setup/sandbox/agent-config.sh"), source],
                 check=False,
                 capture_output=True,
                 text=True,
@@ -1042,7 +1051,10 @@ class PathsTests(unittest.TestCase):
     def paths(self):
         return subprocess.run(
             [
-                *("python3", str(ROOT / "scripts" / "sbx" / "setup" / "paths.py")),
+                *(
+                    "python3",
+                    str(ROOT / "scripts" / "sbx" / "setup" / "host" / "paths.py"),
+                ),
                 *("--map", f"{self.OLD}={self.NEW}"),
                 *(
                     f"/home/agent/{name}={self.state / name}"

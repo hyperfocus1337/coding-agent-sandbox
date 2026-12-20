@@ -58,7 +58,7 @@ At each create, `create.sh` reads the digest that the tag has at that moment, wi
 
 The image is private. `sbx` pulls a private image with a registry secret, which `sbx secret set --registry ghcr.io --password-stdin` stores from a token with the scope `read:packages`. `gh auth refresh --scopes read:packages` adds that scope to the token of `gh`, and `gh auth token` prints the token. The secret is a copy of the token, so store it again when `gh` gets a new one.
 
-`cbx --recreate` removes the sandbox before the create, and a pull of the full template took 27 minutes. So it first runs `just sbx pull-template`, which gets the template into `sbx` while the sandbox stays as it is. `sbx` pulls a template only when it creates a sandbox, so [`pull.sh`](../../scripts/sbx/setup/pull.sh) creates the sandbox `<name>-pull` without the kit and the folders, and removes it. With the template in `sbx`, that takes about 20 seconds. A pull that fails stops `cbx --recreate`, and the sandbox stays.
+`cbx --recreate` removes the sandbox before the create, and a pull of the full template took 27 minutes. So it first runs `just sbx pull-template`, which gets the template into `sbx` while the sandbox stays as it is. `sbx` pulls a template only when it creates a sandbox, so [`pull.sh`](../../scripts/sbx/setup/host/pull.sh) creates the sandbox `<name>-pull` without the kit and the folders, and removes it. With the template in `sbx`, that takes about 20 seconds. A pull that fails stops `cbx --recreate`, and the sandbox stays.
 
 When the create fails after the remove, create the sandbox from the local template, if `just sbx build` loaded one. It stays in `sbx` until you remove it:
 

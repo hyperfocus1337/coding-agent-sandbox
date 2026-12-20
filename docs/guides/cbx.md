@@ -46,7 +46,7 @@ ln -s ~/Repositories/agents/coding-agent-sandbox/host/fish/completions/cbx.fish 
 
 The projects have the keys that `cas` uses: each git repo in a group mount, such as `acme/renovate`, and each project mount, such as `chezmoi`. Name a project by its repo, by `org/repo`, by a path, or by `.` inside it. A name that two repos share is refused, with both keys. A subfolder of a project needs its path, for example `cbx cd ./src`.
 
-The sandbox mounts each project at its path on the Mac, so `cbx` gives the agent that path. [`scripts/sbx/setup/projects.sh`](../../scripts/sbx/setup/projects.sh) reads the mounts from the mount list, `sbx/mounts.yml`, and looks for the repos on the Mac. So the list needs no sandbox, and it shows a mount that was added after the sandbox was created. `cbx` refuses to start an agent in such a folder, and `cbx --recreate` mounts it.
+The sandbox mounts each project at its path on the Mac, so `cbx` gives the agent that path. [`scripts/sbx/setup/host/projects.sh`](../../scripts/sbx/setup/host/projects.sh) reads the mounts from the mount list, `sbx/mounts.yml`, and looks for the repos on the Mac. So the list needs no sandbox, and it shows a mount that was added after the sandbox was created. `cbx` refuses to start an agent in such a folder, and `cbx --recreate` mounts it.
 
 ### Mounts
 

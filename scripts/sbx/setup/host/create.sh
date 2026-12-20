@@ -98,7 +98,7 @@ pull=never
 record="$image"
 if [[ "$image" != "$local_image" ]]; then
   # shellcheck source-path=SCRIPTDIR
-  . "$root/scripts/sbx/setup/template.sh"
+  . "$root/scripts/sbx/setup/host/template.sh"
   template="$(pin_template "$image")"
   pull=missing
   record="$image ${template##*@}"
@@ -113,11 +113,11 @@ sbx create --pull "$pull" --template "$template" --kit "$root/sbx/kits/agent-sta
   shell "${folders[@]}" "${others[@]}"
 mkdir -p "$HOME/.local/state/coding-agent-sandbox/template"
 echo "$record" >"$HOME/.local/state/coding-agent-sandbox/template/$name"
-sbx exec "$name" bash "$root/scripts/sbx/setup/git-config.sh"
-bash "$root/scripts/sbx/setup/home.sh" "$name" >/dev/null
+sbx exec "$name" bash "$root/scripts/sbx/setup/sandbox/git-config.sh"
+bash "$root/scripts/sbx/setup/host/home.sh" "$name" >/dev/null
 [[ "${4:-}" != --no-config ]] || exit 0
 config="$(dirname "$root")/coding-agent-config"
-if ! sbx exec "$name" bash "$root/scripts/sbx/setup/agent-config.sh" "$config"; then
+if ! sbx exec "$name" bash "$root/scripts/sbx/setup/sandbox/agent-config.sh" "$config"; then
   echo "Warning: the agent config is not complete in the sandbox $name." >&2
   echo "Apply the rest with: SBX_NAME=$name just --justfile $config/Justfile chezmoi-sandbox" >&2
 fi

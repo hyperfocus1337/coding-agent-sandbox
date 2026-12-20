@@ -97,7 +97,7 @@ After the seed, each setup has its own copy of the state, and a session of one s
 
 ### Paths in the copy
 
-The seed runs `scripts/sbx/setup/paths.py` on each folder that it copied. For each group and project mount of the mount list, the script changes the `/workspaces` path to the folder on the Mac. It changes only the copy, not the devcontainer.
+The seed runs `scripts/sbx/setup/host/paths.py` on each folder that it copied. For each group and project mount of the mount list, the script changes the `/workspaces` path to the folder on the Mac. It changes only the copy, not the devcontainer.
 
 | Agent    | What changes                                                                                                                                             |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -117,14 +117,14 @@ A changed file keeps its modification time, because the agents sort the sessions
 
 Two paths of the table follow from what `sbx` does in a sandbox:
 
-- `sbx` sets `safe.directory` and `core.checkStat` with `git config --global` at the create. A new sandbox has no `~/.gitconfig` then, so git writes them to `~/.config/git/config`, a file that chezmoi of coding-agent-config manages, and chezmoi then asks before each apply. So `just sbx create` runs [`git-config.sh`](../../scripts/sbx/setup/git-config.sh) in the new sandbox. It moves these lines to `~/.gitconfig`, on the disk of the sandbox, and adds the include of the git identity there. In a check on 2026-12-13, `~/.gitconfig` stayed as it was through a stop and a start.
+- `sbx` sets `safe.directory` and `core.checkStat` with `git config --global` at the create. A new sandbox has no `~/.gitconfig` then, so git writes them to `~/.config/git/config`, a file that chezmoi of coding-agent-config manages, and chezmoi then asks before each apply. So `just sbx create` runs [`git-config.sh`](../../scripts/sbx/setup/sandbox/git-config.sh) in the new sandbox. It moves these lines to `~/.gitconfig`, on the disk of the sandbox, and adds the include of the git identity there. In a check on 2026-12-13, `~/.gitconfig` stayed as it was through a stop and a start.
 - `sbx` sets `GH_TOKEN` to a placeholder, and its proxy puts in the token of the secret store (`sbx secret ls`). A `gh auth login` in the sandbox has no effect, because the variable wins.
 
 ### The agent config in a new sandbox
 
 `~/.config/chezmoi` keeps the state of chezmoi: for each file, what chezmoi wrote last. The disk of the sandbox is not shared, so a new sandbox has the state but not the files that chezmoi wrote to the disk, such as `~/.config/fish/conf.d`. chezmoi then asks before it writes each of these files again.
 
-So `just sbx create` runs [`agent-config.sh`](../../scripts/sbx/setup/agent-config.sh) in the new sandbox. It applies the chezmoi source of coding-agent-config, the repository next to this one, in two steps:
+So `just sbx create` runs [`agent-config.sh`](../../scripts/sbx/setup/sandbox/agent-config.sh) in the new sandbox. It applies the chezmoi source of coding-agent-config, the repository next to this one, in two steps:
 
 1. With `--force`, which does not ask: only the files that are gone, and the folders whose mode changed. Neither has content to lose.
 2. Without `--force`: all the rest, with the scripts of the chezmoi source, as `just chezmoi` of coding-agent-config does.

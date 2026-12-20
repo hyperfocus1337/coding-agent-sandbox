@@ -42,7 +42,7 @@ create: (_create "")
 
 # FLAGS: --no-config for a create without the agent config. See the header of create.sh.
 _create FLAGS:
-    @bash ../scripts/sbx/setup/create.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}" {{ FLAGS }}
+    @bash ../scripts/sbx/setup/host/create.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}" {{ FLAGS }}
 
 # sbx has no start command. `sbx exec` starts a stopped sandbox, and the kit keeps it running.
 
@@ -88,14 +88,14 @@ run AGENT FOLDER="." *ARGS: keys create
 [no-exit-message]
 [positional-arguments]
 projects VIEW="":
-    @bash ../scripts/sbx/setup/projects.sh ${1:+"$1" "{{ NAME }}"}
+    @bash ../scripts/sbx/setup/host/projects.sh ${1:+"$1" "{{ NAME }}"}
 
 # Print the folder on the Mac that a project name or a path means, or refuse it.
 [group('projects')]
 [no-exit-message]
 [positional-arguments]
 resolve-project PROJECT:
-    @bash ../scripts/sbx/setup/projects.sh "$1"
+    @bash ../scripts/sbx/setup/host/projects.sh "$1"
 
 # The mount recipes of the Justfile name a folder by its path below /workspaces of the
 # devcontainer, such as groups/acme/renovate. `cbx rename` gets that name here.
@@ -105,7 +105,7 @@ resolve-project PROJECT:
 [no-exit-message]
 [positional-arguments]
 mount-path PROJECT:
-    @bash ../scripts/sbx/setup/projects.sh --mount "$1"
+    @bash ../scripts/sbx/setup/host/projects.sh --mount "$1"
 
 # RESUME is the command of the caller that resumes a session. Each line ends in that command,
 # the session id and the folder of the session, so cbx passes `cbx resume claude`.
@@ -168,7 +168,7 @@ build:
 # Get the template of a registry into Docker Sandboxes, so that the next create needs no pull.
 [group('setup')]
 pull-template:
-    @bash ../scripts/sbx/setup/pull.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}"
+    @bash ../scripts/sbx/setup/host/pull.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}"
 
 # sbx forwards the SSH agent of the Mac into a sandbox, and a sandbox can use each key in that
 # agent. So this loads only the keys that SBX_SSH_KEYS names (.env): file names in ~/.ssh, or
@@ -193,7 +193,7 @@ keys:
 # Fill the shared folders of the kit from the devcontainer and from config/.
 [group('setup')]
 seed: (_create "--no-config")
-    @bash ../scripts/sbx/setup/seed.sh "{{ NAME }}" "{{ CONTAINER }}"
+    @bash ../scripts/sbx/setup/host/seed.sh "{{ NAME }}" "{{ CONTAINER }}"
 
 # A tool on the Mac reads the sessions of the sandbox below this folder, as below a home folder.
 # `create` makes the links. Run this after a change of the kit.
@@ -201,7 +201,7 @@ seed: (_create "--no-config")
 # Link the shared folders of the kit below one folder on the Mac, and print that folder.
 [group('setup')]
 home:
-    @bash ../scripts/sbx/setup/home.sh "{{ NAME }}"
+    @bash ../scripts/sbx/setup/host/home.sh "{{ NAME }}"
 
 # All sandboxes with the agent-state kit share one ~/.ssh folder on the Mac, for the SSH client
 # config and the public keys. `seed` fills it.
