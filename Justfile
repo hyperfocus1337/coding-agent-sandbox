@@ -13,6 +13,8 @@ IMAGE_TOOLING := "ghcr.io/hyperfocus1337/coding-agent-sandbox/tooling"
 IMAGE_PYTHON := "ghcr.io/hyperfocus1337/coding-agent-sandbox/python"
 # Adds the large tools that the cloud template skips (Emacs, ffmpeg, Azure/AWS/Oracle CLIs) on top of python.
 IMAGE_EXTRAS := "ghcr.io/hyperfocus1337/coding-agent-sandbox/extras"
+# The Cap CLI binary that the extras layer copies. Not a layer of the chain.
+IMAGE_CAP_CLI := "ghcr.io/hyperfocus1337/coding-agent-sandbox/cap-cli"
 # Adds script-based AI agent installers + agent config (Claude Code, Tessl, apm) on top of extras. The sbx template of Dockerfile.sbx builds on this image.
 IMAGE_AGENT := "ghcr.io/hyperfocus1337/coding-agent-sandbox/agent"
 
@@ -171,11 +173,22 @@ build-python:
         --file Dockerfile.python \
         .
 
+# Not part of `build`: build-extras takes {{ IMAGE_CAP_CLI }}:latest, from this recipe or from GHCR.
+# Cap CLI binary image for the extras layer (a Rust build of about 7 minutes, needs 8 GiB of memory).
+[group('build')]
+build-cap-cli:
+    docker build \
+        --tag "{{ IMAGE_CAP_CLI }}:{{ VERSION }}" \
+        --tag "{{ IMAGE_CAP_CLI }}:latest" \
+        --file Dockerfile.cap-cli \
+        .
+
 # Extras layer on top of {{ IMAGE_PYTHON }}:latest (large tools that the cloud template skips).
 [group('build')]
 build-extras:
     docker build \
         --build-arg BASE_IMAGE="{{ IMAGE_PYTHON }}:latest" \
+        --build-arg CAP_CLI_IMAGE="{{ IMAGE_CAP_CLI }}:latest" \
         --tag "{{ IMAGE_EXTRAS }}:{{ VERSION }}" \
         --tag "{{ IMAGE_EXTRAS }}:latest" \
         --file Dockerfile.extras \
