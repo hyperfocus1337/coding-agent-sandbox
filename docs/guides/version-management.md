@@ -1,6 +1,6 @@
 # Tool and language version management
 
-Languages (Node, Python) and the pinned release binaries (git-delta, git-lfs, glab, just, just-lsp, terraform, kubectl, helm, kustomize, k3s, yq, starship, shfmt, gitleaks, betterleaks, vale, dcg, rclone, worktrunk, d2) plus the package managers (pnpm, yarn, uv) the JS developer CLIs from npm (typescript, prettier, eslint, oxlint, biome and others) and the Python CLIs from PyPI (ruff, pyright, pytest, ansible, markitdown, oci-cli and others) are all installed and pinned through [mise](https://github.com/jdx/mise). This replaces the old hand-rolled system (`versions.lock` + `scripts/versions/{manifest,install,resolve}.sh`) and the Corepack dance.
+Languages (Node, Python) and the pinned release binaries (git-delta, git-lfs, glab, just, just-lsp, terraform, kubectl, helm, kustomize, k3s, yq, starship, shfmt, gitleaks, betterleaks, vale, typos, dcg, rclone, worktrunk, d2) plus the package managers (pnpm, yarn, uv) the JS developer CLIs from npm (typescript, prettier, eslint, oxlint, biome and others) and the Python CLIs from PyPI (ruff, pyright, pytest, ansible, markitdown, oci-cli and others) are all installed and pinned through [mise](https://github.com/jdx/mise). This replaces the old hand-rolled system (`versions.lock` + `scripts/versions/{manifest,install,resolve}.sh`) and the Corepack dance.
 
 ## How it works
 
@@ -14,13 +14,13 @@ ENV PATH="/usr/local/share/mise/shims:$PATH"
 
 Every version lives in one file: [`mise.toml`](../../mise.toml) at the repo root. `Dockerfile.base` COPYs it in as mise's global config (`/usr/local/share/mise/config.toml`), then each layer materializes only its subset with `mise install <tools>`, reading the pins from that config:
 
-| Layer                | `mise install …`                                                                                                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile.base`    | `yq`, `starship`                                                                                                                                                                       |
-| `Dockerfile.node`    | `node`, `pnpm`, `yarn`, the `npm:` tools except `npm:@playwright/cli`                                                                                                                  |
-| `Dockerfile.tooling` | `glab`, `just`, `terraform`, `kubectl`, `helm`, `kustomize`, `k3s`, `git-delta`, `git-lfs`, `just-lsp`, `shfmt`, `gitleaks`, `betterleaks`, `vale`, `dcg`, `rclone`, `worktrunk`, `d2` |
-| `Dockerfile.python`  | `python`, `uv`, the `pypi:` tools except `pypi:ansible-core` and `pypi:oci-cli`                                                                                                        |
-| `Dockerfile.extras`  | `conda:emacs`, `conda:ffmpeg`, `yt-dlp`, `pypi:ansible-core`, `pypi:oci-cli`, `npm:@playwright/cli`                                                                                    |
+| Layer                | `mise install …`                                                                                                                                                                                |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Dockerfile.base`    | `yq`, `starship`                                                                                                                                                                                |
+| `Dockerfile.node`    | `node`, `pnpm`, `yarn`, the `npm:` tools except `npm:@playwright/cli`                                                                                                                           |
+| `Dockerfile.tooling` | `glab`, `just`, `terraform`, `kubectl`, `helm`, `kustomize`, `k3s`, `git-delta`, `git-lfs`, `just-lsp`, `shfmt`, `gitleaks`, `betterleaks`, `vale`, `typos`, `dcg`, `rclone`, `worktrunk`, `d2` |
+| `Dockerfile.python`  | `python`, `uv`, the `pypi:` tools except `pypi:ansible-core` and `pypi:oci-cli`                                                                                                                 |
+| `Dockerfile.extras`  | `conda:emacs`, `conda:ffmpeg`, `yt-dlp`, `pypi:ansible-core`, `pypi:oci-cli`, `npm:@playwright/cli`                                                                                             |
 
 `mise install <tool>` installs the tool into `MISE_DATA_DIR` at the version pinned in `mise.toml` and writes a shim onto `PATH`. Because the shims dir is on `PATH`, the tools resolve in any shell without activation; `config.fish` additionally runs `mise activate fish` so a developer can `mise use` new tools at runtime.
 

@@ -246,10 +246,11 @@ USER $USERNAME
 # backend too, which fetches the Perl script from the release. dcg (destructive
 # command guard) also uses the github backend. rclone syncs files to and from cloud storage.
 # worktrunk (`wt`) manages git worktrees. d2 compiles the diagrams of the architect command.
+# typos checks the spelling in source code.
 # The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
-    mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale github:Dicklesworthstone/destructive_command_guard rclone worktrunk d2
+    mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale typos github:Dicklesworthstone/destructive_command_guard rclone worktrunk d2
 
 # The fish function of worktrunk, and its completions: `wt switch` changes the directory of the
 # shell only through the function. `wt config shell install` writes the same to the dotfiles of
