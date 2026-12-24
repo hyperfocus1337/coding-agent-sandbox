@@ -151,7 +151,8 @@ capabilities:
 
   # herdr-core (hc), for a host Herdr that adds the sandbox as a machine. `just sbx seed` copies
   # config/herdr-core into the first folder. The second one keeps the identity of the core, so
-  # the machine connects again after `sbx rm`. See docs/guides/herdr.md.
+  # the machine connects again after `sbx rm`. See
+  # docs/sandboxes/connections.md#herdr.
   - type: com.docker.sandbox/host-mount@1
     description: herdr-core settings
     config:

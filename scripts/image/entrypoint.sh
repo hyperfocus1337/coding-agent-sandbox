@@ -22,7 +22,8 @@ fi
 # Give login shells the container environment (image ENV and compose `environment:`). A login
 # shell that starts with an empty environment gets only HOME and PATH, and herdr-core (hc) takes
 # the environment of its terminals from such a shell. Without this file, an agent that hc starts
-# has no CLAUDE_CONFIG_DIR and shows its first-run setup. See docs/guides/herdr.md.
+# has no CLAUDE_CONFIG_DIR and shows its first-run setup. See the Herdr guide of the
+# coding-agent-container repository.
 #
 # Each line sets a variable only when it is unset, so a value from `docker exec -e` stays. HOME
 # is the one of root here, and 00-image-path.sh sets PATH. Bash reads the environment with
