@@ -69,13 +69,14 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     done
 
 # ===== git, built from the official upstream release tarball =====
-# From source, because apt trixie is too old for worktree.useRelativePaths.
+# From source, because apt trixie is too old for worktree.useRelativePaths, and trixie-backports
+# (2.53.0) lacks the fixes of 2.53.1. Use backports when it has 2.53.1 or newer.
 # To bump, change GIT_VERSION and both hashes together. The greps after ./configure stop a build
 # that has no https transport. Git 3.0 needs Rust, so NO_RUST=1 must go then.
 # See docs/tooling/install-notes.md#git.
-ARG GIT_VERSION=2.56.0
-ARG GIT_SHA256=26c56c296b38c0695b26fa95f475f1d01704d2d38e73465ca30b0b2f5dc789d3
-ARG GIT_MANPAGES_SHA256=1f62a7fabaa36a0469c4d51fe247d12e7e246b890d2b8b49aec91df610f417c7
+ARG GIT_VERSION=2.56.1
+ARG GIT_SHA256=f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f
+ARG GIT_MANPAGES_SHA256=6ea093f15745a9ac85fe1b1d4fe488413d54e68d0fcb10bab62f047f362cf6de
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
     set -eux; \
