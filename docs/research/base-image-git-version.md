@@ -1,8 +1,18 @@
 # Investigation: is there a base image with a newer git than debian:trixie-slim?
 
-The devcontainer needs git 2.48 or newer for `worktree.useRelativePaths`. Without it, a worktree created on a macOS host is unusable in the container: its `.git` file points at `/Users/...` instead of a path under `/workspaces`. Debian trixie ships git 2.47.3, so [Dockerfile.tooling](../../Dockerfile.tooling) builds git 2.55.0 from the official kernel.org source tarball (see [apt-packages.md](../tooling/apt-packages.md) and the git block in that Dockerfile).
+The devcontainer needs git 2.48 or newer for `worktree.useRelativePaths`. Without it, a worktree created on a macOS host is unusable in the container: its `.git` file points at `/Users/...` instead of a path under `/workspaces`. Debian trixie ships git 2.47.3, so [Dockerfile.tooling](../../Dockerfile.tooling) builds git from the official kernel.org source tarball (see [apt-packages.md](../tooling/apt-packages.md) and the git block in that Dockerfile).
 
 This note records whether another base image could supply a new enough git from its package manager and let the source build go away.
+
+## Update of 2026-12-24
+
+The verdict stays the same, but the reason changed. `trixie-backports` now has git 2.53.0, which is new enough for `worktree.useRelativePaths`. In an apt simulation on trixie arm64, it replaces only `git` and `git-man` and removes nothing. The extracted package passed a test of relative worktrees, `git grep -P` and HTTPS.
+
+The source build stays because of security fixes. Git 2.56.1 and 2.53.1 (2026-11-10) fix six CVEs, and CVE-2026-111760 lets a malicious repository run code during a recursive clone. The [Debian security tracker](https://security-tracker.debian.org/tracker/source-package/git) lists trixie, forky and sid as vulnerable, and the 2.53.0 backport is older than the fix.
+
+**When to remove the source build:** when `trixie-backports` has git 2.53.1 or newer, or a 2.53.0 revision with these fixes. Then install `git` with `-t trixie-backports`. A newer base image does not help: forky has git 2.53.0 without the fixes, its hard freeze is planned for 2027-05-15, and Docker has no apt repository for it.
+
+The sections below are the state of 2026-08-19, except where they give a later date.
 
 ## Verdict
 
@@ -35,7 +45,7 @@ Notes on the rejected entries:
 
 ## Why the apt options do not work
 
-**No git in trixie-backports.** The Debian sources API lists git in trixie (2.47.3), forky (2.53.0), sid (2.55.0) and experimental only. There is no backport to enable.
+**No git in trixie-backports on 2026-08-19.** This is no longer true, see the update above. The Debian sources API lists git in trixie (2.47.3), forky (2.53.0), sid (2.55.0) and experimental only. There was no backport to enable.
 
 **Pinning the sid package into trixie fails.** Tested, not assumed:
 
@@ -49,9 +59,11 @@ This is the Debian time64 transition. trixie has `libcurl3t64-gnutls` 8.14, sid 
 
 **Ubuntu has no usable chromium package.** On Ubuntu 26.04 the only source package is `chromium-browser 2:1snap1-0ubuntu4` in `universe`, a transitional package that installs the chromium snap. There is no snapd in the container, so it fails. [Dockerfile.tooling](../../Dockerfile.tooling) installs the Debian `chromium` deb for two reasons: it is arch-correct (puppeteer's own download once fetched an amd64 binary on arm64 and crashed with `Dynamic loader not found: /lib64/ld-linux-x86-64.so.2`), and it ships a SUID `chrome-sandbox`, so headless runs need no `--no-sandbox`. Replacing it with a browser downloaded by puppeteer or playwright loses the sandbox.
 
-## Why mise cannot supply git either
+## Why mise does not supply git either
 
-Recorded here because it is the same question from the other side. git publishes no release binaries: `git/git` has zero GitHub release assets, so `ubi:` and `github:` return HTTP 404 on the releases API, and there is no aqua registry entry for it. git is not a mise core tool either (those are bun, deno, dotnet, elixir, erlang, go, java, node, python, ruby, rust, swift, zig). Only a third-party asdf plugin could work, and every such plugin compiles from source anyway, with an unpinned and unverified download. See the git note in [version-management.md](../guides/version-management.md).
+The `conda` backend can install git: `conda:git` had 2.56.1 on 2026-12-24. It was rejected because it takes 280 MB, and its system gitconfig points to its own CA bundle. With that bundle, HTTPS to GitHub failed in the container with `self-signed certificate in certificate chain`. The other backends have nothing to install:
+
+Recorded here because it is the same question from the other side. git publishes no release binaries: `git/git` has zero GitHub release assets, so `ubi:` and `github:` return HTTP 404 on the releases API, and there is no aqua registry entry for it. git is not a mise core tool either (those are bun, deno, dotnet, elixir, erlang, go, java, node, python, ruby, rust, swift, zig). A third-party asdf plugin could also work, but every such plugin compiles from source anyway, with an unpinned and unverified download. See the git note in [version-management.md](../guides/version-management.md).
 
 ## Sources
 

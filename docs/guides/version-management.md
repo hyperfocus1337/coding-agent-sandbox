@@ -54,7 +54,13 @@ Failed steps do not stop subsequent updates; the command exits nonzero if any st
 
 ## What is deliberately not on mise
 
-**git** is the notable one. Trixie's apt git is 2.47.3 and `worktree.useRelativePaths` needs 2.48+, but no mise backend can install a newer one: git publishes no release binaries (`git/git` has zero GitHub release assets, and aqua has no entry), so `aqua:`/`ubi:`/`github:` have nothing to download, and git is not a mise core tool. The only mise route is a plugin that compiles from source, which means running third-party bash or vendoring a plugin of our own. Neither is worth it for one tool, so `Dockerfile.tooling` builds git from the official kernel.org tarball in a single block, with `GIT_VERSION` and two sha256 hashes pinned as `ARG`s there. Debian sid's 2.55.0 package was rejected: it depends on `libcurl4-gnutls`, which `Breaks` trixie's `libcurl3t64-gnutls` and would remove `libproxy1v5`, `glib-networking` and the gstreamer plugins with it.
+**git** is the notable one. Trixie's apt git is 2.47.3 and `worktree.useRelativePaths` needs 2.48+.
+
+The mise `conda` backend has a newer one, but `conda:git` takes 280 MB and brings its own CA bundle, with which HTTPS to GitHub failed in the container. The other backends cannot install git: git publishes no release binaries (`git/git` has zero GitHub release assets, and aqua has no entry), so `aqua:`/`ubi:`/`github:` have nothing to download, and git is not a mise core tool.
+
+The remaining mise route is a plugin that compiles from source, which means running third-party bash or vendoring a plugin of our own. Neither is worth it for one tool, so `Dockerfile.tooling` builds git from the official kernel.org tarball in a single block, with `GIT_VERSION` and two sha256 hashes pinned as `ARG`s there.
+
+Debian sid's 2.55.0 package was rejected: it depends on `libcurl4-gnutls`, which `Breaks` trixie's `libcurl3t64-gnutls` and would remove `libproxy1v5`, `glib-networking` and the gstreamer plugins with it. The 2.53.0 package in `trixie-backports` installs, but lacks the security fixes of 2.53.1. For the condition to switch to it, see [base-image-git-version.md](../research/base-image-git-version.md#update-of-2026-12-24).
 
 Base OS utilities stay on apt, the agent CLIs stay on `pnpm add -g`, because `just update-agents` updates them to the latest release in the running container. `@mermaid-js/mermaid-cli` also stays on pnpm: mise refuses its dependency `chromium-bidi@157.0.8090-0`, which has no trusted publisher. semgrep stays a uv tool: it starts itself again as `osemgrep` through the first `semgrep` on `PATH`, and a mise shim refuses that name. See [brew-research.md](../research/brew-research.md) for the per-ecosystem reasoning; mise owns the languages and the version-pinned-binary niche, which is where it fits best.
 
