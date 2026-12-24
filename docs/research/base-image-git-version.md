@@ -10,7 +10,7 @@ The verdict stays the same, but the reason changed. `trixie-backports` now has g
 
 The source build stays because of security fixes. Git 2.56.1 and 2.53.1 (2026-11-10) fix six CVEs, and CVE-2026-111760 lets a malicious repository run code during a recursive clone. The [Debian security tracker](https://security-tracker.debian.org/tracker/source-package/git) lists trixie, forky and sid as vulnerable, and the 2.53.0 backport is older than the fix.
 
-**When to remove the source build:** when `trixie-backports` has git 2.53.1 or newer, or a 2.53.0 revision with these fixes. Then install `git` with `-t trixie-backports`. A newer base image does not help: forky has git 2.53.0 without the fixes, its hard freeze is planned for 2027-05-15, and Docker has no apt repository for it.
+**When to remove the source build:** when the git of `trixie-backports` has these six fixes. The version number alone does not show that: 2.53.1, 2.54.1, 2.55.1 and 2.56.1 have the fixes, and 2.54.0, 2.55.0 and 2.56.0 do not. A Debian revision of an older version can also have them, so check the CVEs in the Debian security tracker. Then install `git` with `-t trixie-backports`. A newer base image does not help: forky has git 2.53.0 without the fixes, its hard freeze is planned for 2027-05-15, and Docker has no apt repository for it.
 
 The sections below are the state of 2026-08-19, except where they give a later date.
 
