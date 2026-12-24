@@ -1,22 +1,17 @@
 # syntax=docker/dockerfile:1
-# Adds Python + uv and the Python CLIs on top of the tooling devcontainer image. The Playwright
-# browser stack is in Dockerfile.extras.
-# Override BASE_IMAGE via `--build-arg` (Justfile/CI pin the tooling devcontainer).
+# Python, uv and the Python CLIs, on top of the tooling image.
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/tooling:latest
 FROM ${BASE_IMAGE}
 
-# Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.
+# The base image does not export it, so declare it again.
 ARG USERNAME=agent
 
-# Numeric uid/gid for the pnpm `--mount=type=cache` in the Playwright section — must match
-# the non-root user so pnpm store writes are owned correctly.
+# Owner of the cache mounts: must match the non-root user.
 ARG USER_UID=1000
 ARG USER_GID=1000
 
-# Python + uv via mise (installed as $USERNAME into the user-owned MISE_DATA_DIR).
-# Versions come from the mise.toml baked into the base image. mise's standalone
-# Python build bundles pip and venv, so no apt python3 is needed.
-# The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
+# Python and uv, with the versions of mise.toml. This Python includes pip and venv.
+# github_token lifts the GitHub API rate limit.
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install python uv
@@ -29,11 +24,9 @@ ENV UV_TOOL_BIN_DIR="/home/$USERNAME/.local/bin"
 # Cache: /home/agent/.cache/uv on /. Projects: each one is its own virtiofs mount under /workspaces.
 ENV UV_LINK_MODE=copy
 
-# Python CLIs from PyPI via mise's pypi backend, which installs each one with uv into its own
-# environment. Versions, extras and the reason for each tool are in the mise.toml baked into
-# the base image. markitdown pins its own Python, which mise fetches from GitHub: hence the token.
-# ansible-lint is here and not in Dockerfile.extras: the lint-code hook of coding-agent-config
-# runs it, also in the cloud template, which skips extras.
+# Python CLIs from PyPI. Versions and the reason for each tool: mise.toml.
+# ansible-lint is here and not in Dockerfile.extras, because the lint-code hook also runs it in the
+# cloud template. markitdown fetches its own Python from GitHub, hence the token.
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install pypi:ansible-lint pypi:ast-grep-cli pypi:freehand-ai pypi:hf pypi:markitdown pypi:markitdown-mcp pypi:pyrefly pypi:pyright pypi:pytest pypi:python-gitlab pypi:ruff

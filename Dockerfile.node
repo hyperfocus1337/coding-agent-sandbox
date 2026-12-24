@@ -1,16 +1,12 @@
 # syntax=docker/dockerfile:1
-# Node.js runtime + all node packages on top of the base devcontainer image.
-# Node/pnpm/yarn move here out of the base image; the JS dev tooling (npm: tools of mise) and
-# every `pnpm add -g` (the npm-based AI CLIs) live here so all node package installs are in
-# one layer. Script/curl-based AI installers stay in Dockerfile.agent (top layer).
+# Node.js and all node packages: the JS developer tools and the npm-based AI CLIs.
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/base:latest
 FROM ${BASE_IMAGE}
 
-# Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.
+# The base image does not export it, so declare it again.
 ARG USERNAME=agent
 
-# Numeric uid/gid for `--mount=type=cache,uid=,gid=` below — must match the non-root user
-# so pnpm store writes are owned correctly.
+# Owner of the cache mounts: must match the non-root user.
 ARG USER_UID=1000
 ARG USER_GID=1000
 
@@ -19,43 +15,28 @@ ARG TARGETARCH
 
 USER $USERNAME
 
-# Node + package managers via mise (installed as $USERNAME into the user-owned
-# MISE_DATA_DIR). Versions come from the mise.toml baked into the base image. The
-# `pnpm add -g` steps below resolve pnpm through the mise shim and install into the
-# PNPM_HOME set in the base image.
-# The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
+# Node and its package managers, with the versions of mise.toml.
+# github_token lifts the GitHub API rate limit.
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install node pnpm yarn npm:oxfmt
 
-# Keep the pnpm store on /, out of the projects. Each project is its own virtiofs mount
-# under /workspaces, and pnpm cannot hardlink across filesystems, so without this it
-# creates a .pnpm-store at the root of every project. pnpm then copies into node_modules.
-# Set as ENV so the bash that the agents run gets it too. pnpm 12 ignores the
-# npm_config_store_dir form.
+# One pnpm store on /, or pnpm makes a .pnpm-store in each project. pnpm 12 ignores the
+# npm_config_store_dir form. See docs/tooling/install-notes.md#pnpm-store.
 ENV pnpm_config_store_dir="/home/$USERNAME/.local/share/pnpm/store"
-# `pnpm add -g` links each package from the global virtual store, by default <store>/links. The
-# store below is a build cache mount, so it is not in the image, and every global CLI points to a
-# missing directory. Keep the global virtual store under PNPM_HOME, in the image.
+# Keep the files of the global CLIs in the image: the store is a cache mount and is not in it.
 ENV pnpm_config_global_virtual_store_dir="/usr/local/share/npm-global/links"
 # Create the store as $USERNAME, so the build cache mounts below do not leave it root-owned.
 RUN mkdir -p "$pnpm_config_store_dir"
 
 # ----- JS dev tooling -----
 
-# The JS developer CLIs (TypeScript, Prettier, markdownlint-cli2,
-# ESLint, Oxlint, Biome, knip, depcheck, ts-prune, neonctl, cf, chrome-devtools-mcp) via mise's
-# npm backend, each in its own folder under MISE_DATA_DIR. Versions and the reason for each tool
-# are in the mise.toml baked into the base image.
+# Versions and the reason for each tool: mise.toml.
 RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install npm:typescript npm:prettier npm:markdownlint-cli2 npm:eslint npm:oxlint npm:@biomejs/biome npm:knip npm:depcheck npm:ts-prune npm:neonctl npm:cf npm:chrome-devtools-mcp
 
-# Mermaid CLI (mmdc): render .mmd diagrams to SVG/PNG/PDF via a headless browser (puppeteer).
-# PUPPETEER_SKIP_DOWNLOAD stops puppeteer's postinstall from fetching its own Chromium (which
-# grabbed an arch-wrong amd64 build on arm64 and failed to launch); instead we point it at the
-# distro chromium apt-installed in Dockerfile.tooling, which runs headless as the non-root user
-# with no --no-sandbox flag through the SUID sandbox of the chromium-sandbox package. The env is
-# also picked up by ad-hoc `pnpm dlx @mermaid-js/mermaid-cli` runs.
+# Mermaid CLI (mmdc): renders .mmd diagrams with the apt Chromium of Dockerfile.tooling.
+# See docs/tooling/install-notes.md#mermaid-cli.
 # shortcut: on pnpm with an ARG pin, not a pinned npm: tool of mise, because mise refuses the
 # dependency chromium-bidi@157.0.8090-0 of 12.2.0: that version has no trusted publisher and an
 # earlier one had. Move it to mise.toml when a mermaid-cli release installs with mise.
@@ -68,24 +49,18 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
     pnpm add -g "@mermaid-js/mermaid-cli@${MERMAID_CLI_VERSION}"
 
 # ----- npm-based AI CLIs -----
-# The npm-installed agent CLIs live here with the rest of the node packages. The
-# curl/script-based agent installers (Claude Code, Tessl, apm) are in
-# Dockerfile.agent instead. The ACP adapters (codex-acp, claude-agent-acp, pi-acp) are in
-# Dockerfile.extras: agent-shell on the Mac starts them with `docker exec`, and nothing does that
-# in a cloud sandbox.
-# Each package has an ARG pin, so that a rebuild installs the same version and the image size
-# changes only with a bump. To bump: `pnpm view <package> version`, then edit the ARG.
-# `just update-agents` still updates Codex and pi to the latest release in a running container.
+# Each package has an ARG pin, so that a rebuild keeps the version and the image size.
+# To bump: `pnpm view <package> version`, then edit the ARG.
+# See docs/tooling/install-notes.md#npm-based-ai-clis.
 
-# Sandbox runtime system deps (bubblewrap/socat/seccomp) as root, next to the
-# @anthropic-ai/sandbox-runtime npm package below that drives them.
+# System packages of the sandbox runtime below.
 USER root
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
     retry apt-get update && apt-get install -y bubblewrap socat seccomp
 USER $USERNAME
 
-# Claude Code sandbox runtime (npm). System deps installed as root just above.
+# Claude Code sandbox runtime
 ARG SANDBOX_RUNTIME_VERSION=0.0.83
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
@@ -108,8 +83,7 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 
 # OpenCode
 # https://opencode.ai/docs/
-# pnpm skips dependency build scripts unless allowed. opencode-ai needs its postinstall
-# to link the platform binary, or the `opencode` command fails.
+# opencode-ai needs its postinstall to link the platform binary, or the command fails.
 ARG OPENCODE_VERSION=1.19.6
 RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER_UID},gid=${USER_GID} \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
@@ -132,9 +106,8 @@ RUN --mount=type=cache,target=/home/$USERNAME/.local/share/pnpm/store,uid=${USER
 
 # ----- smoke test -----
 
-# Run each global CLI once, so a broken install fails the build and CI does not publish the image.
-# The pnpm 12.28.0 bump shipped an image in which no global CLI started. HOME is a tmpfs, because
-# some CLIs write config on the first run, and those files would seed the config volumes.
+# Run each global CLI once, so that a broken install fails the build. HOME is a tmpfs, so that no
+# config file gets into the image. See docs/tooling/install-notes.md#smoke-test.
 RUN --mount=type=tmpfs,target=/tmp/smoke-home \
     export HOME=/tmp/smoke-home; \
     for cli in mmdc srt codex gemini opencode duo pi; do \

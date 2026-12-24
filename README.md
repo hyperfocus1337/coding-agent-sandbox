@@ -68,6 +68,7 @@ The image is a stack of six layers (`base` → `node` → `tooling` → `python`
 
 - [Image layers](docs/tooling/images.md): what each of the six Dockerfiles adds.
 - [apt packages](docs/tooling/apt-packages.md): the OS packages of the base and tooling layers.
+- [Install notes](docs/tooling/install-notes.md): the reasons behind the install steps of the Dockerfiles.
 
 | Path                 | Description                                                                                                    |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |

@@ -1,17 +1,12 @@
 # syntax=docker/dockerfile:1
-# Adds general (non-node) developer tooling on top of the node devcontainer image:
-# GitHub CLI, GitLab CLI, OpenTofu, Docker, git-delta, git-lfs, just, just-lsp, shfmt, gitleaks,
-# betterleaks, dcg, rclone, chezmoi, git (built from the official source tarball, newer than
-# trixie apt). Node packages live in Dockerfile.node; AI agent installers in Dockerfile.agent; the
-# large tools that the cloud template skips (Azure/AWS CLIs, Emacs, ffmpeg) in Dockerfile.extras.
+# General developer tools, git and Chromium, on top of the node image.
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/node:latest
 FROM ${BASE_IMAGE}
 
-# Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.
+# The base image does not export it, so declare it again.
 ARG USERNAME=agent
 
-# Numeric uid/gid for `--mount=type=cache,uid=,gid=` below — must match the non-root user
-# so npm cache writes are owned correctly.
+# Owner of the cache mounts: must match the non-root user.
 ARG USER_UID=1000
 ARG USER_GID=1000
 
@@ -23,11 +18,8 @@ ARG TARGETARCH
 # ----- Root: system-wide installs (apt, dpkg, vendor scripts to /usr/local) -----
 USER root
 
-# AI-agent CLI toolkit + general developer/network/data utilities, moved here from
-# the base image to keep that layer a lean shell baseline. fd-find/bat install under
-# Debian-specific binary names (fdfind/batcat); the symlinks expose fd/bat. shellcheck,
-# yamllint (linters) and zsh (to test zsh scripts) install here too. See README.md ("apt
-# packages").
+# CLI tools for agents and developers. Debian names fd and bat differently, hence the links.
+# See docs/tooling/apt-packages.md.
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
     retry apt-get update && apt-get install -y --no-install-recommends \
@@ -77,34 +69,10 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     done
 
 # ===== git, built from the official upstream release tarball =====
-#
-# Why not apt: trixie caps at git 2.47.3, but worktree.useRelativePaths needs 2.48+ (without
-# it a worktree created on the macOS host is unusable under /workspaces, since its .git file
-# points at /Users/...). sid has 2.55.0 but depends on libcurl4-gnutls, which Breaks trixie's
-# libcurl3t64-gnutls and would drop the libproxy/glib-networking/gstreamer chain with it.
-# Why not mise: git publishes no release binaries (git.git has zero GitHub release assets and
-# no aqua entry), so every mise backend would need a third-party plugin that compiles anyway.
-# Base images with a newer apt git were measured and rejected: docs/research/base-image-git-version.md.
-#
-# Everything git lives in this one block on purpose: build deps, tarball, build, man pages,
-# purge. To bump: change GIT_VERSION and both hashes together, taking them from
-# https://cdn.kernel.org/pub/software/scm/git/sha256sums.asc, which the kernel.org
-# checksum autosigner (key 632D3A06589DA6B1) signs. The maintainer, Junio C Hamano (key
-# 20D04E5A713660A7), signs each tarball in git-<version>.tar.sign. Both keys are in kernel.org's
-# pgpkeys.git. --without-tcltk skips gitk/git-gui, so no tcl/tk; build-essential comes from
-# the base image. The -dev packages are purged in the same layer, after apt-mark pins the
-# runtime libs git links against (all five arrive as auto-installed deps, so --auto-remove
-# would otherwise take them and break the binary).
-#
-# pcre2 is opt-in (`--with-libpcre2`), otherwise `git grep -P` is missing. The
-# config.mak.autogen greps are not decoration: a missing header makes ./configure exit 0 and
-# silently set NO_CURL/NO_EXPAT/NO_OPENSSL (or drop USE_LIBPCRE2), which yields a git with no
-# https transport. Fail the build there instead of shipping that.
-#
-# NO_RUST=1 (both make calls, or install rebuilds the Rust lib) keeps cargo out of the build.
-# In 2.56 the Rust code is only varint plus hash/loose/csum_file wrappers, and NO_RUST
-# compiles the C varint.o instead, so nothing is lost. Git 3.0 makes Rust mandatory: add
-# `cargo` to the deps above and drop both NO_RUST=1 when moving to it.
+# From source, because apt trixie is too old for worktree.useRelativePaths.
+# To bump, change GIT_VERSION and both hashes together. The greps after ./configure stop a build
+# that has no https transport. Git 3.0 needs Rust, so NO_RUST=1 must go then.
+# See docs/tooling/install-notes.md#git.
 ARG GIT_VERSION=2.56.0
 ARG GIT_SHA256=26c56c296b38c0695b26fa95f475f1d01704d2d38e73465ca30b0b2f5dc789d3
 ARG GIT_MANPAGES_SHA256=1f62a7fabaa36a0469c4d51fe247d12e7e246b890d2b8b49aec91df610f417c7
@@ -169,15 +137,8 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
     retry apt-get update && apt-get install -y fonts-powerline
 
-# Chromium: the distro browser puppeteer-based tools (mermaid-cli in Dockerfile.node,
-# chrome-devtools-mcp in Dockerfile.node) drive headlessly. Installed via apt so it is
-# arch-correct (puppeteer's own download previously grabbed an amd64 binary on arm64 and
-# crashed with "Dynamic loader not found: /lib64/ld-linux-x86-64.so.2"). chromium-sandbox
-# ships the SUID chrome-sandbox, so it runs headless as the non-root user WITHOUT --no-sandbox.
-# chromium only recommends that package, so --no-install-recommends needs it named: without it
-# Chromium stops with "No usable sandbox!", because the container cannot make user namespaces.
-# PUPPETEER_EXECUTABLE_PATH points tools here; see Dockerfile.node. fonts-liberation covers
-# common diagram/page text so rendered output is not tofu boxes.
+# Chromium for mermaid-cli and chrome-devtools-mcp (Dockerfile.node). Keep chromium-sandbox:
+# without it, Chromium stops with "No usable sandbox!". See docs/tooling/install-notes.md#chromium.
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
     retry apt-get update && apt-get install -y --no-install-recommends chromium chromium-sandbox fonts-liberation
@@ -200,9 +161,7 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     retry apt-get update && \
     apt-get install -y --no-install-recommends tofu
 
-# Docker CLI, Buildx and Compose from Docker's official apt repository. The daemon runs in the
-# privileged docker:dind sidecar of .devcontainer/docker-compose.yml, which DOCKER_HOST points
-# at, so this unprivileged container gets no dockerd. See docs/guides/docker.md.
+# Docker CLI, Buildx and Compose, without a daemon. See docs/sandboxes/connections.md#docker.
 # https://docs.docker.com/engine/install/debian/
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
@@ -227,10 +186,8 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     docker buildx version; \
     docker compose version
 
-# The git-lfs filter, in the system git config (/usr/local/etc/gitconfig): the devcontainer can
-# bind mount a ~/.gitconfig, which replaces a filter that `git lfs install` writes for the user.
-# These are the 4 values that `git lfs install --system` writes. mise installs the git-lfs binary
-# in the step below.
+# The git-lfs filter, in the system git config, because a mounted ~/.gitconfig replaces the filter
+# of the user. See docs/tooling/install-notes.md#git-lfs.
 RUN git config --system filter.lfs.clean 'git-lfs clean -- %f' && \
     git config --system filter.lfs.smudge 'git-lfs smudge -- %f' && \
     git config --system filter.lfs.process 'git-lfs filter-process' && \
@@ -239,29 +196,18 @@ RUN git config --system filter.lfs.clean 'git-lfs clean -- %f' && \
 # ----- User: user-local binaries (~/.local/bin) -----
 USER $USERNAME
 
-# Pinned release binaries via mise. Versions come from the mise.toml baked into the
-# base image. Short names resolve through mise's registry; git-delta uses its explicit
-# aqua backend and just-lsp (not in the registry) uses the github backend, which downloads +
-# extracts the release binary. git-autofixup (also not in the registry) uses the github
-# backend too, which fetches the Perl script from the release. dcg (destructive
-# command guard) also uses the github backend. rclone syncs files to and from cloud storage.
-# worktrunk (`wt`) manages git worktrees. d2 compiles the diagrams of the architect command.
-# typos checks the spelling in source code.
-# The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
+# Pinned release binaries. Versions and notes: mise.toml.
+# github_token lifts the GitHub API rate limit.
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install glab just terraform tflint rumdl kubectl helm kustomize k3s aqua:dandavison/delta git-lfs github:terror/just-lsp github:torbiak/git-autofixup shfmt gitleaks betterleaks vale typos github:Dicklesworthstone/destructive_command_guard rclone worktrunk d2
 
-# The fish function of worktrunk, and its completions: `wt switch` changes the directory of the
-# shell only through the function. `wt config shell install` writes the same to the dotfiles of
-# the user, which a mounted home replaces, so the image renders both here. Appended to the pre-rendered hooks of Dockerfile.base, which config.fish sources in
-# interactive shells; the pin in mise.toml keeps the output from drifting.
+# The fish function and the completions of worktrunk. `wt switch` changes the directory only
+# through the function. See docs/tooling/install-notes.md#worktrunk.
 RUN { wt config shell init fish; COMPLETE=fish wt; } >> /etc/fish/hooks.fish
 
-# tflint plugins (aws, azurerm, google) for the lint-code hook, in ~/.tflint.d. That dir is not a
-# volume, so a `tflint --init` at runtime is lost on each container recreate. The versions in
-# config/.tflint.hcl must match the bundled hook config in coding-agent-config. tflint reads
-# GITHUB_TOKEN for the GitHub API calls of --init.
+# tflint plugins for the lint-code hook. Keep the versions in config/.tflint.hcl equal to the hook
+# config of coding-agent-config. See docs/tooling/install-notes.md#tflint-plugins.
 RUN --mount=type=bind,source=config/.tflint.hcl,target=/tmp/tflint.hcl \
     --mount=type=secret,id=github_token,env=GITHUB_TOKEN \
     tflint --init --config /tmp/tflint.hcl

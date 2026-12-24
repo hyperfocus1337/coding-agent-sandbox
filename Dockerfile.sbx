@@ -1,20 +1,13 @@
 # syntax=docker/dockerfile:1
-# Experiment, next to the devcontainer: run the agent image as a Docker Sandboxes
-# (sbx) template. The compose setup does not use this image. `just sbx build` makes it on the local
-# agent image, and CI pushes it to GHCR as the image `template`. See docs/sandboxes/template.md.
-#
-# sbx expects a user named agent with UID 1000, passwordless sudo, the proxy variables kept across
-# sudo, and a real /home/agent directory: sbx refuses to start when /home/agent is a symlink. The
-# layers below create that user and that home, so this file adds the sudo rule and Docker Engine.
+# The agent image as a template of Docker Sandboxes (sbx). See docs/sandboxes/template.md.
 
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/agent:latest
 FROM ${BASE_IMAGE}
 
 USER root
 
-# Passwordless sudo removes the password guard of the devcontainer (docs/guides/sudo-password.md).
-# In sbx the microVM is the isolation boundary, and the sandbox proxy needs the proxy variables
-# in root commands such as `sudo apt-get install`.
+# Passwordless sudo, because the microVM is the isolation boundary. sudo keeps the proxy variables,
+# which root commands such as `sudo apt-get install` need.
 COPY --chmod=440 <<EOF /etc/sudoers.d/agent
 agent ALL=(ALL) NOPASSWD:ALL
 Defaults env_keep += "HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy"
@@ -22,10 +15,8 @@ EOF
 
 RUN visudo --check --file=/etc/sudoers.d/agent
 
-# Docker Engine, for `docker` in a sandbox. The agent image has only the CLI, because the
-# devcontainer uses the docker:dind sidecar of compose (docs/guides/docker.md). The engine comes
-# from the apt source that Dockerfile.tooling adds for the CLI. The socket of the engine has the
-# group docker, so agent is in that group.
+# Docker Engine, from the apt source that Dockerfile.tooling adds for the CLI. The socket of the
+# engine has the group docker, so agent is in that group.
 ARG TARGETARCH
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
@@ -35,9 +26,7 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     usermod --append --groups docker agent; \
     dockerd --version
 
-# sbx starts the engine of an image with this label, gives it a disk of its own at
-# /var/lib/docker, and runs the sandbox privileged in its microVM. This is the mechanism of sbx
-# 0.56: the kit capability dockerd@1 takes its place when sbx supports it.
+# sbx starts the engine of an image with this label. See docs/sandboxes/connections.md#docker.
 LABEL com.docker.sandboxes.start-docker="true"
 
 USER agent

@@ -1,11 +1,6 @@
 # syntax=docker/dockerfile:1
-# Large tools that a cloud sandbox does not need, on top of the python devcontainer image: the
-# Playwright browser stack, Ansible (ansible-lint is in Dockerfile.python), Emacs, ffmpeg, yt-dlp,
-# the Azure, AWS and Oracle Cloud CLIs, and the Cap CLI.
-# The cloud of Docker Sandboxes takes an image of at most 3 GiB compressed, so
-# `just sbx cloud image` builds Dockerfile.agent on the python image and skips this layer. The cloud
-# template keeps the apt Chromium of Dockerfile.tooling, for chrome-devtools-mcp. The agent
-# image builds on this layer and has every tool. See docs/sandboxes/cloud.md.
+# Large tools that the cloud template skips to stay below its size limit.
+# See docs/sandboxes/cloud.md#size-limit-of-the-image.
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/python:latest
 
 # The Cap CLI binary, built by Dockerfile.cap-cli. CI passes the tag of the current build.
@@ -14,10 +9,10 @@ FROM ${CAP_CLI_IMAGE} AS cap-cli
 
 FROM ${BASE_IMAGE}
 
-# Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.
+# The base image does not export it, so declare it again.
 ARG USERNAME=agent
 
-# Numeric uid/gid for the cache mounts below: must match the non-root user.
+# Owner of the cache mounts: must match the non-root user.
 ARG USER_UID=1000
 ARG USER_GID=1000
 
@@ -36,23 +31,16 @@ RUN ARCH=$(uname -m) && \
     curl -fsSL --retry 5 --retry-all-errors "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip && \
     unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/awscliv2.zip /tmp/aws
 
-# Cap CLI from the image above. libavdevice61 pulls the FFmpeg 7 runtime libraries that the binary
-# links, with libasound2 and libx11; no package pulls PipeWire, so it is named. The ffmpeg of mise
-# below is a conda package with its own libraries and does not serve the binary.
-# `cap version` loads every shared library, so a missing one fails the build here.
-# Runtime setup, not in the image: CAP_SERVER_URL and CAP_API_KEY, see docs/tooling/images.md.
+# Cap CLI. `cap version` loads every shared library, so a missing one fails the build here.
+# Libraries and runtime setup: docs/tooling/images.md#cap-cli.
 COPY --from=cap-cli /cap /usr/local/bin/cap
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libavdevice61 libpipewire-0.3-0t64 && \
     rm -rf /var/lib/apt/lists/* && \
     cap version --json >/dev/null
 
-# Playwright: system deps + Chromium (root). PLAYWRIGHT_BROWSERS_PATH + chown so $USERNAME can run browsers.
-# Single `uv run` so the ephemeral playwright env is resolved once (not per subcommand), with a
-# build cache mount for uv so the driver/node download is reused across builds and kept out of the
-# image layer. chown stays in the same RUN so the browser tree is written with final ownership and
-# never duplicated into a second layer. `--no-shell` skips the chromium-headless-shell build, halving
-# the browser download; drop it if headed Chromium is needed at runtime.
+# Playwright: system packages and Chromium. chown is in the same RUN, so that the browser is in one
+# layer only. See docs/tooling/install-notes.md#playwright.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 # shortcut: held at 1.65.2 because 1.65.3 bundles Node v26.14.0, whose arm64 build dies with
 # SIGILL under the CI's QEMU 10.2.3; bump when a newer playwright or QEMU builds arm64 again.
@@ -65,40 +53,26 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ----- User: tools of mise (versions in mise.toml) -----
 USER $USERNAME
 
-# Microsoft Playwright agent CLI + skills bundle, via mise's npm backend (version in mise.toml).
-# Distinct from the `playwright` browser package installed above: this is the agent-facing CLI
-# from microsoft/playwright-cli.
+# Playwright CLI for agents. This is not the `playwright` package above.
 RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install npm:@playwright/cli
 
-# CloakBrowser: stealth Chromium drop-in replacement for Playwright (CloakHQ/CloakBrowser).
-# Installed as a uv tool from PyPI with the [geoip] extra (geoip2 + socksio for proxy-IP
-# timezone/locale auto-detection). Entry points land in UV_TOOL_BIN_DIR. Library use at
-# runtime: `uv run --with 'cloakbrowser[geoip]' python ...`. Stealth Chromium binary
-# (~200MB) is fetched on first use into the per-user cloakbrowser cache, not here.
+# CloakBrowser, not installed now. See docs/tooling/install-notes.md#cloakbrowser.
 # RUN uv tool install "cloakbrowser[geoip]"
 
-# Emacs for agents to test Emacs Lisp code headlessly, e.g. `emacs --batch -l ert -l foo-test.el
-# -f ert-run-tests-batch-and-exit`. The conda backend installs the prebuilt conda-forge package
-# with all its libraries and a GCC toolchain for native compilation, so nothing compiles here.
-# Its own step because it is about 1.2 GB: a version bump of the tools below does not fetch it
-# again. Why conda and not apt or a source build: see mise.toml.
-# mise.toml pins only Emacs: the 113 conda dependencies resolve again on each build, so the check
-# fails the build if a new resolution breaks native compilation, tree-sitter or TLS.
+# Emacs, to test Emacs Lisp in batch mode. Its own step, because it is about 1.2 GB. The check is
+# there because the conda dependencies have no pins. See docs/tooling/install-notes.md#emacs.
 RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install conda:emacs && \
     emacs --batch --eval '(unless (and (native-comp-available-p) (treesit-available-p) (gnutls-available-p)) (kill-emacs 1))'
 
 # ffmpeg and yt-dlp for the watch@claude-video plugin, Ansible, and the Oracle Cloud CLI.
-# The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
+# github_token lifts the GitHub API rate limit.
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install conda:ffmpeg yt-dlp pypi:ansible-core pypi:oci-cli
 
-# ACP adapters: run Codex, Claude Code and pi as Agent Client Protocol agents, for agent-shell in
-# Emacs on the Mac, which starts them with `docker exec`. Nothing does that in a cloud sandbox, so
-# they are here and not in Dockerfile.node. If agent-shell reaches a cloud sandbox later (through
-# `sbx exec`), move them back. ARG pins: see the npm-based AI CLIs in Dockerfile.node.
+# ACP adapters, for agent-shell in Emacs on the Mac. See docs/tooling/install-notes.md#acp-adapters.
 # https://github.com/agentclientprotocol/codex-acp
 # https://github.com/agentclientprotocol/claude-agent-acp
 # https://www.npmjs.com/package/pi-acp

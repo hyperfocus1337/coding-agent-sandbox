@@ -1,0 +1,5 @@
+[default]
+extend-ignore-re = [
+  # The file that ./configure of git writes, in Dockerfile.tooling and its install notes.
+  "config\\.mak\\.autogen",
+]

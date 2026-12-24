@@ -1,15 +1,11 @@
 # syntax=docker/dockerfile:1
-# Top layer: script/curl-based AI agent installers + agent config, on top of the
-# extras devcontainer image. This is the image the devcontainer runs. `just sbx cloud image`
-# builds it on the python image instead, without the large tools of Dockerfile.extras. The npm-based agent CLIs (sandbox-runtime,
-# Codex, Gemini, OpenCode, Duo, Pi) live in Dockerfile.node; only installers that are not
-# npm packages live here, so an agent-CLI bump that only touches this layer does not
-# rebuild the layers below.
+# Top layer: the installers of AI agents that are not npm packages. The cloud template builds it on
+# the python image and not on extras.
 
 ARG BASE_IMAGE=ghcr.io/hyperfocus1337/coding-agent-sandbox/extras:latest
 FROM ${BASE_IMAGE}
 
-# Base image declares ARG USERNAME=agent but does not export it as ENV, so re-declare here.
+# The base image does not export it, so declare it again.
 ARG USERNAME=agent
 
 # ----- Script-based AI installers and agent config -----
@@ -26,16 +22,12 @@ RUN curl -fsSL --retry 5 https://get.tessl.io | sh
 # https://microsoft.github.io/apm/
 RUN curl -sSL --retry 5 https://aka.ms/apm-unix | APM_INSTALL_DIR="$HOME/.local/bin" sh
 
-# Install Oh My Pi (omp) prebuilt binary to ~/.local/bin. --binary skips the
-# bun-based source install the script picks when bun is on PATH.
+# Install Oh My Pi (omp). --binary skips the bun-based source install.
 # https://github.com/can1357/oh-my-pi
 RUN curl -fsSL --retry 5 https://omp.sh/install | sh -s -- --binary
 
-# Install herdr-core (hc) to ~/.local/bin, so an agent can start terminals in the container
-# and a host Herdr can add the container as a machine. The script checks the sha256 of the
-# download and starts no core. Settings: config/herdr-core/config.toml.
-# The state folder exists in the image, owned by agent, so the named volume that
-# docker-compose.yml mounts there takes that owner on its first use.
+# Install herdr-core (hc). The state folder must exist with the owner agent, for the volume that is
+# mounted there. See docs/tooling/install-notes.md#herdr-core.
 # https://releases.herdr.dev/core/install.sh
 RUN curl -fsSL --retry 5 https://releases.herdr.dev/core/install.sh | sh && \
     mkdir -p "$HOME/.local/state/herdr-core"

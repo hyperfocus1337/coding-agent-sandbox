@@ -1,24 +1,8 @@
 # syntax=docker/dockerfile:1
 # The Cap CLI as a one-file image. Dockerfile.extras copies /cap from it.
-# It is its own image because the build takes too long and too much disk inside the extras build:
-# CI builds extras for arm64 under QEMU, where this compile ran for more than 3 hours and filled
-# the disk of the runner. The job build-cap-cli builds it for each architecture on a runner of
-# that architecture, and only when this file changes: the image tag holds the hash of this file.
-#
-# Why a source build: Cap ships the CLI inside Cap Desktop, and for Linux only as an x86_64 .deb
-# of the whole desktop app. Its install script refuses arm64.
-# Why not the commit of a self-hosted Cap server: before e7e5cde (2026-11-05, CapSoftware/Cap#2329)
-# each command for one Cap panics on Linux, because the keyring lookup blocks inside the Tokio
-# runtime. A newer CLI works against an older server.
-# To bump: change CAP_CLI_VERSION and CAP_CLI_COMMIT together. The commit is the one that the tag
-# cap-v<version> points to, and the build fails when they differ. The Rust version of the image
-# must match rust-toolchain.toml at that tag.
-#
-# trixie has FFmpeg 7.1, the major version that Cap links (its CI takes FFmpeg 7 from a prebuilt
-# bundle), and the extras image is trixie too, so the binary finds the same sonames at runtime.
-# LTO off and 16 codegen units: with the release profile of Cap, the last rustc step needs more
-# than 8 GiB of memory. The target directory (about 5 GB) is deleted in the same step, so that the
-# layer holds only the binary.
+# To bump, change CAP_CLI_VERSION and CAP_CLI_COMMIT together, and use the Rust version of
+# rust-toolchain.toml at that tag. Each edit of this file, also of a comment, starts a new CI build.
+# See docs/tooling/images.md#cap-cli.
 FROM rust:1.88-trixie AS build
 ARG CAP_CLI_VERSION=0.7.1
 ARG CAP_CLI_COMMIT=7bbbf3f7c59dddf1423900a3efbc75fd7a2f8f4a

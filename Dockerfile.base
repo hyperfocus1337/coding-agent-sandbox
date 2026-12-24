@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1
 # https://hub.docker.com/_/debian
-# Debian 13 (trixie), the current stable release. Node no longer comes from the
-# base image; mise installs it (and every other language runtime) below.
+# Debian 13 (trixie), the current stable release.
 FROM debian:trixie-slim
 
 # Pass timezone as build argument
@@ -16,34 +15,23 @@ ARG USER_GID=1000
 # Automatically set by BuildKit for multi-platform builds; used to scope apt caches per arch
 ARG TARGETARCH
 
-# The node image used to provide this user; on a plain Debian base we create it
-# ourselves so the uid/gid the devcontainer expects (1000:1000) exists.
+# The devcontainer expects the uid and gid 1000:1000.
 RUN groupadd --gid "$USER_GID" "$USERNAME" \
     && useradd --uid "$USER_UID" --gid "$USER_GID" --create-home --shell /bin/bash "$USERNAME"
 
-# The account had the name user before. Files in the named volumes hold absolute /home/user
-# paths, and an older compose file mounts its volumes there. The link keeps both in use.
+# The account had the name user before: old volumes and compose files still use /home/user.
 RUN ln -s "/home/$USERNAME" /home/user
 
-# debian:*-slim ships /etc/dpkg/dpkg.cfg.d/docker, which path-excludes /usr/share/man
-# from every apt install. Drop that line so man pages land in the layers below (git's pages
-# no longer come from apt: Dockerfile.tooling unpacks the upstream git-manpages tarball next
-# to its source build). Packages baked into the base image itself stay stripped; --reinstall
-# them here if you ever need `man ls`.
+# Let apt install man pages, which debian:*-slim excludes.
+# See docs/tooling/install-notes.md#man-pages-and-locale.
 RUN sed -i '\|path-exclude /usr/share/man/\*|d' /etc/dpkg/dpkg.cfg.d/docker
 
 # retry runs a command again when it fails. Each `apt-get update` of this file and of the layers
 # above goes through it, because one apt repository that changes during the build fails the step.
 COPY --chmod=0755 scripts/image/retry.sh /usr/local/bin/retry
 
-# Minimal shell + OS baseline. Only what the base's own steps and shell need: the
-# fish login shell, curl/ca-certificates/gnupg for repos and apt keyrings,
-# openssh-client for the ssh-keyscan below, neovim/direnv/fzf for the shell, plus
-# sudo/less/procps/unzip. The AI-agent CLI toolkit and other developer utilities
-# live in Dockerfile.tooling so this layer stays a lean baseline.
-# git is NOT installed here: apt caps at trixie's 2.47.3, so Dockerfile.tooling builds it
-# from the official upstream tarball instead. Nothing in this layer or Dockerfile.node calls
-# git, so the tooling image is the first one that has a git.
+# Minimal shell and OS baseline. Other tools go in Dockerfile.tooling, which also builds git.
+# See docs/tooling/apt-packages.md.
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
     retry apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -64,19 +52,11 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     locales \
     openssh-client
 
-# Generate the one locale the image ships. debian:*-slim carries only C/C.utf8/POSIX,
-# so any tool asking for en_US.UTF-8 (editors and terminals inject LC_CTYPE) fails to
-# set it and perl prints "Setting locale failed" on every run. locale-gen compiles it
-# into /usr/lib/locale. Add more by uncommenting them in /etc/locale.gen here.
-# Note: /etc/dpkg/dpkg.cfg.d/docker still path-excludes /usr/share/locale, so program
-# message catalogs stay out; English messages need none. Drop that line too if you
-# want translated tool output.
+# Generate en_US.UTF-8, the one locale of the image.
+# See docs/tooling/install-notes.md#man-pages-and-locale.
 RUN sed -i '/^# *en_US.UTF-8 UTF-8$/s/^# *//' /etc/locale.gen && locale-gen
 
-# mise: polyglot runtime + tool manager. Installs node/python and the pinned
-# release binaries (yq, starship, git-delta, just, terraform, …) in later steps
-# and layers. extrepo is the Debian-blessed way to enable the upstream apt repo;
-# it (and its deps) are dropped afterwards.
+# mise installs the languages and the pinned tools of each layer. extrepo enables its apt repo.
 # https://github.com/jdx/mise/blob/main/docs/mise-cookbook/docker.md
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
@@ -86,9 +66,8 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     && retry apt-get update \
     && apt-get install -y --no-install-recommends mise build-essential
 
-# mise data + config live outside $HOME (like NPM_CONFIG_PREFIX below) so the
-# baked-in tools and version pins are not shadowed by the devcontainer's $HOME
-# volume mounts. Shims go on PATH so tools resolve in any shell without activation.
+# Outside $HOME, so that the volume mounts of the devcontainer do not hide the tools.
+# See docs/tooling/install-notes.md#paths-outside-home.
 ENV MISE_DATA_DIR="/usr/local/share/mise"
 ENV MISE_CONFIG_DIR="/usr/local/share/mise"
 ENV PATH="/usr/local/share/mise/shims:$PATH"
@@ -111,11 +90,8 @@ RUN mkdir -p /workspace \
 
 WORKDIR /workspaces
 
-# Sudo for ad-hoc root installs (`sudo apt install …`). The user we created above is
-# not in the sudo group by default. No password is baked in — nothing personal ships in the
-# image. The password is seeded at runtime by entrypoint.sh from a root-only mounted file
-# (see docker-compose + scripts/image/entrypoint.sh); this protects the container from
-# a rogue agent, since the user can neither read the plaintext nor sudo without it.
+# sudo for ad-hoc root installs. The image has no password: entrypoint.sh sets it at runtime.
+# See docs/tooling/install-notes.md#sudo-password.
 RUN usermod -aG sudo "$USERNAME"
 
 # Runtime entrypoint (generic, no personal data). Seeds the sudo password of agent from a
@@ -130,10 +106,8 @@ ENV BROWSER="/usr/local/bin/browser"
 # Drop to non-root user for runtime
 USER $USERNAME
 
-# Default locale, matching the one generated above. Sole locale definition in this
-# repo; nothing in compose, config.fish or .profile sets LANG/LC_*. Deliberately LANG
-# and not LC_ALL, so a container can override it from compose the way TZ does, and so
-# an inherited LC_CTYPE still wins for the terminal that sent it.
+# LANG and not LC_ALL, so that compose or a terminal can override it.
+# See docs/tooling/install-notes.md#man-pages-and-locale.
 ENV LANG="en_US.UTF-8"
 
 # Default editor, for every shell and every process. KUBE_EDITOR is here rather than
@@ -142,62 +116,42 @@ ENV EDITOR="nvim"
 ENV VISUAL="nvim"
 ENV KUBE_EDITOR="nvim"
 
-# Add ~/.local/bin (downstream tooling layers install here) and the npm-global bin to PATH.
-# PNPM_HOME and NPM_CONFIG_PREFIX point to a system path so global pnpm and npm installs land in
-# /usr/local/share/npm-global/bin, outside $HOME and unaffected by the devcontainer volume mount.
+# Global npm and pnpm installs also go outside $HOME.
+# See docs/tooling/install-notes.md#paths-outside-home.
 ENV PATH="/home/$USERNAME/.local/bin:$PATH"
 ENV PNPM_HOME="/usr/local/share/npm-global"
 ENV NPM_CONFIG_PREFIX="/usr/local/share/npm-global"
 ENV PATH="/usr/local/share/npm-global/bin:$PATH"
 
-# /etc/profile hard-resets PATH for login shells before sourcing /etc/profile.d,
-# so `bash -l` (and anything Claude spawns from it, since hooks run via sh) would
-# lose the mise shims, npm-global and ~/.local/bin set above. Snapshot the image
-# PATH into a drop-in, which /etc/profile sources after its reset. Must stay after
-# the last ENV PATH line so it captures all of them. Needs a root flip: /etc is not
-# writable by $USERNAME.
+# /etc/profile resets PATH in login shells, so save the image PATH in a drop-in. Keep this step
+# after the last ENV PATH line. See docs/tooling/install-notes.md#paths-outside-home.
 USER root
 RUN printf 'export PATH="%s"\n' "$PATH" > /etc/profile.d/00-image-path.sh
 USER $USERNAME
 
-# mise's global config: the committed mise.toml is the single source of truth for
-# every tool/language version across all layers. Each layer runs `mise install
-# <subset>` and reads the pins from here. Bump a version by editing mise.toml. COPY'd
-# late so a version bump invalidates as little of this layer, and nothing earlier, as possible.
+# Global config of mise: the versions of the tools in every layer. Copied late, so that a version
+# bump keeps the steps above cached.
 COPY --chown=$USERNAME:$USERNAME mise.toml /usr/local/share/mise/config.toml
 
-# Shell/prompt + data tooling via mise (installed as $USERNAME so they land in the
-# user-owned MISE_DATA_DIR). Versions come from mise.toml COPY'd above. Node/pnpm/yarn
-# now live in Dockerfile.node (the next layer); the NPM_CONFIG_PREFIX + PATH env above is
-# declared here so it is already in place when that layer installs node.
-# The optional github_token build secret lifts mise's anonymous GitHub API rate limit (403 in CI).
-# The cache mount keeps the download caches of mise, uv and pnpm in ~/.cache out of the layers: they
-# were 3.5 GB of the agent image. Each later step that installs as $USERNAME mounts it too.
+# Prompt and data tools. ~/.cache is a cache mount, so that downloads stay out of the image.
+# github_token lifts the GitHub API rate limit.
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install yq starship
 
-# Copy user configurations. Fish and nvim config go to system paths, not ~/.config:
-# ~/.config is a named volume (docker-compose.yml), which seeds from the image only
-# once and would then hide every later image update. Fish sources /etc/fish/conf.d/*
-# and nvim sources $XDG_CONFIG_DIRS/nvim/sysinit.vim (default /etc/xdg) before the
-# user's own config, so a file in the volume still overrides them.
+# System paths and not ~/.config, which is a volume that would hide later image updates.
+# See docs/tooling/install-notes.md#fish-and-nvim-config.
 COPY --chown=$USERNAME:$USERNAME config/.profile /home/$USERNAME/.profile
 COPY config/config.fish /etc/fish/conf.d/sandbox.fish
 COPY config/nvim/init.lua /etc/xdg/nvim/init.lua
-# nvim 0.10 reads sysinit.vim but not sysinit.lua, so a one-line shim loads the Lua.
-# hooks.fish is pre-created as $USERNAME, so the step below renders it as that user.
+# nvim 0.10 does not read sysinit.lua, so sysinit.vim loads the Lua. The next step fills hooks.fish.
 USER root
 RUN echo 'luafile /etc/xdg/nvim/init.lua' > /etc/xdg/nvim/sysinit.vim && \
     install -o $USERNAME -g $USERNAME -m 644 /dev/null /etc/fish/hooks.fish
 USER $USERNAME
 
-# Performance optimization for fish shell bootup: pre-render the direnv/mise/starship
-# shell hooks. All three are version-pinned in the
-# image, so their init output can't drift; baking it here turns four subprocess spawns
-# per interactive shell into one `source`. config.fish sources this file.
-# starship's plain `init fish` only prints a stub that re-execs starship, so ask for the
-# full init directly.
+# Render the shell hooks at build time, for a faster start of fish. config.fish sources this file.
+# See docs/tooling/install-notes.md#fish-and-nvim-config.
 RUN { direnv hook fish; mise activate fish; starship init fish --print-full-init; } \
     > /etc/fish/hooks.fish
 
@@ -207,9 +161,7 @@ RUN { direnv hook fish; mise activate fish; starship init fish --print-full-init
 RUN mkdir -p /home/$USERNAME/.ssh && \
     ssh-keyscan github.com >> /home/$USERNAME/.ssh/known_hosts 2>/dev/null
 
-# Image version stamp for home-dir initialization tracking. Written last (as root, via
-# a brief USER flip) so the ever-changing IMAGE_VERSION only invalidates this tiny layer,
-# leaving the apt/mise/config work above cached across version-only rebuilds.
+# Image version stamp. Keep it the last layer, because it changes with each build.
 ARG IMAGE_VERSION
 USER root
 RUN echo "${IMAGE_VERSION:-unversioned}" > /opt/.devcontainer-version

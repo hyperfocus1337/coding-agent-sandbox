@@ -15,9 +15,21 @@ Each step that installs as `agent` mounts a build cache on `~/.cache`, so the do
 
 ## Cap CLI
 
-`cap` is the CLI of [Cap](https://github.com/CapSoftware/Cap), for a self-hosted Cap server: list Caps, read transcripts, and change sharing. Cap ships the CLI inside Cap Desktop and has no Linux arm64 build, so [`Dockerfile.cap-cli`](../../Dockerfile.cap-cli) compiles it from the release tag in `CAP_CLI_VERSION` into an image that holds only the binary. `Dockerfile.extras` copies the binary from that image, which `CAP_CLI_IMAGE` selects (default `…/cap-cli:latest`). The comment in `Dockerfile.cap-cli` has the reasons for the version, the build settings, and the steps to bump it.
+`cap` is the CLI of [Cap](https://github.com/CapSoftware/Cap), for a self-hosted Cap server: list Caps, read transcripts, and change sharing. Cap ships the CLI inside Cap Desktop and has no Linux arm64 build, so [`Dockerfile.cap-cli`](../../Dockerfile.cap-cli) compiles it from the release tag in `CAP_CLI_VERSION` into an image that holds only the binary. `Dockerfile.extras` copies the binary from that image, which `CAP_CLI_IMAGE` selects (default `…/cap-cli:latest`).
 
 The build takes about 7 minutes on an arm64 Mac, and `just build-cap-cli` runs it locally. In CI the job `build-cap-cli` builds the image for each architecture on a runner of that architecture, because under QEMU the build ran for more than 3 hours and filled the disk of the runner. The image tag holds the version and the hash of `Dockerfile.cap-cli`, so CI builds the image again only after a change of that file.
+
+To bump the version, change `CAP_CLI_VERSION` and `CAP_CLI_COMMIT` together. The commit is the one that the tag `cap-v<version>` points to, and the build fails when they differ. The Rust version of the build image must match `rust-toolchain.toml` at that tag.
+
+The version and the build settings have these reasons:
+
+- For Linux, Cap ships the CLI only in an x86_64 `.deb` of the whole desktop app, and its install script refuses arm64.
+- Do not use the commit of a self-hosted server that is older than `e7e5cde` (2026-11-05, CapSoftware/Cap#2329). Before that commit, each command for one Cap panics on Linux, because the keyring lookup blocks inside the Tokio runtime. A newer CLI works with an older server.
+- Debian trixie has FFmpeg 7.1, the major version that Cap links. The extras image is also trixie, so the binary finds the same libraries at runtime.
+- LTO is off and the build uses 16 codegen units. With the release profile of Cap, the last rustc step needs more than 8 GiB of memory.
+- The build deletes the target directory, about 5 GB, in the same step, so the layer holds only the binary.
+
+In `Dockerfile.extras`, `libavdevice61` pulls the FFmpeg 7 libraries, `libasound2` and `libx11`. No package pulls PipeWire, so the step names it. The ffmpeg of mise is a conda package with its own libraries, and the binary does not use them.
 
 The image holds no server address and no credential. Set both in the environment of the shell, for example in the `.env` of the project that direnv loads:
 
