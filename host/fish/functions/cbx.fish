@@ -105,6 +105,17 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
                 echo "cbx: a new sandbox has a new disk. The project folders and the shared folders" >&2
                 echo "of the agents stay. The packages and the Docker images that were installed in" >&2
                 echo "the sandbox go." >&2
+                # Only a running sandbox: a probe would start a stopped one
+                if test "$state" = running
+                    set -l scratch ($just scratch)
+                    if test -n "$scratch"
+                        echo "cbx: the scratch files of the agents go too. Copy what you want to keep first:" >&2
+                        printf '%s\n' $scratch >&2
+                    end
+                else
+                    echo "cbx: the scratch files in /tmp of the sandbox go too. To see them first:" >&2
+                    echo "cbx --start, then cbx --recreate." >&2
+                end
                 _cbx_confirm "Remove the sandbox and create a new one?" || return 1
                 _cbx_copy $live
                 $just rm || return
@@ -636,7 +647,8 @@ the agent sessions and asks first. The sandbox keeps its mounts: use
 Remove the sandbox and create a new one, with the current mounts,
 template and kit. The project dirs and the shared dirs of the agents
 stay. The packages and the Docker images that were installed in the
-sandbox go. Lists the agent sessions and always asks first. A template
-of a registry is pulled before the question, while the sandbox stays."
+sandbox go, and the scratch files of the agents in /tmp. Lists the agent
+sessions and the scratch files, and always asks first. A template of a
+registry is pulled before the question, while the sandbox stays."
     end
 end

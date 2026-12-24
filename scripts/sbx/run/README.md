@@ -6,6 +6,7 @@ Scripts that start agents in the sandbox and show what runs there.
 | ---------------- | -------------------------------------- | --------------------- |
 | `run.sh`         | `run`                                  | Host                  |
 | `agents.sh`      | `agents`                               | Host                  |
+| `scratch.sh`     | `scratch`                              | Host                  |
 | `top.sh`         | `top`                                  | Host                  |
 | `agent-usage.py` | `top`                                  | Sent into the sandbox |
 | `herdr.sh`       | `herdr-add`, then the Herdr on the Mac | Host                  |

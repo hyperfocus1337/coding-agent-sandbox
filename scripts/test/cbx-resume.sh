@@ -47,6 +47,7 @@ case "$1" in
   status) echo running ;;
   sessions) echo "acme/renovate (Example title): $2 0e015fb1 /repos/acme/renovate" ;;
   agents) ;;
+  scratch) echo "  4.0K  /tmp/agent-scratch, newest first:" ;;
   add-project)
     if [ "$2" = --dry-run ]; then
       echo "would mount: /repos/${!#} as /workspaces/groups/${!#}"
@@ -191,6 +192,12 @@ check "recreate gets the template before it asks and removes the sandbox" "$(
   "unset|unset|pull-template
 unset|unset|rm
 unset|unset|start"
+rm -f "$LOG.clipboard"
+check "recreate shows the scratch files before it asks" "$(
+  run --recreate 2>&1 | grep -A 1 "scratch files"
+)" \
+  "cbx: the scratch files of the agents go too. Copy what you want to keep first:
+  4.0K  /tmp/agent-scratch, newest first:"
 rm -f "$LOG.clipboard"
 
 exit $FAIL

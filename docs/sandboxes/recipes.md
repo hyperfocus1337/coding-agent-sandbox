@@ -15,6 +15,7 @@ The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/s
 | `just sbx resolve-project <name>`, `mount-path <name>`               | Print the folder of a project, or its path below `/workspaces` of the devcontainer.                             |
 | `just sbx transcript <pattern>`                                      | Copy a session transcript to `/tmp/copied-sessions` on the other side, the Mac or the sandbox.                  |
 | `just sbx sessions <command>`, `agents`                              | List the Claude sessions with the command that resumes each, or all agent sessions.                             |
+| `just sbx scratch`                                                   | List the scratch files of the agents, which go with the sandbox: the size and the newest entries.               |
 | `just sbx top [view]`                                                | Watch the agents, the sessions (`--sessions`), htop (`--htop`), the processes (`--ps`) or `vmstat` (`--stats`). |
 | `just sbx backup`, `backups`, `restore <folder>`, `backup-check`     | Back up or restore the shared folders of the kit. See [Backup](folders.md#backup).                              |
 | `just sbx update-agents`, `bump`, `update`, `install-extensions`     | Update the agents or the `mise.toml` pins, or install the extensions. See [Updates](#updates).                  |

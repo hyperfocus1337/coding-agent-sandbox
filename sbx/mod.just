@@ -133,6 +133,14 @@ transcript PATTERN:
 agents:
     @bash ../scripts/sbx/run/agents.sh "{{ NAME }}"
 
+# `sbx rm` deletes these files, so `cbx --recreate` shows them before it asks.
+
+# List the scratch files of the agents in the sandbox: the size and the newest entries.
+[group('sessions')]
+[no-exit-message]
+scratch:
+    @bash ../scripts/sbx/run/scratch.sh "{{ NAME }}"
+
 # A closed terminal stops the view in the sandbox too. See the header of top.sh.
 
 # Watch the sandbox: agent CPU and memory (no VIEW), --sessions, --htop, --ps, or --stats.
