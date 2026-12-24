@@ -201,6 +201,13 @@ capabilities:
             sudo --preserve-env env -u TERM -u SHELL -u MAIL -u SUDO_COMMAND -u SUDO_GID
             -u SUDO_HOME -u SUDO_UID -u SUDO_USER /usr/local/bin/entrypoint.sh true
           description: Give login shells the environment
+        # Codex keeps the socket of its updater in /tmp, which a restart clears, and a link to it
+        # in ~/.codex, which stays. The updater does not replace the dead link: it stops with
+        # "File exists", and the Codex service gets no updates (Codex 0.180.0).
+        - command: >-
+            test -e /home/agent/.codex/app-server-daemon/daemon-updater.sock
+            || rm -f /home/agent/.codex/app-server-daemon/daemon-updater.sock
+          description: Remove the dead link of the Codex updater
       files:
         # The mount hides the known_hosts of the image. This file gives a new mount the host keys
         # that GitHub publishes at https://api.github.com/meta. A known_hosts that is there stays
