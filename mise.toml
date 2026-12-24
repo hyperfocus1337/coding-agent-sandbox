@@ -7,7 +7,7 @@
 #   Dockerfile.node       -> node, pnpm, yarn, npm:oxfmt, the other npm: tools except @playwright/cli (mermaid-cli and the AI CLIs via `pnpm add -g`; not mise)
 #   Dockerfile.tooling    -> glab, just, terraform, tflint, rumdl, kubectl, helm, kustomize, k3s, git-delta (aqua:dandavison/delta), just-lsp, git-autofixup, git-lfs, shfmt, gitleaks, betterleaks, vale, typos, dcg, rclone, worktrunk, d2
 #   Dockerfile.python     -> python, uv, the pypi: tools except ansible-core and oci-cli (also installs semgrep via `uv tool`; not mise)
-#   Dockerfile.extras     -> emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp, pypi:ansible-core, pypi:oci-cli, npm:@playwright/cli (also installs Chromium via `uv run`; not mise). The cloud template skips this layer.
+#   Dockerfile.extras     -> go, emacs (conda:emacs), ffmpeg (conda:ffmpeg), yt-dlp, pypi:ansible-core, pypi:oci-cli, npm:@playwright/cli (also installs Chromium via `uv run`; not mise). The cloud template skips this layer.
 #   Dockerfile.agent      -> (none; script/curl-based AI installers)
 #
 # `mise registry` lists the short names; tools not in the registry use an
@@ -24,6 +24,10 @@ pnpm = "12.29.0"
 yarn = "4.19.0"
 python = "3.15"
 uv = "0.13.15"
+# gofmt and go vet run in the format-code and type-check-code hooks from coding-agent-config.
+# In Dockerfile.extras, not with the other languages: the 68 MB of Go would bring the cloud
+# template close to its size limit.
+go = "1.27.5"
 
 # JavaScript ecosystem formatter (Dockerfile.node)
 "npm:oxfmt" = "0.83.0"

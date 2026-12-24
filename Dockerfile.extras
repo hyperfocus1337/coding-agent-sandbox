@@ -66,11 +66,11 @@ RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_
     mise install conda:emacs && \
     emacs --batch --eval '(unless (and (native-comp-available-p) (treesit-available-p) (gnutls-available-p)) (kill-emacs 1))'
 
-# ffmpeg and yt-dlp for the watch@claude-video plugin, Ansible, and the Oracle Cloud CLI.
+# Go, ffmpeg and yt-dlp for the watch@claude-video plugin, Ansible, and the Oracle Cloud CLI.
 # github_token lifts the GitHub API rate limit.
 RUN --mount=type=secret,id=github_token,env=MISE_GITHUB_TOKEN \
     --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
-    mise install conda:ffmpeg yt-dlp pypi:ansible-core pypi:oci-cli
+    mise install go conda:ffmpeg yt-dlp pypi:ansible-core pypi:oci-cli
 
 # ACP adapters, for agent-shell in Emacs on the Mac. See docs/tooling/install-notes.md#acp-adapters.
 # https://github.com/agentclientprotocol/codex-acp

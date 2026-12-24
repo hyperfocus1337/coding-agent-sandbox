@@ -27,7 +27,7 @@ Create the repository as private before the first push. A push to a repository t
 The cloud takes an image of at most 3.00 GiB compressed. A larger image fails at `cloud create` with `image exceeds maximum allowed size`. These parts of the image chain keep the cloud template below the limit:
 
 - Each step that installs as `agent` mounts a build cache on `~/.cache`, so the download caches of mise, uv and pnpm, about 3.5 GB, are not in the image.
-- [`Dockerfile.extras`](../../Dockerfile.extras) holds the large tools that a cloud sandbox does not need: the Playwright browser stack, Ansible, Emacs, ffmpeg, yt-dlp, the Azure, AWS and Oracle Cloud CLIs, the Cap CLI, and the ACP adapters (`codex-acp`, `claude-agent-acp`, `pi-acp`). agent-shell on the Mac starts the adapters with `docker exec`, and nothing does that in a cloud sandbox. `agent` builds on the extras layer, and the cloud template skips it.
+- [`Dockerfile.extras`](../../Dockerfile.extras) holds the large tools that a cloud sandbox does not need: the Playwright browser stack, Ansible, Go, Emacs, ffmpeg, yt-dlp, the Azure, AWS and Oracle Cloud CLIs, the Cap CLI, and the ACP adapters (`codex-acp`, `claude-agent-acp`, `pi-acp`). agent-shell on the Mac starts the adapters with `docker exec`, and nothing does that in a cloud sandbox. `agent` builds on the extras layer, and the cloud template skips it.
 - ansible-lint is in `Dockerfile.python` and not in the extras layer, because the lint-code hook of coding-agent-config runs it. The cloud template keeps the apt Chromium of the tooling layer for `chrome-devtools-mcp` and the Mermaid CLI.
 - Each `pnpm add -g` package has an `ARG` pin, so the size changes only with a version bump. A package without a pin takes its latest release at each build, which can add more than 100 MiB.
 - `just sbx cloud image` pushes the template as the `size-check` tag first and adds up its compressed layers. Above 2.9 GiB it stops, and the tag of `SBX_CLOUD_IMAGE` keeps the image that it has.
@@ -94,7 +94,7 @@ The template has the tools of the agent config, but not the config: the rules, h
 
 The cloud sandbox has no login for GitHub, so the repository must be public. `SBX_CLOUD_CONFIG` (`.env`) sets another URL, and an empty value skips the step. A failure only warns, because the sandbox runs already. `cloud move` does not apply the config.
 
-On 2026-12-17 the apply took 13 seconds and added 221 MB, with the 30 APM packages and 44 skills. The tools of the hooks are in the template, except Emacs, which is in the extras layer. So these work in a cloud sandbox:
+On 2026-12-17 the apply took 13 seconds and added 221 MB, with the 30 APM packages and 44 skills. The tools of the hooks are in the template, except Emacs and Go, which are in the extras layer. So these work in a cloud sandbox:
 
 - All test suites of the agent hooks and the git hooks pass. format-code skips the Org tables, which need Emacs.
 - In a commit of an agent session, `format-staged-files` formats the staged files, `block-secret-commits` blocks a token, and `block-commit-attribution` blocks a `Co-Authored-By` line.
