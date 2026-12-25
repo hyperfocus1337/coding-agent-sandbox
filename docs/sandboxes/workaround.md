@@ -62,6 +62,8 @@ Remove the workaround when the phone app shows the sessions of a `--via` machine
 | [herdr-app#870](https://github.com/herdrdev/herdr-app/issues/870)   | Open  | SSH jump hosts in the phone app. Related, but no fix: the sandbox has no SSH server to jump to.            |
 | [herdr-app#2081](https://github.com/herdrdev/herdr-app/pull/2081)   | Open  | A pull request for remote cores over SSH and Docker. Related, but no fix: it changes only the desktop app. |
 
+Our [comment on the bug](https://github.com/herdrdev/herdr-app/issues/1702#issuecomment-8068413021) has the test results, and a version of this workaround for other containers.
+
 Print the state of the bug, and the pull requests that close it:
 
 ```sh
