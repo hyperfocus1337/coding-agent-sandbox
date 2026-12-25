@@ -101,3 +101,5 @@ The kit and the seed give the sandbox what compose gives the devcontainer:
 | Environment of the terminals | `entrypoint.sh` writes `/etc/profile.d/10-container-env.sh` | The kit runs `entrypoint.sh` at each start of the sandbox, which writes the same file.                 |
 
 All sandboxes with the kit share the identity folder and the machine id. Add only one of them as a machine.
+
+The Herdr app of a phone does not show the machine `sbx`. See [workaround.md](workaround.md).

@@ -10,6 +10,7 @@ python3 scripts/test/hc-awake.py
 python3 scripts/test/projects.py
 python3 scripts/test/retry.py
 python3 scripts/test/sbx.py
+python3 scripts/test/sshd.py
 python3 scripts/test/transcript.py
 ```
 
@@ -29,4 +30,5 @@ scripts/test/cbx-resume.sh
 | `projects.py`    | `../projects/*.sh`                   |
 | `retry.py`       | `../image/retry.sh`                  |
 | `sbx.py`         | `../../sbx/*.just`, `../sbx/*/*`     |
+| `sshd.py`        | `../sbx/run/sshd.sh`                 |
 | `transcript.py`  | `../agents/transcript.py`            |

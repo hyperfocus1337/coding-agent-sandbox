@@ -238,6 +238,15 @@ ssh-dir:
 herdr-add:
     hc machine add --via '{{ ROOT }}/scripts/sbx/run/herdr.sh {{ NAME }} sh -c' --name sbx
 
+# The Herdr app of a phone reads a machine only over SSH. The server runs on the Mac and sends each
+# connection into the sandbox. The launchd agent local.hyperfocus.sbx-sshd of the chezmoi
+# repository keeps it running. See docs/sandboxes/workaround.md.
+
+# Serve SSH for the Herdr app of a phone, in the foreground, on the Tailscale address of the Mac.
+[group('setup')]
+sshd:
+    @bash ../scripts/sbx/run/sshd.sh "{{ NAME }}"
+
 # The recipes below run a recipe of the Justfile in the sandbox.
 # The sandbox has DEVCONTAINER=true from the image, so such a recipe does its work there. What
 # they install is on the disk of the sandbox, which `rm` deletes.

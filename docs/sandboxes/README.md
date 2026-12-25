@@ -9,6 +9,7 @@
 | [recipes.md](recipes.md)         | The `just sbx` recipes, the updates, and the marks of the sandbox.          |
 | [folders.md](folders.md)         | The folders of the Mac in the sandbox, the agent state, and its backup.     |
 | [connections.md](connections.md) | The SSH keys, the Docker in the sandbox, the ports, and Herdr.              |
+| [workaround.md](workaround.md)   | The SSH server that shows the sandbox in the Herdr app of a phone.          |
 | [cloud.md](cloud.md)             | Sandboxes in the cloud of Docker.                                           |
 | [template.md](template.md)       | What `Dockerfile.sbx` adds to the image, the measured cost, and the limits. |
 
