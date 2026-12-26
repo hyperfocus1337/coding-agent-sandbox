@@ -123,6 +123,12 @@ capabilities:
     description: dcg, the guard for destructive commands
     config:
       path: /home/agent/.config/dcg
+  # Its config, which stops wt from deleting ignored files, and the hook commands that the user
+  # approved.
+  - type: com.docker.sandbox/host-mount@1
+    description: worktrunk, the CLI for git worktrees
+    config:
+      path: /home/agent/.config/worktrunk
   - type: com.docker.sandbox/host-mount@1
     description: Vale styles
     config:

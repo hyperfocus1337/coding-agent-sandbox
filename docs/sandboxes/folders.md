@@ -59,7 +59,7 @@ Each path of the kit is a host mount: a folder on the Mac that all sandboxes wit
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Agents              | `.claude`, `.codex`, `.gemini`, `.pi`, `.omp`, `.freehand`, `.opencode`, `.local/share/opencode`, `.config/opencode`, `.agents`, `.gitlab`, `.config/ccstatusline` |
 | Command-line logins | `.config/glab-cli`, `.config/gh`, `.config/neon`, `.config/cloudflare`, `.config/.wrangler`, `.config/context7`, `.aws`, `.azure`, `.oci`                          |
-| Tools               | `.config/dcg`, `.config/vale`, `.config/direnv`, `.config/chezmoi`, `.config/herdr-app`, `.config/watch`, `.config/astro`                                          |
+| Tools               | `.config/dcg`, `.config/worktrunk`, `.config/vale`, `.config/direnv`, `.config/chezmoi`, `.config/herdr-app`, `.config/watch`, `.config/astro`                     |
 | Herdr               | `.config/herdr-core`, `.local/state/herdr-core`. See [Herdr](connections.md#herdr).                                                                                |
 | Git                 | `.config/git`                                                                                                                                                      |
 | SSH                 | `.ssh`                                                                                                                                                             |
