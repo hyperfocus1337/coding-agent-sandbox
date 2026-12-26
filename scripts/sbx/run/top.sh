@@ -19,7 +19,8 @@ set -euo pipefail
 name="${1?usage: top.sh <sandbox> [--sessions | --htop | --ps | --stats]}"
 view="${2:-}"
 monitor="$(cat "$(dirname "${BASH_SOURCE[0]}")/agent-usage.py")"
-id="$(uuidgen)"
+# A Linux host can be without uuidgen, see ../../agents/exec.sh.
+id="$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)"
 
 # Runs in the sandbox as root, which can read the environment of each process. $1 is the mark.
 # The sh that runs it does not have the mark.
