@@ -38,7 +38,7 @@ go = "1.27.5"
 # @mermaid-js/mermaid-cli is not here and stays on pnpm: see Dockerfile.node.
 # No typescript-language-server here: the typescript6-lsp mod of coding-agent-config installs its
 # own copy, with a typescript 6, because typescript 7 has no tsserver.js.
-"npm:typescript" = "7.0.2"
+"npm:typescript" = "7.1.2"
 "npm:prettier" = "3.10.3"
 "npm:markdownlint-cli2" = "0.25.0"
 "npm:eslint" = "10.17.0"
