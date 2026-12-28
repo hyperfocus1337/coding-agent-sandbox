@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ENTRYPOINT = Path(__file__).parents[1] / "image" / "entrypoint.sh"
-# The tests run the Bash program of the environment step here instead of in the container. It
+# The tests run the Bash program of the environment step here instead of in the sandbox. It
 # reads /proc/self/environ, which macOS does not have, so each test gives it a file in its place.
 found = re.search(
     r"^/bin/bash -s >/etc/profile\.d/10-container-env\.sh <<'EOF'\n(.*?)^EOF$",

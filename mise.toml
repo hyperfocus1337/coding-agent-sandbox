@@ -1,5 +1,5 @@
 # Single source of truth for the tool and language versions baked into the
-# devcontainer images. Edit a version here and rebuild; this file is COPY'd into
+# images. Edit a version here and rebuild; this file is COPY'd into
 # the base image as mise's global config (/usr/local/share/mise/config.toml) and
 # each layer installs its subset with `mise install <tools>`, reading the pins
 # from here:

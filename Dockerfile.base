@@ -15,11 +15,11 @@ ARG USER_GID=1000
 # Automatically set by BuildKit for multi-platform builds; used to scope apt caches per arch
 ARG TARGETARCH
 
-# The devcontainer expects the uid and gid 1000:1000.
+# A fixed uid and gid, which the cache mounts of the layers above use too.
 RUN groupadd --gid "$USER_GID" "$USERNAME" \
     && useradd --uid "$USER_UID" --gid "$USER_GID" --create-home --shell /bin/bash "$USERNAME"
 
-# The account had the name user before: old volumes and compose files still use /home/user.
+# The account had the name user before: older agent state still names /home/user.
 RUN ln -s "/home/$USERNAME" /home/user
 
 # Let apt install man pages, which debian:*-slim excludes.
@@ -66,7 +66,7 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
     && retry apt-get update \
     && apt-get install -y --no-install-recommends mise build-essential
 
-# Outside $HOME, so that the volume mounts of the devcontainer do not hide the tools.
+# Outside $HOME, so that a mount of the sandbox kit below $HOME cannot hide the tools.
 # See docs/tooling/install-notes.md#paths-outside-home.
 ENV MISE_DATA_DIR="/usr/local/share/mise"
 ENV MISE_CONFIG_DIR="/usr/local/share/mise"
@@ -75,9 +75,6 @@ ENV PATH="/usr/local/share/mise/shims:$PATH"
 # Ensure the unprivileged user has access to /usr/local/share (npm globals + mise data)
 RUN mkdir -p /usr/local/share/npm-global /usr/local/share/mise && \
     chown -R $USERNAME:$USERNAME /usr/local/share
-
-# Set `DEVCONTAINER` environment variable to help with orientation
-ENV DEVCONTAINER=true
 
 # Create workspace and config directories and set permissions
 RUN mkdir -p /workspace \
@@ -88,17 +85,16 @@ RUN mkdir -p /workspace \
     chown -R $USERNAME:$USERNAME /workspace /home/$USERNAME/.claude /home/$USERNAME/.local \
     /home/$USERNAME/.cursor-server
 
-WORKDIR /workspaces
+WORKDIR /workspace
 
-# sudo for ad-hoc root installs. The image has no password: entrypoint.sh sets it at runtime.
-# See docs/tooling/install-notes.md#sudo-password.
+# sudo for ad-hoc root installs. The image has no password, and Dockerfile.sbx permits sudo without
+# one. See docs/tooling/install-notes.md#sudo.
 RUN usermod -aG sudo "$USERNAME"
 
-# Runtime entrypoint (generic, no personal data). Seeds the sudo password of agent from a
-# root-only mount if present, then drops to agent to run the compose command.
+# Writes the environment for login shells. The kit runs it at each start of the sandbox.
 COPY --chmod=0755 scripts/image/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# No browser runs in the container. xdg-open, glab, gh and Python's webbrowser all call
+# No browser runs in the sandbox. xdg-open, glab, gh and Python's webbrowser all call
 # $BROWSER, which prints the URL as a link the host terminal opens on Cmd+click.
 COPY --chmod=0755 scripts/image/browser.sh /usr/local/bin/browser
 ENV BROWSER="/usr/local/bin/browser"
@@ -106,7 +102,7 @@ ENV BROWSER="/usr/local/bin/browser"
 # Drop to non-root user for runtime
 USER $USERNAME
 
-# LANG and not LC_ALL, so that compose or a terminal can override it.
+# LANG and not LC_ALL, so that a terminal can override it.
 # See docs/tooling/install-notes.md#man-pages-and-locale.
 ENV LANG="en_US.UTF-8"
 
@@ -155,19 +151,17 @@ USER $USERNAME
 RUN { direnv hook fish; mise activate fish; starship init fish --print-full-init; } \
     > /etc/fish/hooks.fish
 
-# SSH bootstrap: seed known_hosts only. Your personal ~/.ssh/config and keys are
-# injected at runtime via docker-compose.override.yml bind mounts (see the .example),
-# never baked into a layer.
+# SSH bootstrap: seed known_hosts only. Your personal ~/.ssh/config and public keys come at
+# runtime from `just sbx seed`, never baked into a layer.
 RUN mkdir -p /home/$USERNAME/.ssh && \
     ssh-keyscan github.com >> /home/$USERNAME/.ssh/known_hosts 2>/dev/null
 
 # Image version stamp. Keep it the last layer, because it changes with each build.
 ARG IMAGE_VERSION
 USER root
-RUN echo "${IMAGE_VERSION:-unversioned}" > /opt/.devcontainer-version
+RUN echo "${IMAGE_VERSION:-unversioned}" > /opt/.image-version
 USER $USERNAME
 
-# Default command: fish login shell. Use CMD (not ENTRYPOINT) so devcontainer's
-# compose `command:` (e.g. `sleep infinity`) replaces it cleanly. With ENTRYPOINT,
-# the CMD would be passed as args to fish, breaking container startup.
+# Default command: fish login shell. CMD and not ENTRYPOINT, so that a command given to
+# `docker run` replaces it.
 CMD ["/usr/bin/fish", "-l"]

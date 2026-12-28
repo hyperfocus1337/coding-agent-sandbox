@@ -1,6 +1,5 @@
 # syntax=docker/sandbox-kit:3
-# Mixin for Docker Sandboxes (sbx): keeps the state of the agents across sandboxes, as the named
-# volumes of .devcontainer/docker-compose.yml do for the devcontainer. See
+# Mixin for Docker Sandboxes (sbx): keeps the state of the agents across sandboxes. See
 # docs/sandboxes/folders.md.
 #
 # Each path is a host mount: one folder on the host that all sandboxes with this kit share, and
@@ -26,7 +25,7 @@ args:
 
 capabilities:
   # A sandbox stops a short time after its last session disconnects. With this entry it runs
-  # until `sbx stop`, as the devcontainer does, so an agent in the background goes on.
+  # until `sbx stop`, so an agent in the background goes on.
   - type: com.docker.sandbox/long-running@1
 
   # Agents
@@ -192,8 +191,7 @@ capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
       # herdr-core keeps /etc/machine-id with its identity, and each image build makes a new id.
-      # A fixed id keeps the identity through a new template, as config/machine-id does for the
-      # devcontainer. The id is no secret, and it is not the id of the devcontainer.
+      # A fixed id keeps the identity through a new template. The id is no secret.
       install:
         - command: printf '%s\n' 9d1e4738519c4ac0bb24ad657bb894df > /etc/machine-id
           user: "0"

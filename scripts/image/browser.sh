@@ -1,5 +1,5 @@
 #!/bin/sh
-# $BROWSER for the container. No browser runs here, so print each URL for the host
+# $BROWSER for the sandbox. No browser runs here, so print each URL for the host
 # terminal to open: as an OSC 8 hyperlink (Cmd+click in Ghostty) when stderr is a
 # terminal, as plain text otherwise, so agent tool output stays free of escape codes.
 # Writes to stderr because callers such as glab discard the launcher's stdout.

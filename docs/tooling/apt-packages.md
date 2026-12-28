@@ -10,7 +10,7 @@ Only what the base's own build steps and the shell need:
 | ------------------ | ----------- | ------------------------------------------------- |
 | `less`             |             | pager                                             |
 | `procps`           | `ps`, `top` | process inspection                                |
-| `sudo`             |             | privilege escalation (see sudo password section)  |
+| `sudo`             |             | privilege escalation (see install-notes.md#sudo)  |
 | `fzf`              |             | fuzzy finder                                      |
 | `fish`             |             | default interactive shell                         |
 | `unzip`            |             | archive extraction                                |

@@ -30,7 +30,7 @@ All sandboxes with the kit share one `~/.ssh` folder, and it stays after `sbx rm
 | File           | Source                                                                                                                                                    |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `known_hosts`  | The kit writes the host keys of `github.com` into a new folder. `ssh` adds each other host on the first login.                                            |
-| `config`       | `just sbx seed` copies `config/.ssh/config`, the file of the devcontainer.                                                                                |
+| `config`       | `just sbx seed` copies `config/.ssh/config`.                                                                                                              |
 | `your-key.pub` | `just sbx seed` copies it, for each key in `SBX_SSH_KEYS`.                                                                                                |
 | `sockets`      | `just sbx seed` makes the folder of each `ControlPath ~/.ssh/…` line in `config`. `ssh` does not make it, and each login to such a host fails without it. |
 
@@ -49,7 +49,7 @@ A sandbox without the kit gets the SSH agent only when its own kit asks for it. 
 
 ## Docker
 
-The template has Docker Engine, and `sbx` starts it in each sandbox. The devcontainer of the coding-agent-container repository has a `docker:dind` sidecar in its place.
+The template has Docker Engine, and `sbx` starts it in each sandbox.
 
 | Topic           | Behavior                                                                                                                                                                           |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -69,7 +69,7 @@ A sandbox has no published ports at its start. Publish a port when a program nee
 sbx port publish coding-agent-sandbox 3000:3000
 ```
 
-The port opens on `127.0.0.1` of the Mac. A published port does not reach a program that listens only on `127.0.0.1` in the sandbox: the connection is reset. The program must listen on `0.0.0.0`. So `just sbx create` sets `PI_OAUTH_CALLBACK_HOST=0.0.0.0` for the OAuth callback of Pi, as compose does.
+The port opens on `127.0.0.1` of the Mac. A published port does not reach a program that listens only on `127.0.0.1` in the sandbox: the connection is reset. The program must listen on `0.0.0.0`. So `just sbx create` sets `PI_OAUTH_CALLBACK_HOST=0.0.0.0` for the OAuth callback of Pi.
 
 Freehand has no such variable. Its ChatGPT sign-in returns to a port on `127.0.0.1`, so in the sandbox log in with an API key: `freehand login anthropic` or `freehand login openai`. For the ChatGPT sign-in, the Freehand container guide logs in on the host, into the folder that the container mounts. Here that folder is the link of `just sbx home`, and this method is not checked in the sandbox:
 
@@ -89,16 +89,16 @@ The recipe gives `hc` the script [`herdr.sh`](../../scripts/sbx/run/herdr.sh) as
 
 In a check on 2026-12-13 with the script, a stopped sandbox stayed stopped for 75 seconds, and Herdr showed the machine as `unreachable`. After `just sbx start`, the machine was `connected` again in 4 seconds. To change a machine that was added with `sbx exec`, run `hc machine rm sbx`, then the recipe.
 
-A terminal on the machine `sbx` had the same `PATH`, `CLAUDE_CONFIG_DIR` and `MISE_CONFIG_DIR` as a terminal of the devcontainer. [`hc-awake.sh`](../../scripts/agents/hc-awake.sh) watches one machine, by default `sandbox`. For the agents that `hc` starts in the sandbox, run `scripts/agents/hc-awake.sh sbx`.
+[`hc-awake.sh`](../../scripts/agents/hc-awake.sh) keeps the Mac awake for the agents that `hc` starts in the sandbox. It watches one machine, by default `sbx`. See [agent-sleep.md](../guides/agent-sleep.md#agents-that-herdr-core-starts).
 
-The kit and the seed give the sandbox what compose gives the devcontainer:
+The kit and the seed set up herdr-core in the sandbox:
 
-| Part                         | In the devcontainer                                         | In the sandbox                                                                                         |
-| ---------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Settings                     | A mount of `config/herdr-core`                              | `just sbx seed` copies `config/herdr-core/config.toml` to the shared folder at `~/.config/herdr-core`. |
-| Identity of the core         | A named volume                                              | The shared folder at `~/.local/state/herdr-core`. It starts empty, so the sandbox is a new machine.    |
-| `/etc/machine-id`            | A mount of `config/machine-id`                              | The kit writes a fixed id when `sbx` creates the sandbox. It is not the id of the devcontainer.        |
-| Environment of the terminals | `entrypoint.sh` writes `/etc/profile.d/10-container-env.sh` | The kit runs `entrypoint.sh` at each start of the sandbox, which writes the same file.                 |
+| Part                         | Source                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Settings                     | `just sbx seed` copies `config/herdr-core/config.toml` to the shared folder at `~/.config/herdr-core`.                         |
+| Identity of the core         | The shared folder at `~/.local/state/herdr-core`.                                                                              |
+| `/etc/machine-id`            | The kit writes a fixed id when `sbx` creates the sandbox.                                                                      |
+| Environment of the terminals | The kit runs `entrypoint.sh` at each start of the sandbox, which writes `/etc/profile.d/10-container-env.sh` for login shells. |
 
 All sandboxes with the kit share the identity folder and the machine id. Add only one of them as a machine.
 

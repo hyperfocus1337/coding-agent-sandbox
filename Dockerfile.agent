@@ -26,7 +26,7 @@ RUN curl -sSL --retry 5 https://aka.ms/apm-unix | APM_INSTALL_DIR="$HOME/.local/
 # https://github.com/can1357/oh-my-pi
 RUN curl -fsSL --retry 5 https://omp.sh/install | sh -s -- --binary
 
-# Install herdr-core (hc). The state folder must exist with the owner agent, for the volume that is
+# Install herdr-core (hc). The state folder must exist with the owner agent, for the folder that is
 # mounted there. See docs/tooling/install-notes.md#herdr-core.
 # https://releases.herdr.dev/core/install.sh
 RUN curl -fsSL --retry 5 https://releases.herdr.dev/core/install.sh | sh && \
@@ -37,5 +37,5 @@ RUN curl -fsSL --retry 5 https://releases.herdr.dev/core/install.sh | sh && \
 # layer, where a change to it rebuilds only this layer.
 COPY config/update.fish /etc/fish/functions/update.fish
 
-# Personal Git identity is NOT baked in. It is injected at runtime via a
-# docker-compose.override.yml bind mount (config/.gitconfig → ~/.gitconfig); see the .example.
+# Personal Git identity is NOT baked in. `just sbx seed` copies config/.gitconfig
+# into a shared folder of the sandbox.

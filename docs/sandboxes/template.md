@@ -6,7 +6,7 @@ This page describes what `Dockerfile.sbx` adds to the agent image for `sbx`, the
 
 `sbx` needs a user `agent` with UID 1000, a real `/home/agent` directory, passwordless sudo, and the proxy variables kept across sudo. The agent image has the user and the home, so `Dockerfile.sbx` adds these parts:
 
-- It gives `agent` passwordless sudo. The devcontainer asks for a password in its place. In `sbx`, the microVM is the isolation boundary.
+- It gives `agent` passwordless sudo, because the microVM is the isolation boundary.
 - It keeps the proxy variables across sudo, because root commands such as `sudo apt-get install` go through the sandbox proxy.
 - It installs Docker Engine in a layer of 206 MB, puts `agent` in the group `docker`, and sets the label that starts the engine. See [Docker](connections.md#docker).
 
@@ -70,10 +70,9 @@ On 2026-12-17, `sbx` 0.56.0 failed to pull a private image of GHCR without a reg
 
 ## Limits
 
-| Topic                 | Behavior                                                                                                                                                                                        |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent login and state | The shared folders of [Agent state](folders.md#agent-state) start empty. Fill them with `just sbx seed`, or log in to each agent in the sandbox.                                                |
-| Folders               | The sandbox gets its folders when `sbx` creates it. A new mount in the mount list needs a new sandbox. See [Folders](folders.md#folders).                                                       |
-| Devcontainer recipes  | The recipes of the coding-agent-container repository use `docker`. They do not see the sandbox: use `just sbx <recipe>` here.                                                                   |
-| Compose features      | Watchtower and the sudo password of `entrypoint.sh` do not apply. A new agent image needs a new template and a new sandbox: `just sbx build`, or [the template of GHCR](#the-template-of-ghcr). |
-| Memory                | A sandbox that runs keeps its memory, 8 GiB by default, until `sbx stop`.                                                                                                                       |
+| Topic                 | Behavior                                                                                                                                                                          |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent login and state | The shared folders of [Agent state](folders.md#agent-state) start empty. `just sbx seed` writes the git identity and the SSH files. Log in to each agent in the sandbox one time. |
+| Folders               | The sandbox gets its folders when `sbx` creates it. A new mount in the mount list needs a new sandbox. See [Folders](folders.md#folders).                                         |
+| New image             | A new agent image needs a new template and a new sandbox: `just sbx build`, or [the template of GHCR](#the-template-of-ghcr).                                                     |
+| Memory                | A sandbox that runs keeps its memory, 8 GiB by default, until `sbx stop`.                                                                                                         |

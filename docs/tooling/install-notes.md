@@ -10,21 +10,21 @@ This page gives the reasons behind the install steps of the Dockerfiles: why a s
 
 The slim image has only the locales C, C.utf8 and POSIX. Editors and terminals set `LC_CTYPE`, so a tool that asks for `en_US.UTF-8` fails to set it, and perl prints `Setting locale failed` on every run. `locale-gen` compiles that one locale into `/usr/lib/locale`. To add a locale, uncomment it in `/etc/locale.gen` in the same step. The dpkg file still excludes `/usr/share/locale`, so tools have no translated messages.
 
-`ENV LANG` is the only locale setting in this repository. It is `LANG` and not `LC_ALL`, so compose can override it as it does `TZ`, and an `LC_CTYPE` from the terminal still applies.
+`ENV LANG` is the only locale setting in this repository. It is `LANG` and not `LC_ALL`, so a sandbox can override it as it does `TZ`, and an `LC_CTYPE` from the terminal still applies.
 
 ### Paths outside HOME
 
-The devcontainer mounts volumes in `$HOME`, and they hide the files that the image has there. So the data and config of mise are in `/usr/local/share/mise`, and the global installs of npm and pnpm are in `/usr/local/share/npm-global`. The mise shims are on `PATH`, so the tools work in each shell without activation.
+The kit of the sandbox mounts folders below `$HOME`, and a mount hides the files that the image has at its path. So the data and config of mise are in `/usr/local/share/mise`, and the global installs of npm and pnpm are in `/usr/local/share/npm-global`. The mise shims are on `PATH`, so the tools work in each shell without activation.
 
 For a login shell, `/etc/profile` resets `PATH` and then reads `/etc/profile.d`. Without a fix, `bash -l` and the commands that an agent starts from it lose the mise shims, the npm-global folder and `~/.local/bin`. The build writes the `PATH` of the image to `/etc/profile.d/00-image-path.sh`. That step must come after the last `ENV PATH` line, and it runs as root because `agent` cannot write to `/etc`.
 
-### sudo password
+### sudo
 
-The image contains no password, and `sudo` stays locked until one is set. [`entrypoint.sh`](../../scripts/image/entrypoint.sh) sets it at the start of the container from a mounted file that only root can read. This limits a rogue agent: it runs as `agent`, so it cannot read the password and cannot use `sudo` without it. The `sbx` template uses passwordless sudo in its place, see [The template](../sandboxes/template.md#what-the-adapter-changes).
+The image has no password for `agent`, so `sudo` is locked in it. The `sbx` template adds passwordless sudo, because the microVM is the isolation boundary. See [The template](../sandboxes/template.md#what-the-adapter-changes).
 
 ### fish and nvim config
 
-`~/.config` is a named volume. Docker fills it from the image one time, and after that it hides each update of the image. So the config goes to system paths: fish reads `/etc/fish/conf.d/`, and nvim reads `/etc/xdg/nvim/sysinit.vim`. Both read these before the config of the user, so a file in the volume still overrides them.
+The kit of the sandbox mounts shared folders in `~/.config`, and a mount hides the files of the image. So the config goes to system paths: fish reads `/etc/fish/conf.d/`, and nvim reads `/etc/xdg/nvim/sysinit.vim`. Both read these before the config of the user, so a file in `~/.config` still overrides them.
 
 nvim 0.10 reads `sysinit.vim` but not `sysinit.lua`, so a file of one line loads `init.lua`.
 
@@ -34,7 +34,7 @@ The build renders the shell hooks of direnv, mise and starship into `/etc/fish/h
 
 ### pnpm store
 
-Each project is its own virtiofs mount under `/workspaces`, and pnpm cannot make hard links across file systems. Without a fixed store, pnpm creates a `.pnpm-store` folder in the root of every project. With the store on `/`, pnpm copies the files into `node_modules`. The setting is an `ENV`, so the bash of the agents gets it too.
+The projects are virtiofs mounts of the Mac, and pnpm cannot make hard links across file systems. Without a fixed store, pnpm creates a `.pnpm-store` folder in the root of every project. With the store on `/`, pnpm copies the files into `node_modules`. The setting is an `ENV`, so the bash of the agents gets it too.
 
 `pnpm add -g` links each package from the global virtual store, which is `<store>/links` by default. The store is a cache mount during the build and is not in the image, so every global CLI would point to a missing folder. `pnpm_config_global_virtual_store_dir` puts these links under `PNPM_HOME`, in the image.
 
@@ -77,7 +77,7 @@ The apt package always has the correct architecture. The download of puppeteer o
 
 ### git-lfs
 
-The devcontainer can mount a `~/.gitconfig`, which replaces a filter that `git lfs install` writes for the user. So the step writes the 4 values of `git lfs install --system` to `/usr/local/etc/gitconfig`. mise installs the `git-lfs` binary in a later step.
+Each new sandbox writes its own `~/.gitconfig`, without a filter that `git lfs install` writes for the user. So the step writes the 4 values of `git lfs install --system` to `/usr/local/etc/gitconfig`. mise installs the `git-lfs` binary in a later step.
 
 ### worktrunk
 
@@ -109,4 +109,4 @@ The adapters run Codex, Claude Code and Pi as agents of the Agent Client Protoco
 
 ### herdr-core
 
-With `hc`, an agent can start terminals in the container, and Herdr on the host can add the container as a machine. The install script checks the sha256 of the download and does not start a core. The settings are in `config/herdr-core/config.toml`. The build creates the state folder as `agent`, because a named volume takes the owner of the folder on its first use.
+With `hc`, an agent can start terminals in the sandbox, and Herdr on the host can add the sandbox as a machine. The install script checks the sha256 of the download and does not start a core. The settings are in `config/herdr-core/config.toml`. The build creates the state folder as `agent`, because the kit mounts a shared folder there.
