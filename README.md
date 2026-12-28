@@ -2,8 +2,6 @@
 
 A sandbox for coding agents (Claude Code, Codex, Pi, Oh My Pi, and others). The agents run in a microVM of [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (`sbx`), on an image with a pinned toolchain. The agents run as the user `agent`, who is not root, and [`mise.toml`](mise.toml) pins each tool and language version.
 
-This repository has the image and the sandbox. The devcontainer that runs the same image with docker compose, and its `cas` command, are in the coding-agent-container repository.
-
 ## Quick start
 
 Prerequisites: macOS on Apple silicon, Docker (Docker Desktop or OrbStack) for the image, `sbx`, and [`just`](https://github.com/casey/just). The `cbx` command also needs fish, fzf and fd. [docs/sandboxes](docs/sandboxes/README.md#setup) has the setup of `sbx`.

@@ -1,6 +1,6 @@
 -- Minimal Neovim config for use inside a container (no X display / Wayland).
 -- Yank to the system clipboard over OSC52 escape sequences, which the terminal
--- emulator relays to the host clipboard. Works over Docker exec, SSH, and tmux
+-- emulator relays to the host clipboard. Works over sbx exec, SSH, and tmux
 -- (with `set -g set-clipboard on`). Requires Neovim 0.10+ for the builtin module.
 
 -- Route the unnamed register through the `+`/`*` clipboard registers so a plain

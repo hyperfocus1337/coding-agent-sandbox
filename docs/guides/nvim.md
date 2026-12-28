@@ -17,7 +17,7 @@ Two settings make this happen in [init.lua](../../config/nvim/init.lua):
 
 ## Where it works
 
-Copy works over Docker exec, SSH, and tmux. For tmux you need `set -g set-clipboard on` so tmux passes the escape sequence through to the outer terminal instead of swallowing it.
+Copy works over `sbx exec`, SSH, and tmux. For tmux you need `set -g set-clipboard on` so tmux passes the escape sequence through to the outer terminal instead of swallowing it.
 
 Paste is best-effort. Many terminals answer an OSC52 write (copy) but refuse an OSC52 read (paste), so paste from the host clipboard may no-op. When it does, use the terminal's own paste (for example Ctrl+Shift+V) instead of `p`.
 

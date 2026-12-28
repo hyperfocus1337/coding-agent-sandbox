@@ -34,7 +34,7 @@ row() {
 # Every non-wildcard Host in ~/.ssh/config and its Include files. BatchMode stops any
 # prompt; -n and no command make git servers print their greeting and shells exit at once.
 #
-# ssh -G reports the container user name both for a host without a User line and for one
+# ssh -G reports the sandbox user name both for a host without a User line and for one
 # that names it. The first are the git servers, where that name is meaningless, so such a
 # host is tried as git first and as the configured user when git is rejected.
 probe() {
@@ -87,10 +87,7 @@ ssh_table() {
   done
 }
 
-# The image sets no variable that tells a sandbox of Docker Sandboxes from the devcontainer.
-# sbx sets this one.
-if [[ -n "${SANDBOX_VM_ID:-}" ]]; then where=Sandbox; else where=Container; fi
-printf '# %s access overview\n\n' "$where"
+printf '# Sandbox access overview\n\n'
 printf 'Generated %s on %s as %s.\n' "$(date -Is)" "$(hostname)" "$(id -un)"
 
 # ===== Source control =====
@@ -215,7 +212,7 @@ printf '#### Enabled hosts\n\n'
 if [[ ${#shell_rows[@]} -eq 0 ]]; then echo "None."; else ssh_table "${shell_rows[@]}"; fi
 
 # A commented-out Host block is one edit away from being live, so it is listed with the
-# key it names and whether that key is in the container. Nothing is probed. The block
+# key it names and whether that key is in the sandbox. Nothing is probed. The block
 # ends at the first line that is not a comment or names the next Host.
 printf '\n#### Disabled hosts\n\n'
 mapfile -t disabled < <(
@@ -234,7 +231,7 @@ if [[ ${#disabled[@]} -eq 0 ]]; then
 else
   echo "These blocks are commented out. Uncommenting one enables the access it describes."
   echo
-  row "Host" "Target" "User" "Key" "Key in container"
+  row "Host" "Target" "User" "Key" "Key in sandbox"
   row "---" "---" "---" "---" "---"
   for line in "${disabled[@]}"; do
     IFS='|' read -r host hostname user key port <<<"$line"
