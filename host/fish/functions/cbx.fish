@@ -263,13 +263,13 @@ function cbx --description "coding-agent-sandbox: run a coding agent in a projec
             end
             # A dry run first. It refuses a bad path, and it exits 3 when a mount holds
             # the path already, which leaves nothing to write. The recipes print the path
-            # with its key below /workspaces, so cbx prints its own text.
+            # with the key of its mount, so cbx prints its own text.
             set -l plan ($root add-project --dry-run $kind $folder)
             set -l planned $status
             switch $planned
                 case 0
                     $root add-project $kind $folder >/dev/null || return
-                    echo "cbx: added the mount "(string replace -r '^would mount: (.*) as /workspaces/.*$' '$1' -- $plan) >&2
+                    echo "cbx: added the mount "(string replace -r '^would mount: (.*) as (groups|projects)/.*$' '$1' -- $plan) >&2
                 case 3
                     echo "cbx: a mount holds it already: "(string replace -r '^already visible through \S+: ' '' -- $plan) >&2
                 case '*'

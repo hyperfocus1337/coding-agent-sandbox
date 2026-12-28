@@ -49,15 +49,11 @@ GROUPS = ["acme", "example", "web", "a", "b", "deep", "gitlab"]
 # In the mount list too: gone has no folder on the Mac
 PENDING = ["home", "gone"]
 
-HEADER = """services:
-  sandbox:
-    volumes:
-      - ../config/.gitconfig:/home/agent/.gitconfig:ro
-"""
+HEADER = "# The folders that the sandbox mounts\n\n"
 
 
-def mount(src, dest):
-    return f"      - ${{HOME}}/{src}:/workspaces/{dest}:delegated\n"
+def mount(src):
+    return f"- ${{HOME}}/{src}\n"
 
 
 class ProjectTests(unittest.TestCase):
@@ -79,11 +75,11 @@ class ProjectTests(unittest.TestCase):
 
         lines = HEADER
         for group in GROUPS:
-            lines += mount(f"Repositories/{group}", f"groups/{group}")
+            lines += mount(f"Repositories/{group}")
         for group in PENDING:
-            lines += mount(f"Repositories/{group}", f"groups/{group}")
+            lines += mount(f"Repositories/{group}")
         for src in [".local/share/chezmoi", "notes"]:
-            lines += mount(src, f"projects/{Path(src).name}")
+            lines += mount(src)
         self.mounts.write_text(lines)
 
         self.env = {**os.environ, "HOME": str(self.home)}
@@ -108,14 +104,12 @@ class ProjectTests(unittest.TestCase):
         before = self.mounts.read_text()
         result = self.add("vpn/wg")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            self.mounts.read_text(), before + mount("Repositories/vpn", "groups/vpn")
-        )
+        self.assertEqual(self.mounts.read_text(), before + mount("Repositories/vpn"))
 
     def test_add_outside_the_tree_mounts_a_project(self):
         (self.home / "scratch").mkdir()
         self.assertEqual(self.add(str(self.home / "scratch")).returncode, 0)
-        self.assertIn(mount("scratch", "projects/scratch"), self.mounts.read_text())
+        self.assertIn(mount("scratch"), self.mounts.read_text())
 
     def test_add_group_refuses_a_dir_outside_the_tree(self):
         (self.home / "scratch").mkdir()
@@ -126,16 +120,16 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(self.mounts.read_text(), before)
         result = self.add("--group", "vpn/wg")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(mount("Repositories/vpn", "groups/vpn"), self.mounts.read_text())
+        self.assertIn(mount("Repositories/vpn"), self.mounts.read_text())
 
     def test_add_project_mounts_one_repo_from_the_tree(self):
         result = self.add("--dry-run", "--project", "vpn/wg")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("as /workspaces/projects/wg", result.stdout)
+        self.assertIn("as projects/wg", result.stdout)
         self.assertEqual(self.add("--project", "vpn/wg").returncode, 0)
         text = self.mounts.read_text()
-        self.assertIn(mount("Repositories/vpn/wg", "projects/wg"), text)
-        self.assertNotIn("groups/vpn", text)
+        self.assertIn(mount("Repositories/vpn/wg"), text)
+        self.assertNotIn(mount("Repositories/vpn"), text)
 
     def test_add_project_refuses_an_org_dir_and_a_mounted_group(self):
         self.assertEqual(self.add("--project", "vpn").returncode, 2)
@@ -154,7 +148,7 @@ class ProjectTests(unittest.TestCase):
         ]:
             result = self.add(path)
             self.assertEqual(result.returncode, 3, path)
-            self.assertIn("already visible through /workspaces/", result.stdout)
+            self.assertIn("already visible through ", result.stdout)
         self.assertEqual(self.mounts.read_text(), before)
 
     def test_add_dry_run_changes_nothing(self):
@@ -172,12 +166,23 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(self.add(str(self.home / "Repositories")).returncode, 2)
 
     # --- Source tests ---
+    def test_an_older_line_with_a_second_path_still_works(self):
+        old = "      - ${HOME}/Repositories/acme:/workspaces/groups/acme:delegated\n"
+        self.mounts.write_text("services:\n  sandbox:\n    volumes:\n" + old)
+        result = self.run_script("source.sh", "groups/acme/renovate")
+        self.assertEqual(
+            result.stdout.strip(), f"{self.home}/Repositories/acme/renovate"
+        )
+        self.assertEqual(self.add("acme").returncode, 3)
+        self.assertEqual(self.rename("groups/acme", "acme2").returncode, 0)
+        self.assertIn(mount("Repositories/acme2"), self.mounts.read_text())
+
     def test_source_of_a_repo_and_a_project(self):
         result = self.run_script("source.sh", "groups/acme/renovate")
         self.assertEqual(
             result.stdout.strip(), f"{self.home}/Repositories/acme/renovate"
         )
-        result = self.run_script("source.sh", "/workspaces/projects/chezmoi")
+        result = self.run_script("source.sh", "projects/chezmoi")
         self.assertEqual(result.stdout.strip(), f"{self.home}/.local/share/chezmoi")
         self.assertEqual(self.run_script("source.sh", "groups/vpn").returncode, 1)
 
@@ -194,8 +199,8 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.home / "Repositories/acme2/renovate").is_dir())
         text = self.mounts.read_text()
-        self.assertIn(mount("Repositories/acme2", "groups/acme2"), text)
-        self.assertNotIn("groups/acme:", text)
+        self.assertIn(mount("Repositories/acme2"), text)
+        self.assertNotIn(mount("Repositories/acme"), text)
 
     def test_rename_refuses_a_taken_name_or_a_path(self):
         self.assertEqual(self.rename("groups/acme", "web").returncode, 1)

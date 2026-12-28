@@ -22,17 +22,17 @@ A sandbox that exists does not change. `cbx --recreate` gets the newest template
 
 Run them from the repository. `just sbx` lists them all, and [recipes.md](../docs/sandboxes/recipes.md) describes them. They use the sandbox `coding-agent-sandbox`, or the one that `SBX_NAME` names.
 
-| Recipe                                      | Does                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `just sbx run <agent> [folder] [arguments]` | Loads the SSH keys, then starts an agent in the sandbox, in a folder.                |
-| `just sbx create`                           | Creates the sandbox from the template, with the kit and the folders of `mounts.yml`. |
-| `just sbx start`, `stop`, `rm`, `status`    | Start, stop or remove the sandbox, or print its state.                               |
-| `just sbx seed`                             | Fills the agent state, the git identity, the SSH files and the GitHub token.         |
-| `just sbx keys`                             | Loads the keys of `SBX_SSH_KEYS` (`.env`) into the SSH agent of the Mac.             |
-| `just sbx ssh-dir`                          | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.                   |
-| `just sbx outdated`                         | Tells whether the registry has a newer template than the one of the sandbox.         |
-| `just sbx pull-template`                    | Gets the template of the registry into `sbx`, before a create needs it.              |
-| `just sbx build`                            | Builds the local template from `Dockerfile.sbx` and loads it into `sbx`.             |
+| Recipe                                      | Does                                                                                          |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `just sbx run <agent> [folder] [arguments]` | Loads the SSH keys, then starts an agent in the sandbox, in a folder.                         |
+| `just sbx create`                           | Creates the sandbox from the template, with the kit and the folders of `mounts.yml`.          |
+| `just sbx start`, `stop`, `rm`, `status`    | Start, stop or remove the sandbox, or print its state.                                        |
+| `just sbx seed`                             | Writes the git identity, the SSH files and the settings of `config/` into the shared folders. |
+| `just sbx keys`                             | Loads the keys of `SBX_SSH_KEYS` (`.env`) into the SSH agent of the Mac.                      |
+| `just sbx ssh-dir`                          | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.                            |
+| `just sbx outdated`                         | Tells whether the registry has a newer template than the one of the sandbox.                  |
+| `just sbx pull-template`                    | Gets the template of the registry into `sbx`, before a create needs it.                       |
+| `just sbx build`                            | Builds the local template from `Dockerfile.sbx` and loads it into `sbx`.                      |
 
 ## Cloud recipes
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create the sandbox of the sbx recipes, when it does not exist.
 #
-# Usage: create.sh <name> <image> <local image> [--no-config]
+# Usage: create.sh <name> <image> <local image>
 #
 # The image is the template. The local image is the one that `just sbx build` loads into sbx, and
 # sbx takes it as it is. Each other image is in a registry: docker reads the digest that its tag
@@ -23,16 +23,16 @@
 # finds the shared folders of the kit by the absolute path of the kit folder, and the mount
 # list is only in the main checkout.
 #
-# mise trusts each mise.toml below the folders. NODE_OPTIONS and PI_OAUTH_CALLBACK_HOST are the
-# values that the devcontainer has: a published port of a sandbox does not reach a callback
-# server that listens only on 127.0.0.1.
+# mise trusts each mise.toml below the folders. NODE_OPTIONS gives each Node process a heap of
+# 4 GB. PI_OAUTH_CALLBACK_HOST is 0.0.0.0, because a published port of a sandbox does not reach a
+# callback server that listens only on 127.0.0.1.
 #
 # The sandbox also gets these folders:
 #   - The temp folder of the macOS user and the clipboard folder of Raycast, read-only. The
 #     terminal pastes the path of a pasted image, which is in one of them.
 #   - ~/.local/state/agent-changes, where the track-session-changes hook of coding-agent-config
 #     writes the files that each session changed. A path in the sandbox is the path on the Mac,
-#     so the sandbox writes into the folder of the host sessions, not into containers/<name>.
+#     so the sandbox writes into the folder of the host sessions.
 #
 # After the create, git-config.sh moves the git settings that sbx wrote into a shared folder to
 # the ~/.gitconfig of the sandbox, with the include of the git identity.
@@ -42,8 +42,7 @@
 #
 # A new sandbox has a new disk, so agent-config.sh then applies the agent config again: the
 # chezmoi source in the coding-agent-config repository next to this one. A failure warns, and
-# the sandbox stays. Not with --no-config, which `just sbx seed` gives: the apply would fill the
-# shared folders, and the seed fills only an empty folder.
+# the sandbox stays.
 #
 # The agent is `shell`:
 # the kit of the stock `claude` agent writes ~/.claude/settings.json again at each create, and
@@ -53,7 +52,7 @@
 set -euo pipefail
 
 PROG="$(basename "$0" .sh)"
-usage="usage: $PROG <name> <image> <local image> [--no-config]"
+usage="usage: $PROG <name> <image> <local image>"
 name="${1?$usage}"
 image="${2?$usage}"
 local_image="${3?$usage}"
@@ -73,7 +72,7 @@ root="$(dirname "$git_dir")"
 first="$root"
 rest=()
 while IFS= read -r line; do
-  folder="$(from_compose_path "$(line_source "$line")")"
+  folder="$(expand_home "$(line_source "$line")")"
   if [[ "$root/" == "$folder/"* ]]; then
     first="$folder"
   else
@@ -115,7 +114,6 @@ mkdir -p "$HOME/.local/state/coding-agent-sandbox/template"
 echo "$record" >"$HOME/.local/state/coding-agent-sandbox/template/$name"
 sbx exec "$name" bash "$root/scripts/sbx/setup/sandbox/git-config.sh"
 bash "$root/scripts/sbx/setup/host/home.sh" "$name" >/dev/null
-[[ "${4:-}" != --no-config ]] || exit 0
 config="$(dirname "$root")/coding-agent-config"
 if ! sbx exec "$name" bash "$root/scripts/sbx/setup/sandbox/agent-config.sh" "$config"; then
   echo "Warning: the agent config is not complete in the sandbox $name." >&2

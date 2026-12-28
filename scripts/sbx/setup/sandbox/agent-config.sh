@@ -18,9 +18,8 @@
 #      changed since it wrote it, leaves the file as it is, and goes on. The status is then 1,
 #      and `just chezmoi-sandbox` of the source asks about each such file.
 #
-# Without a state, chezmoi never wrote the shared folders: they are new, and `just sbx seed`
-# fills only an empty folder. So this applies nothing then, and `just sbx install-extensions`
-# applies the config after the seed.
+# Without a state, chezmoi never wrote the shared folders: they are new. So this applies nothing
+# then, and `just sbx install-extensions` applies the config the first time.
 #
 # --safe=false: see `just chezmoi` of the source.
 #

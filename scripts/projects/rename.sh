@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Rename a mount, or a repo inside a group mount, on the host and in /workspaces.
+# Rename a mount, or a repo inside a group mount, on the host and in the mount list.
 #
 # Usage: rename.sh <old> <new>
 #
-# <old> is below /workspaces, the way `just resolve-project` prints it. <new> is one
+# <old> starts with the key of a mount, the way `just sbx mount-path` prints it. <new> is one
 # directory name, not a path: the directory keeps its parent.
 #
 # Two cases:
@@ -27,7 +27,6 @@ PROG="$(basename "$0" .sh)"
 
 old="${1?usage: $PROG <old> <new>}"
 new="${2?usage: $PROG <old> <new>}"
-old="${old#/workspaces/}"
 old="${old%/}"
 
 # --- Check the names ---
@@ -38,21 +37,21 @@ if [[ -z "$new" || "$new" == */* || "$new" == "." || "$new" == ".." ]]; then
   exit 2
 fi
 line="$(find_mount "$old")"
-dest="$(line_dest "$line")"
+key="$(line_key "$line")"
 src="$(line_source "$line")"
 whole_mount=false
-[[ "$old" == "$dest" ]] && whole_mount=true
+[[ "$old" == "$key" ]] && whole_mount=true
 if [[ "$whole_mount" == true ]]; then
-  new_dest="$(dirname "$dest")/$new"
-  if [[ -n "$(mount_lines "$new_dest")" ]]; then
-    echo "$PROG: '$new_dest' is already mounted, so it cannot be the new name" >&2
+  new_key="$(dirname "$key")/$new"
+  if [[ -n "$(mount_lines "$new_key")" ]]; then
+    echo "$PROG: '$new_key' is already mounted, so it cannot be the new name" >&2
     exit 1
   fi
 fi
 
 # --- Check the directories ---
 
-dir="$(from_compose_path "$src")${old#"$dest"}"
+dir="$(expand_home "$src")${old#"$key"}"
 new_dir="$(dirname "$dir")/$new"
 if [[ ! -d "$dir" ]]; then
   echo "$PROG: $dir is not a directory, so there is nothing to rename" >&2
@@ -71,8 +70,7 @@ if [[ "$whole_mount" == false ]]; then
   echo "The mount shows the new name at once, so no restart is needed."
   exit 4
 fi
-# The mount points at a path that is gone now, so the rewrite cannot be skipped. Only
-# the source and the destination change, so the consistency flag is carried over.
-replace_line "$line" "$(mount_line "$(dirname "$src")/$new" "$new_dest" "$(line_flag "$line")")"
-echo "renamed: $old -> $new_dest"
+# The mount points at a path that is gone now, so the rewrite cannot be skipped.
+replace_line "$line" "$(mount_line "$(dirname "$src")/$new")"
+echo "renamed: $old -> $new_key"
 echo "Remove the sandbox to apply it: the next start creates it again, with the folder."

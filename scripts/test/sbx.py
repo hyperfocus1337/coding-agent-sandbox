@@ -5,7 +5,6 @@
 # Imports
 # Command stubs
 # Recipe tests
-# Path tests
 # Test entry point
 
 # --- Imports ---
@@ -13,7 +12,6 @@ import json
 import os
 import shutil
 import signal
-import sqlite3
 import subprocess
 import tempfile
 import time
@@ -24,7 +22,6 @@ from pathlib import Path
 ROOT = Path(__file__).parents[2]
 IMAGE = "coding-agent-sandbox/template:local"
 NAME = "coding-agent-sandbox"
-CONTAINER = "coding-agent-sandbox-devcontainer"
 CLOUD_IMAGE = "docker.io/acme/example:latest"
 REGISTRY_IMAGE = "ghcr.io/acme/example:latest"
 # The docker call that reads the digest of the tag of a template in a registry
@@ -37,9 +34,7 @@ INSPECT = [
 # Each logs its arguments, and `sbx secret` also logs its stdin. sbx answers `ls` with STUB_LS,
 # or with STUB_LS_CREATED after a `create`, or fails with STUB_LS_FAILS, as sbx does without the
 # Docker sign-in. sbx answers `inspect` with STUB_INSPECT, and an `exec` of
-# `claude agents --json` with STUB_AGENTS. docker answers
-# `exec` with a token, as `gh auth token` does, and `cp` writes STUB_CP as history.jsonl into
-# the target. ssh-add answers `-l` with status 1, as an agent without keys does, when
+# `claude agents --json` with STUB_AGENTS. ssh-add answers `-l` with status 1, as an agent without keys does, when
 # STUB_AGENT_EMPTY is set. With STUB_HOLD, an `sbx exec -it` runs until a signal stops it. docker
 # answers the `ls` of restic with a snapshot that holds the folders in STUB_STORED. With
 # STUB_CLOUD_CP, `sbx --cloud cp` keeps the file that goes up there, and gives it back on the way
@@ -69,11 +64,6 @@ if name == "docker" and args[0] == "run" and "ls" in args:
     for stored in os.environ["STUB_STORED"].split():
         node = {"struct_type": "node", "type": "dir", "path": "/data/" + stored, "name": stored}
         print(json.dumps(node))
-if name == "docker" and args[0] == "exec":
-    print("example-token")
-if name == "docker" and args[0] == "cp" and "STUB_CP" in os.environ:
-    with open(os.path.join(args[-1], "history.jsonl"), "w") as file:
-        file.write(os.environ["STUB_CP"])
 if name == "sbx" and args[:2] == ["--cloud", "cp"] and "STUB_CLOUD_CP" in os.environ:
     if ":" in args[3]:
         shutil.copy(args[2], os.environ["STUB_CLOUD_CP"])
@@ -194,12 +184,9 @@ class SbxRecipeTests(unittest.TestCase):
         mounts = self.root / "sbx" / "mounts.yml"
         mounts.parent.mkdir(exist_ok=True)
         mounts.write_text(
-            "services:\n"
-            "  sandbox:\n"
-            "    volumes:\n"
-            "      - ../config/.gitconfig:/home/agent/.gitconfig:ro\n"
-            "      - /data/example:/workspaces/projects/example\n"
-            "      - ${HOME}/Repositories/acme:/workspaces/groups/acme:delegated\n"
+            "# The folders that the sandbox mounts\n"
+            "- /data/example\n"
+            "- ${HOME}/Repositories/acme\n"
         )
 
     def test_create_mounts_the_folders_of_the_mount_list_at_their_host_paths(
@@ -631,10 +618,10 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertIn(f"The sandbox does not mount {kit}.", result.stderr)
         self.assertNotIn("exec", [call[0] for call in self.calls("sbx")])
 
-    def test_seed_fills_the_empty_folders_and_writes_the_files_of_the_sandbox(self):
+    def test_seed_writes_the_files_of_config_into_the_shared_folders(self):
         kit = self.home / "kit"
         paths = (
-            *(".claude", ".codex", ".config/git", ".ssh"),
+            *(".claude", ".config/git", ".ssh"),
             *(".config/direnv", ".config/herdr-core"),
         )
         mounts = {
@@ -642,7 +629,6 @@ class SbxRecipeTests(unittest.TestCase):
         }
         for folder in mounts.values():
             Path(folder).mkdir(parents=True)
-        (kit / ".codex" / "auth.json").write_text("{}")
         (self.root / "config" / ".ssh").mkdir(parents=True)
         (self.root / "config" / "herdr-core").mkdir()
         (self.root / "config" / "herdr-core" / "config.toml").write_text("shell = []\n")
@@ -657,36 +643,13 @@ class SbxRecipeTests(unittest.TestCase):
             "seed",
             STUB_LS=self.sandbox,
             STUB_INSPECT=json.dumps({"mounts": mounts}),
-            STUB_CP='{"project":"/workspaces/groups/acme/example"}\n',
             SBX_SSH_KEYS="work-key other-key",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        # Not .codex, which has files, and not .ssh and herdr-core
-        self.assertEqual(
-            [call for call in self.calls("docker") if call[0] == "cp"],
-            [
-                [
-                    "cp",
-                    "-q",
-                    f"{CONTAINER}:/home/agent/.claude/.",
-                    str(kit / ".claude"),
-                ],
-                [
-                    "cp",
-                    "-q",
-                    f"{CONTAINER}:/home/agent/.config/git/.",
-                    str(kit / ".config-git"),
-                ],
-                [
-                    "cp",
-                    "-q",
-                    f"{CONTAINER}:/home/agent/.config/direnv/.",
-                    str(kit / ".config-direnv"),
-                ],
-            ],
-        )
-        # direnv approves the folders of the sandbox, not /workspaces
+        self.assertEqual(self.calls("docker"), [])
+        # The login of an agent comes from the sandbox
+        self.assertEqual(os.listdir(kit / ".claude"), [])
         direnv = tomllib.loads((kit / ".config-direnv" / "direnv.toml").read_text())
         self.assertEqual(
             direnv["whitelist"]["prefix"],
@@ -694,16 +657,6 @@ class SbxRecipeTests(unittest.TestCase):
         )
         self.assertEqual(
             (kit / ".config-herdr-core" / "config.toml").read_text(), "shell = []\n"
-        )
-        self.assertIn("Kept /home/agent/.codex", result.stdout)
-        # The copy names the folder on the Mac, not the mount of the devcontainer
-        self.assertEqual(
-            (kit / ".claude" / "history.jsonl").read_text(),
-            f'{{"project":"{self.home}/Repositories/acme/example"}}\n',
-        )
-        self.assertEqual(
-            self.calls("sbx")[-1],
-            ["secret", "set", "github", "--force", "example-token\n"],
         )
         self.assertEqual(
             (kit / ".config-git" / "gitconfig").read_text(),
@@ -797,7 +750,7 @@ class SbxRecipeTests(unittest.TestCase):
                 env=env,
             )
 
-        # Shared folders that chezmoi never wrote wait for the seed
+        # Shared folders that chezmoi never wrote wait for `just sbx install-extensions`
         self.assertEqual(agent_config().returncode, 0)
         self.assertFalse(rule.exists())
 
@@ -821,16 +774,6 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertIn(".claude/rule.md", result.stderr)
         self.assertEqual(rule.read_text(), "changed\n")
         self.assertEqual((fish / "example.fish").read_text(), "example\n")
-
-    def test_seed_creates_the_sandbox_without_the_agent_config(self):
-        self.just("seed")
-
-        calls = self.calls("sbx")
-        self.assertEqual(calls[1][0], "create")
-        # An apply before the seed would fill the folders, and the seed fills only an empty one
-        self.assertFalse(
-            any("agent-config.sh" in arg for call in calls for arg in call)
-        )
 
     def test_seed_refuses_a_sandbox_from_before_the_git_mount(self):
         result = self.just("seed", STUB_LS=self.sandbox, STUB_INSPECT='{"mounts": {}}')
@@ -1036,116 +979,6 @@ class SbxRecipeTests(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "refs/remotes/cloud-task/HEAD"), head)
         # The fetch moves no branch of the repository on the Mac
         self.assertEqual(self.git("branch", "--format=%(refname:short)"), "main")
-
-
-# --- Path tests ---
-class PathsTests(unittest.TestCase):
-    OLD = "/workspaces/groups/acme"
-    NEW = "/Users/example/Repositories/acme"
-
-    def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.state = Path(directory.name)
-
-    def paths(self):
-        return subprocess.run(
-            [
-                *(
-                    "python3",
-                    str(ROOT / "scripts" / "sbx" / "setup" / "host" / "paths.py"),
-                ),
-                *("--map", f"{self.OLD}={self.NEW}"),
-                *(
-                    f"/home/agent/{name}={self.state / name}"
-                    for name in os.listdir(self.state)
-                ),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-
-    def test_claude_gets_the_project_folder_and_the_fields_but_keeps_the_message_text(
-        self,
-    ):
-        projects = self.state / ".claude" / "projects"
-        old = projects / "-workspaces-groups-acme-example"
-        new = projects / "-Users-example-Repositories-acme-example"
-        (old / "memory").mkdir(parents=True)
-        (old / "memory" / "MEMORY.md").write_text("example\n")
-        # Claude makes the new folder, with an empty memory folder, at its first start
-        (new / "memory").mkdir(parents=True)
-        text = json.dumps(
-            'see /workspaces/groups/acme/example {"cwd":"/workspaces/groups/acme"}'
-        )
-        (old / "session.jsonl").write_text(
-            f'{{"cwd":"{self.OLD}/example","message":{{"content":{text}}}}}\n'
-        )
-        os.utime(old / "session.jsonl", (1000, 1000))
-        (self.state / ".claude" / ".claude.json").write_text(
-            json.dumps(
-                {
-                    "projects": {f"{self.OLD}/example": {}, f"{self.OLD}-other": {}},
-                    "githubRepoPaths": {"acme/example": [f"{self.OLD}/example"]},
-                }
-            )
-        )
-
-        self.paths()
-
-        self.assertFalse(old.exists())
-        self.assertEqual((new / "memory" / "MEMORY.md").read_text(), "example\n")
-        self.assertEqual(
-            (new / "session.jsonl").read_text(),
-            f'{{"cwd":"{self.NEW}/example","message":{{"content":{text}}}}}\n',
-        )
-        self.assertEqual((new / "session.jsonl").stat().st_mtime, 1000)
-        self.assertEqual(
-            json.loads((self.state / ".claude" / ".claude.json").read_text()),
-            {
-                "projects": {f"{self.NEW}/example": {}, f"{self.OLD}-other": {}},
-                "githubRepoPaths": {"acme/example": [f"{self.NEW}/example"]},
-            },
-        )
-        self.assertIn("0 project folders, 0 files", self.paths())
-
-    def test_codex_and_pi_get_the_settings_the_index_and_the_session_folder(self):
-        codex = self.state / ".codex"
-        codex.mkdir()
-        (codex / "config.toml").write_text(f'[projects."{self.OLD}/example"]\n')
-        with sqlite3.connect(codex / "state_5.sqlite") as connection:
-            connection.execute("create table threads (id text, cwd text)")
-            connection.executemany(
-                "insert into threads values (?, ?)",
-                [
-                    ("a", f"{self.OLD}/example"),
-                    ("b", self.OLD),
-                    ("c", f"{self.OLD}-other"),
-                ],
-            )
-        sessions = self.state / ".pi" / "agent" / "sessions"
-        (sessions / "--workspaces-groups-acme-example--").mkdir(parents=True)
-        (sessions / "--workspaces-groups-acme-example--" / "session.jsonl").write_text(
-            f'{{"type":"session","cwd":"{self.OLD}/example"}}\n'
-        )
-
-        self.paths()
-
-        self.assertEqual(
-            (codex / "config.toml").read_text(), f'[projects."{self.NEW}/example"]\n'
-        )
-        with sqlite3.connect(codex / "state_5.sqlite") as connection:
-            rows = connection.execute("select cwd from threads order by id").fetchall()
-        self.assertEqual(
-            rows, [(f"{self.NEW}/example",), (self.NEW,), (f"{self.OLD}-other",)]
-        )
-        session = (
-            sessions / "--Users-example-Repositories-acme-example--" / "session.jsonl"
-        )
-        self.assertEqual(
-            session.read_text(), f'{{"type":"session","cwd":"{self.NEW}/example"}}\n'
-        )
 
 
 # --- Test entry point ---

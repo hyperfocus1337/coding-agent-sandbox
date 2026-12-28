@@ -1,6 +1,6 @@
 # cbx
 
-`cbx` is a fish function that runs a coding agent in the sandbox of Docker Sandboxes and manages the sandbox. It keeps the command forms of `cas`, which does the same for the devcontainer of the coding-agent-container repository. It is a front end to the `just sbx` recipes of [`sbx/mod.just`](../../sbx/mod.just). `cbx -h` prints the commands, and `cbx <command> --help` prints the details of one. For the sandbox itself, see [docs/sandboxes](../sandboxes/README.md).
+`cbx` is a fish function that runs a coding agent in the sandbox of Docker Sandboxes and manages the sandbox. It is a front end to the `just sbx` recipes of [`sbx/mod.just`](../../sbx/mod.just). `cbx -h` prints the commands, and `cbx <command> --help` prints the details of one. For the sandbox itself, see [docs/sandboxes](../sandboxes/README.md).
 
 ## Install
 
@@ -44,7 +44,7 @@ ln -s ~/Repositories/agents/coding-agent-sandbox/host/fish/completions/cbx.fish 
 
 ## Projects
 
-The projects have the keys that `cas` uses: each git repo in a group mount, such as `acme/renovate`, and each project mount, such as `chezmoi`. Name a project by its repo, by `org/repo`, by a path, or by `.` inside it. A name that two repos share is refused, with both keys. A subfolder of a project needs its path, for example `cbx cd ./src`.
+The projects are each git repo in a group mount, such as `acme/renovate`, and each project mount, such as `chezmoi`. Name a project by its repo, by `org/repo`, by a path, or by `.` inside it. A name that two repos share is refused, with both keys. A subfolder of a project needs its path, for example `cbx cd ./src`.
 
 The sandbox mounts each project at its path on the Mac, so `cbx` gives the agent that path. [`scripts/sbx/setup/host/projects.sh`](../../scripts/sbx/setup/host/projects.sh) reads the mounts from the mount list, `sbx/mounts.yml`, and looks for the repos on the Mac. So the list needs no sandbox, and it shows a mount that was added after the sandbox was created. `cbx` refuses to start an agent in such a folder, and `cbx --recreate` mounts it.
 
@@ -76,7 +76,7 @@ cbx add project ~/notes --no-recreate
 
 `cbx rename <project> <new-name>` renames the folder on the Mac. It shows the old and the new path, lists the agents that run in the folder, and asks. A repo in a group needs nothing more, because the sandbox shows the new name at once. A mount, such as the group `acme`, also gets its new name in the mount list, and then `cbx --recreate` runs. `cbx rename` refuses a rename that moves this repository, see [Move the repository](../sandboxes/folders.md#move-the-repository).
 
-The devcontainer of the coding-agent-container repository has its own list, the compose override. A mount that `cbx` adds or renames does not change that file, so make the same change there for `cas`. `cbx` runs the recipes `just add-project` and `just rename-project` for the change, which call no Docker.
+`cbx` runs the recipes `just add-project` and `just rename-project` for the change, which call no Docker.
 
 ## Stop, restart and recreate
 
@@ -86,24 +86,9 @@ These commands end the turns that run. So each one lists the agent sessions firs
 
 With a template of a registry, `--recreate` gets the template into `sbx` before it asks, so the sandbox is not missing for the time of a pull. See [The template of GHCR](../sandboxes/template.md#the-template-of-ghcr).
 
-## Differences from cas
-
-| Subject                                         | `cas`                                                 | `cbx`                                                                             |
-| ----------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
-| A command for a stopped runtime                 | Asks, then starts the container.                      | Starts the sandbox, with no question.                                             |
-| `cd` without a path                             | Starts in `/workspaces`.                              | Starts in the current folder.                                                     |
-| Claude by id without a project                  | Starts in `/workspaces`.                              | Starts in the current folder.                                                     |
-| A name with a subfolder, such as `renovate/src` | Resolves it.                                          | Refuses it. Give the path, for example `./src`.                                   |
-| The resume command in a Herdr tab               | Starts with `cas resume`.                             | Starts with `cbx resume`. See [Herdr](#herdr).                                    |
-| `add`, and `rename` of a mount                  | Restarts the container. `--no-restart` prevents that. | Creates the sandbox again, which removes its disk. `--no-recreate` prevents that. |
-| `rename` of a group                             | Takes `groups/<org>`.                                 | Takes the name of the group.                                                      |
-| `projects --table`                              | A pending mount has no repo count.                    | A pending mount has its repo count, from the Mac.                                 |
-| `transcript`                                    | Copies between the Mac and the container.             | Copies between the Mac and the sandbox.                                           |
-| `top --stats`                                   | `docker stats` of the container.                      | `vmstat` in the sandbox: `sbx` has no command for the load of a sandbox.          |
-
 ## Herdr
 
-`cbx` gives [`exec.sh`](../../scripts/agents/exec.sh) the resume command of each session, as `cas` does, and `exec.sh` keeps it in the label of the Herdr tab. See [agent-resume.md](agent-resume.md). The `reopen-tab` mod of coding-agent-config runs a label that starts with `cas resume ` or `cbx resume `, so a reopened tab gets back into its `cbx` session.
+`cbx` gives [`exec.sh`](../../scripts/agents/exec.sh) the resume command of each session, and `exec.sh` keeps it in the label of the Herdr tab. See [agent-resume.md](agent-resume.md). The `reopen-tab` mod of coding-agent-config runs a label that starts with `cbx resume `, so a reopened tab gets back into its `cbx` session.
 
 ## Change the function
 

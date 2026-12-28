@@ -50,7 +50,7 @@ case "$1" in
   scratch) echo "  4.0K  /tmp/agent-scratch, newest first:" ;;
   add-project)
     if [ "$2" = --dry-run ]; then
-      echo "would mount: /repos/${!#} as /workspaces/groups/${!#}"
+      echo "would mount: /repos/${!#} as groups/${!#}"
     else
       echo "$*" >>"$LOG"
     fi
@@ -155,7 +155,7 @@ check "add without a pending mount has nothing to apply" "$(run add group acme 2
   "cbx: added the mount /repos/acme
 add-project --group acme"
 rm -f "$LOG"
-check "rename asks, then gives the recipe the path below /workspaces" "$(
+check "rename asks, then gives the recipe the key of the mount and the path below it" "$(
   ANSWER="$WORK/yes" run rename renovate example 2>&1 && cat "$LOG"
 )" \
   "cbx: rename $P to /repos/acme/example

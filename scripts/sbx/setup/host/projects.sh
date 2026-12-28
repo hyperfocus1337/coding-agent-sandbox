@@ -6,8 +6,8 @@
 #        projects.sh --table <sandbox>
 #        projects.sh --group <sandbox>
 #
-# The projects are those of the devcontainer, with the same keys: the git repos in the group
-# mounts of the mount list, such as acme/renovate, and the project mounts, such as chezmoi.
+# The projects are the git repos in the group mounts of the mount list, such as acme/renovate,
+# and the project mounts, such as chezmoi.
 # A sandbox mounts each of these folders at its host path, so a project is a folder on the Mac
 # and the walk runs there. The mount list is the source, not `sbx ls`, which takes a second: a mount
 # that was added after the sandbox was created is listed, and run.sh refuses it.
@@ -21,8 +21,8 @@
 #   - The name of a group, such as acme: the folder of the group.
 # Exits 1 when the target names no folder.
 #
-# --mount prints the name that the mount recipes take in the place of the folder: its path below
-# /workspaces, such as groups/acme/renovate. `cbx rename` gives it to `just rename-project`.
+# --mount prints the name that the mount recipes take in the place of the folder: the key of its
+# mount and the path below it, such as groups/acme/renovate. `cbx rename` gives it to `just rename-project`.
 #
 # --table compares the mounts of the mount list with the folders that the sandbox mounts. --group
 # prints each mount as a heading, with its project keys below. The states:
@@ -33,8 +33,8 @@
 # Without a sandbox, each mount whose folder exists shows as pending. REPOS counts the repos on
 # the Mac, so a pending mount has its count too.
 #
-# shortcut: a name with a subfolder, such as renovate/src, is refused, where resolve.sh of the
-# devcontainer resolves it. Give the path of the subfolder. Add the form when a caller needs it.
+# shortcut: a name with a subfolder, such as renovate/src, is refused. Give the path of
+# the subfolder. Add the form when a caller needs it.
 #
 # The repository is the main checkout, as in create.sh: the mount list is only there.
 #
@@ -76,13 +76,13 @@ walk() {
 }
 
 # One line for each project: the key, a tab, the folder. Then the same for each mount, with the
-# path below /workspaces as the key. `paths` holds that path for each project.
+# key of the mount. `paths` holds, for each project, the key of its mount and the path below it.
 projects=""
 mounts=""
 paths=""
 while IFS= read -r line; do
-  source="$(from_compose_path "$(line_source "$line")")"
-  dest="$(line_dest "$line")"
+  source="$(expand_home "$(line_source "$line")")"
+  dest="$(line_key "$line")"
   mounts+="$dest"$'\t'"$source"$'\n'
   [[ -d "$source" ]] || continue
   if [[ "$dest" == groups/* ]]; then

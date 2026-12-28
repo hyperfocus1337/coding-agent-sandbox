@@ -1,18 +1,18 @@
 # Recipes
 
-The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/sbx/`, and `just sbx` lists them. The fish function [`cbx`](../guides/cbx.md) is a front end to them, with the command forms of `cas`: it picks a project by its name, and it asks before it stops agent sessions.
+The recipes are in `sbx/mod.just`, with the larger ones as scripts in `scripts/sbx/`, and `just sbx` lists them. The fish function [`cbx`](../guides/cbx.md) is a front end to them: it picks a project by its name, and it asks before it stops agent sessions.
 
 | Recipe                                                               | Does                                                                                                            |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `just sbx run <agent> [folder] [arguments]`                          | Starts an agent in the sandbox, in a folder that the sandbox mounts.                                            |
 | `just sbx create`                                                    | Creates the sandbox, when it does not exist. `run` and `seed` do this.                                          |
-| `just sbx seed`                                                      | Fills the shared folders of the kit from the devcontainer and from `config/`.                                   |
+| `just sbx seed`                                                      | Writes the git identity, the SSH files and the settings of `config/` into the shared folders of the kit.        |
 | `just sbx keys`                                                      | Loads the keys of `SBX_SSH_KEYS` into the SSH agent of the Mac. `start`, `run` and `access-overview` do this.   |
 | `just sbx ssh-dir`                                                   | Prints the folder on the Mac that the sandboxes mount at `~/.ssh`.                                              |
 | `just sbx build`                                                     | Builds the template and loads it into `sbx`.                                                                    |
 | `just sbx start`, `stop`, `rm`, `status`                             | Start, stop or remove the sandbox, or print its state. `stop` and `rm` do not ask.                              |
 | `just sbx projects [view]`                                           | List the projects, or the mounts with their state (`--table`, `--group`).                                       |
-| `just sbx resolve-project <name>`, `mount-path <name>`               | Print the folder of a project, or its path below `/workspaces` of the devcontainer.                             |
+| `just sbx resolve-project <name>`, `mount-path <name>`               | Print the folder of a project, or the key of its mount and the path below it.                                   |
 | `just sbx transcript <pattern>`                                      | Copy a session transcript to `/tmp/copied-sessions` on the other side, the Mac or the sandbox.                  |
 | `just sbx sessions <command>`, `agents`                              | List the Claude sessions with the command that resumes each, or all agent sessions.                             |
 | `just sbx scratch`                                                   | List the scratch files of the agents, which go with the sandbox: the size and the newest entries.               |
@@ -29,7 +29,7 @@ A view of `just sbx top` ends in the sandbox when its terminal closes. `sbx exec
 
 ## Updates
 
-These recipes run a recipe of the Justfile in the sandbox, as the devcontainer runs it. The sandbox has `DEVCONTAINER=true` from the image, so such a recipe does its work there. The progress lines of the updates show `[sandbox]`. See [version-management.md](../guides/version-management.md).
+These recipes run a recipe of the Justfile in the sandbox. `sbx` sets `SANDBOX_VM_ID` in the sandbox, so such a recipe does its work there. The progress lines of the updates show `[sandbox]`. See [version-management.md](../guides/version-management.md).
 
 | Recipe                        | Does                                                                                          |
 | ----------------------------- | --------------------------------------------------------------------------------------------- |
@@ -54,4 +54,4 @@ A path in the sandbox is the path on the Mac, so the folder does not show where 
 | The status line of Claude Code (`ccstatusline`) | `sbx` in black on yellow, at the start of the first line.                     | chezmoi of coding-agent-config, in a sandbox.          |
 | The footer of Pi (`pi-footer`)                  | `sbx` in black on yellow, at the start of the first line.                     | chezmoi of coding-agent-config, in a sandbox.          |
 
-The rest of the prompt is the default of Starship. The two status line configs are chezmoi templates of coding-agent-config, which add the mark where `SANDBOX_VM_ID` is set. So `just sbx install-extensions`, which applies chezmoi in the sandbox, writes the marks, and the configs of the devcontainer and of the Mac do not get them. Codex and Oh My Pi have no mark.
+The rest of the prompt is the default of Starship. The two status line configs are chezmoi templates of coding-agent-config, which add the mark where `SANDBOX_VM_ID` is set. So `just sbx install-extensions`, which applies chezmoi in the sandbox, writes the marks, and the configs of the Mac do not get them. Codex and Oh My Pi have no mark.

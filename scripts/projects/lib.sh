@@ -7,10 +7,8 @@
 # that tree. These functions are the only readers and writers of that line, so its format is
 # defined in mount_line below and nowhere else.
 #
-# shortcut: a line has the format of the compose override of the devcontainer, where the file
-# came from, and the destination below /workspaces is only the key of the mount (groups/<org>
-# or projects/<name>): the sandbox mounts each folder at its path on the Mac. Change it to a
-# plain list of folders when the coding-agent-container repository no longer reads the format.
+# The sandbox mounts each folder at its path on the Mac. The recipes and cbx name a mount by its
+# key, groups/<org> or projects/<name>, which follows from the path: see mount_key.
 #
 # Callers set PROG, then source this file next to themselves.
 
@@ -20,50 +18,37 @@ MOUNTS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/sbx/mounts.yml"
 # --- The mount line format ---
 
 # One mount line, and the only place the format is written:
-#   <indent>- <src>:/workspaces/<dest>[:<consistency>]
-# <dest> is groups/<org> or projects/<name>. The flag is optional, so a line that
-# carries none stays that way through a rename.
+#   - <folder>
 mount_line() {
-  local src="$1" dest="$2" flag="${3-}"
-  if [[ -n "$flag" ]]; then
-    printf '      - %s:/workspaces/%s:%s\n' "$src" "$dest" "$flag"
-  else
-    printf '      - %s:/workspaces/%s\n' "$src" "$dest"
-  fi
+  printf -- '- %s\n' "$1"
 }
 
-# The destination of a mount line below /workspaces, such as groups/acme
-line_dest() {
-  local dest
-  dest="$(cut -d: -f2 <<<"$1")"
-  printf '%s\n' "${dest#/workspaces/}"
-}
-
-# The source path of a mount line, in the ${HOME} form the mount list stores
+# The folder of a mount line, in the ${HOME} form the mount list stores. An older line has a
+# colon and a second path after the folder, which no reader needs.
 line_source() {
   sed -E 's/^[[:space:]]*-[[:space:]]*//' <<<"${1%%:*}"
 }
 
-# The consistency flag of a mount line, empty when it has none
-line_flag() {
-  cut -d: -f3- <<<"$1"
+# The key of a mount line, such as groups/acme
+line_key() {
+  mount_key "$(expand_home "$(line_source "$1")")"
 }
 
 # --- Paths ---
 
-# Compose expands ${HOME} at up time, so a path inside the home dir is stored in that
-# form and the mount list stays portable to a machine with a different home.
-# shellcheck disable=SC2016  # ${HOME} is written literally, compose expands it
-to_compose_path() {
+# A path inside the home dir is stored with a literal ${HOME}, so the mount list stays
+# portable to a machine with a different home.
+# shellcheck disable=SC2016  # ${HOME} is written literally, expand_home expands it
+shorten_home() {
   case "$1" in
     "$HOME"/*) printf '${HOME}%s\n' "${1#"$HOME"}" ;;
     *) printf '%s\n' "$1" ;;
   esac
 }
 
-# The inverse. ${HOME} is expanded by compose, not by the shell, so it has to go before
-# a path out of the mount list names anything on disk.
-from_compose_path() {
+# The inverse. The shell does not expand a ${HOME} that it reads from a file, so it has to go
+# before a path out of the mount list names anything on disk.
+expand_home() {
   printf '%s\n' "${1/#\$\{HOME\}/$HOME}"
 }
 
@@ -80,8 +65,8 @@ mount_dir() {
   esac
 }
 
-# The destination below /workspaces for a dir that mount_dir printed
-mount_dest() {
+# The key of the mount of a dir: groups/<org> for an org dir, else projects/<name>
+mount_key() {
   if [[ "$(dirname "$1")" == "$HOME/Repositories" ]]; then
     printf 'groups/%s\n' "$(basename "$1")"
   else
@@ -93,27 +78,26 @@ mount_dest() {
 
 # Every group and project mount line
 all_mounts() {
-  awk -F: '$2 ~ "^/workspaces/(groups|projects)/[^/]+$"' "$MOUNTS"
+  awk '/^[[:space:]]*-[[:space:]]+([$][{]HOME[}])?\//' "$MOUNTS"
 }
 
-# Every mount line whose destination is this path below /workspaces.
-#
-# Matched on the destination field, compared whole: it is the name /workspaces shows, it
-# is the one field unique per mount, and an exact compare cannot be fooled by a project
-# name that contains a regex character.
+# Every mount line with this key
 mount_lines() {
-  awk -F: -v want="/workspaces/$1" '$2 == want' "$MOUNTS"
+  local line
+  while IFS= read -r line; do
+    [[ -z "$line" || "$(line_key "$line")" != "$1" ]] || printf '%s\n' "$line"
+  done <<<"$(all_mounts)"
 }
 
-# The one mount line that holds a path below /workspaces: groups/acme and
+# The one mount line that holds a key or a path below one: groups/acme and
 # groups/acme/renovate both find the groups/acme line. Prints it, or fails with a
 # message when no mount holds the path, or more than one line mounts it.
 find_mount() {
-  local path="$1" dest lines
+  local path="$1" key lines
   case "$path" in
     groups/?* | projects/?*)
-      dest="$(cut -d/ -f1-2 <<<"$path")"
-      lines="$(mount_lines "$dest")"
+      key="$(cut -d/ -f1-2 <<<"$path")"
+      lines="$(mount_lines "$key")"
       ;;
     *) lines="" ;;
   esac
@@ -122,7 +106,7 @@ find_mount() {
     return 1
   fi
   if [[ "$(grep -c '' <<<"$lines")" -gt 1 ]]; then
-    echo "$PROG: '$dest' is mounted more than once in $MOUNTS, so fix that first" >&2
+    echo "$PROG: '$key' is mounted more than once in $MOUNTS, so fix that first" >&2
     return 1
   fi
   printf '%s\n' "$lines"
@@ -134,8 +118,8 @@ find_mount() {
 # keys below. scripts/sbx/setup/host/projects.sh calls it.
 #
 # A row is five fields with a tab between: the dir groups or projects, the name, the
-# state, the repo count and the source. `paths` holds the project paths below
-# /workspaces, such as groups/acme/renovate, one per line.
+# state, the repo count and the source. `paths` holds the project paths that start with the
+# key of their mount, such as groups/acme/renovate, one per line.
 print_mounts() {
   local mode="$1" rows="$2" paths="$3" first=true kind name state repos src
   # Sorted on the dir names groups and projects, then shown as the kinds group and project

@@ -17,10 +17,6 @@ IMAGE := if env("SBX_TEMPLATE", REGISTRY_IMAGE) == "" { LOCAL_IMAGE } else { env
 # another sandbox, with the same template, kit and folders: `SBX_NAME=example just sbx run fish`.
 NAME := env("SBX_NAME", "coding-agent-sandbox")
 
-# The devcontainer of the coding-agent-container repository. `seed` copies the agent state from
-# it, when it runs.
-CONTAINER := "coding-agent-sandbox-devcontainer"
-
 # This repository and the coding-agent-config repository next to it. The sandbox mounts each
 # folder at its path on the Mac, so these are their paths in the sandbox too.
 ROOT := parent_directory(source_directory())
@@ -38,11 +34,8 @@ default:
 
 # Create the sandbox, when it does not exist, with the template, the kit and the folders.
 [group('sandbox')]
-create: (_create "")
-
-# FLAGS: --no-config for a create without the agent config. See the header of create.sh.
-_create FLAGS:
-    @bash ../scripts/sbx/setup/host/create.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}" {{ FLAGS }}
+create:
+    @bash ../scripts/sbx/setup/host/create.sh "{{ NAME }}" "{{ IMAGE }}" "{{ LOCAL_IMAGE }}"
 
 # sbx has no start command. `sbx exec` starts a stopped sandbox, and the kit keeps it running.
 
@@ -97,8 +90,8 @@ projects VIEW="":
 resolve-project PROJECT:
     @bash ../scripts/sbx/setup/host/projects.sh "$1"
 
-# The mount recipes of the Justfile name a folder by its path below /workspaces of the
-# devcontainer, such as groups/acme/renovate. `cbx rename` gets that name here.
+# The mount recipes of the Justfile name a folder by the key of its mount and the path below it,
+# such as groups/acme/renovate. `cbx rename` gets that name here.
 
 # Print the name that `just rename-project` takes for a project name or a path.
 [group('projects')]
@@ -115,7 +108,7 @@ mount-path PROJECT:
 [no-exit-message]
 [positional-arguments]
 sessions RESUME:
-    @AGENT_RUNTIME=sbx bash ../scripts/agents/sessions.sh "{{ NAME }}" "$1"
+    @bash ../scripts/agents/sessions.sh "{{ NAME }}" "$1"
 
 # The script searches the Mac and the sandbox, and copies the session that you pick to
 # /tmp/copied-sessions on the side where it is not.
@@ -125,7 +118,7 @@ sessions RESUME:
 [no-exit-message]
 [positional-arguments]
 transcript PATTERN:
-    @AGENT_RUNTIME=sbx python3 ../scripts/agents/transcript.py "{{ NAME }}" "$1"
+    @python3 ../scripts/agents/transcript.py "{{ NAME }}" "$1"
 
 # List the agent sessions that run in the sandbox: the folder and the agent of each.
 [group('sessions')]
@@ -196,12 +189,10 @@ keys:
         echo "Set SBX_SSH_KEYS in .env. See docs/sandboxes/connections.md." >&2
     fi
 
-# A sandbox that the seed creates gets no agent config: the apply would fill the folders first.
-
-# Fill the shared folders of the kit from the devcontainer and from config/.
+# Write the git identity, the SSH files and the settings of config/ into the shared folders.
 [group('setup')]
-seed: (_create "--no-config")
-    @bash ../scripts/sbx/setup/host/seed.sh "{{ NAME }}" "{{ CONTAINER }}"
+seed: create
+    @bash ../scripts/sbx/setup/host/seed.sh "{{ NAME }}"
 
 # A tool on the Mac reads the sessions of the sandbox below this folder, as below a home folder.
 # `create` makes the links. Run this after a change of the kit.
@@ -248,7 +239,7 @@ sshd:
     @bash ../scripts/sbx/run/sshd.sh "{{ NAME }}"
 
 # The recipes below run a recipe of the Justfile in the sandbox.
-# The sandbox has DEVCONTAINER=true from the image, so such a recipe does its work there. What
+# sbx sets SANDBOX_VM_ID in the sandbox, so such a recipe does its work there. What
 # they install is on the disk of the sandbox, which `rm` deletes.
 
 # Install the agent extensions (Claude plugins, skills, MCP servers) in the sandbox.
