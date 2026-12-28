@@ -109,15 +109,15 @@ class AwakeTests(unittest.TestCase):
         return False
 
     def test_holds_the_mac_awake_while_a_machine_terminal_works(self):
-        self.ls.write_text(terminals(("t1", "idle"), ("sandbox/t7", "working")))
+        self.ls.write_text(terminals(("t1", "idle"), ("sbx/t7", "working")))
         watcher = self.start()
         self.wait_for(lambda: self.caffeinates())
         [[pid, *args]] = self.caffeinates()
         # -w ties the hold to the watcher, so a SIGKILL of the watcher ends it too
         self.assertEqual(args, ["-i", "-w", str(watcher.pid)])
-        self.ls.write_text(terminals(("sandbox/t7", "done")))
+        self.ls.write_text(terminals(("sbx/t7", "done")))
         self.wait_for(lambda: self.gone(pid))
-        self.ls.write_text(terminals(("sandbox/t7", "working")))
+        self.ls.write_text(terminals(("sbx/t7", "working")))
         self.wait_for(lambda: len(self.caffeinates()) == 2)
         pid = self.caffeinates()[1][0]
         # A stopped watcher lets the Mac sleep again
@@ -131,7 +131,7 @@ class AwakeTests(unittest.TestCase):
             terminals(
                 ("t1", "working"),
                 ("vps/t2", "working"),
-                ("sandbox/t3", "blocked"),
+                ("sbx/t3", "blocked"),
                 (None, "working"),
             )
         )
@@ -140,24 +140,24 @@ class AwakeTests(unittest.TestCase):
         self.assertEqual(self.caffeinates(), [])
 
     def test_a_terminal_without_an_address_hides_no_other(self):
-        self.ls.write_text(terminals((None, "idle"), ("sandbox/t7", "working")))
+        self.ls.write_text(terminals((None, "idle"), ("sbx/t7", "working")))
         self.start()
         self.wait_for(lambda: self.caffeinates())
 
     def test_a_failed_hc_lets_the_mac_sleep(self):
-        self.ls.write_text(terminals(("sandbox/t7", "working")))
+        self.ls.write_text(terminals(("sbx/t7", "working")))
         self.start()
         self.wait_for(lambda: self.caffeinates())
         [[pid, *_]] = self.caffeinates()
         self.ls.unlink()
         self.wait_for(lambda: self.gone(pid))
         # The watcher still polls, and holds again when hc answers
-        self.ls.write_text(terminals(("sandbox/t7", "working")))
+        self.ls.write_text(terminals(("sbx/t7", "working")))
         self.wait_for(lambda: len(self.caffeinates()) == 2)
 
     def test_a_stopped_core_is_not_started(self):
         self.no_core.write_text("")
-        self.ls.write_text(terminals(("sandbox/t7", "working")))
+        self.ls.write_text(terminals(("sbx/t7", "working")))
         self.start()
         time.sleep(7)
         self.assertFalse(self.hc_log.exists())

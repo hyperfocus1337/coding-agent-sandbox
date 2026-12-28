@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Hold off idle sleep of the Mac while an agent works that herdr-core (hc) started on a machine,
-# such as the devcontainer.
+# such as the sandbox.
 #
 # Usage: hc-awake.sh [machine]
 #
-# machine is the name from `hc machine ls`, by default sandbox.
+# machine is the name from `hc machine ls`, by default sbx, the name that
+# `just sbx herdr-add` gives the sandbox.
 #
 # exec.sh keeps the Mac awake for the agent session that it starts. An agent that hc starts in
-# the container does not go through exec.sh: a tab on the machine in the Herdr window, or a
-# helper of another agent. When the Mac sleeps, the Docker VM pauses and that agent stops with it.
+# the sandbox does not go through exec.sh: a tab on the machine in the Herdr window, or a
+# helper of another agent. When the Mac sleeps, the sandbox pauses and that agent stops with it.
 #
 # Every 5 seconds, this asks the host core for its terminals. While a terminal of the machine
 # reports the status "working", a caffeinate holds off idle sleep. A terminal that is blocked,
@@ -19,7 +20,7 @@
 # repository keeps it running. See docs/guides/agent-sleep.md.
 set -u
 
-machine="${1:-sandbox}"
+machine="${1:-sbx}"
 
 for program in hc jq caffeinate pgrep perl; do
   command -v "$program" >/dev/null || {

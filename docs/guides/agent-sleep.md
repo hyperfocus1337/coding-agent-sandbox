@@ -18,7 +18,7 @@ While the state is `working`, `exec.sh` runs `caffeinate -i -w <pid of exec.sh>`
 
 The same probe gives the session id for the [resume label](agent-resume.md) in Herdr.
 
-In a check on 2026-12-13, the `caffeinate` assertion was present while an agent in a sandbox worked. The behavior of a sandbox during a forced sleep of the Mac, such as a closed lid, is not checked. The same `exec.sh` does this for the devcontainer, with `docker exec`: the coding-agent-container repository has that guide.
+In a check on 2026-12-13, the `caffeinate` assertion was present while an agent in a sandbox worked. The behavior of a sandbox during a forced sleep of the Mac, such as a closed lid, is not checked.
 
 ## Check it
 
@@ -36,13 +36,13 @@ An agent that herdr-core (`hc`) starts in the sandbox does not go through `exec.
 
 One assertion covers all terminals of the machine, and it stays until the last one stops work. The script does not run `hc` when no core process runs, because each `hc` command starts a stopped core.
 
-The launchd agent `local.hyperfocus.hc-awake` of the chezmoi repository starts the script for the machine `sbx` at login and keeps it running. Its log is `~/Library/Logs/hc-awake.error.log`. To run it by hand:
+The launchd agent `local.hyperfocus.hc-awake` of the chezmoi repository starts the script at login and keeps it running. Its log is `~/Library/Logs/hc-awake.error.log`. To run it by hand:
 
 ```sh
-scripts/agents/hc-awake.sh sbx
+scripts/agents/hc-awake.sh
 ```
 
-Without a name, the script watches the machine `sandbox`, which is the name of the devcontainer.
+The script watches the machine `sbx`, the name that `just sbx herdr-add` gives the sandbox. For another machine, give its name as the argument.
 
 Oh My Pi reports its status to `hc`, so here it gets sleep prevention too.
 
