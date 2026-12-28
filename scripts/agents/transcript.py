@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-"""Copy an agent session transcript between the host and the container, through /tmp.
+"""Copy an agent session transcript between the host and the sandbox, through /tmp.
 
-Usage: transcript.py <container> <pattern>
+Usage: transcript.py <sandbox> <pattern>
        transcript.py --list <pattern>
 
-With AGENT_RUNTIME=sbx, <container> is a sandbox of Docker Sandboxes, and the other side of
-the host is that sandbox.
-
-Searches the Claude, Codex, Pi and Oh My Pi transcripts on the host and in the container
+Searches the Claude, Codex, Pi and Oh My Pi transcripts on the host and in the sandbox
 for <pattern>, a fixed string such as a session id or a commit hash. A session name also
 matches, because Claude (ai-title, custom-title) and Pi (session_info) write it into the
 transcript. You pick one match
@@ -17,9 +14,9 @@ subagent transcripts and tool output the session keeps. The message that says wh
 went is also put on the macOS clipboard, ready to paste into that agent.
 
 --list is the half that runs on each side: it prints one JSON object per matching
-session. The container gets it as -c text, so this file needs no mount there.
+session. The sandbox gets it as -c text, so this file needs no mount there.
 
-Run from the repository root via: just transcript <pattern>, or just sbx transcript <pattern>
+Run from the repository root via: just sbx transcript <pattern>
 """
 
 # --- Contents ---
@@ -31,7 +28,6 @@ Run from the repository root via: just transcript <pattern>, or just sbx transcr
 
 # --- Imports ---
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -303,38 +299,34 @@ def matches(home, pattern):
 
 # --- Picking and copying (runs on the host) ---
 # The side that is not the host, as the messages name it
-REMOTE = "sandbox" if os.environ.get("AGENT_RUNTIME") == "sbx" else "container"
+REMOTE = "sandbox"
 
 
-def remote(container, stdin=False):
-    """The start of a command that runs as the agent user on the other side.
+def remote(sandbox, stdin=False):
+    """The start of a command that runs on the other side.
 
-    -i only with a pipe to read: docker exec -i also reads the terminal, and would take
-    the answer meant for the overwrite question.
+    -i only with a pipe to read: with -i, the command also reads the terminal, and would
+    take the answer meant for the overwrite question.
     """
-    if REMOTE == "sandbox":
-        return ["sbx", "exec", *(["-i"] if stdin else []), container]
-    return ["docker", "exec", *(["-i"] if stdin else []), "-u", "user", container]
+    return ["sbx", "exec", *(["-i"] if stdin else []), sandbox]
 
 
-def on(side, container, script, *args, stdin=None, stdout=None):
+def on(side, sandbox, script, *args, stdin=None, stdout=None):
     """Run a sh script on the host or on the other side, with args as $1, $2..."""
     argv = ["sh", "-c", script, "sh", *args]
     if side != "host":
-        argv = [*remote(container, stdin=bool(stdin)), *argv]
+        argv = [*remote(sandbox, stdin=bool(stdin)), *argv]
     return subprocess.Popen(argv, stdin=stdin or subprocess.DEVNULL, stdout=stdout)
 
 
-def run(side, container, script, *args):
-    return on(side, container, script, *args).wait()
+def run(side, sandbox, script, *args):
+    return on(side, sandbox, script, *args).wait()
 
 
-def stream(
-    src_side, dest_side, container, src_script, src_args, dest_script, dest_args
-):
+def stream(src_side, dest_side, sandbox, src_script, src_args, dest_script, dest_args):
     """Pipe the output of src_script on one side into dest_script on the other."""
-    src = on(src_side, container, src_script, *src_args, stdout=subprocess.PIPE)
-    dest = on(dest_side, container, dest_script, *dest_args, stdin=src.stdout)
+    src = on(src_side, sandbox, src_script, *src_args, stdout=subprocess.PIPE)
+    dest = on(dest_side, sandbox, dest_script, *dest_args, stdin=src.stdout)
     src.stdout.close()
     if dest.wait() or src.wait():
         sys.exit(f"transcript: copy to {dest_side}:{dest_args[0]} failed")
@@ -375,26 +367,26 @@ def pick(rows):
     return rows[int(chosen.split("\t", 1)[0])] if chosen else None
 
 
-def copy(row, container):
+def copy(row, sandbox):
     """Copy the session into its own folder on the other side, and return what to paste."""
     src_side = row["side"]
     dest_side = REMOTE if src_side == "host" else "host"
     src, dest = row["path"], f"/tmp/copied-sessions/{row['name']}"
 
     # The folder is replaced as a whole, so files of an older copy do not mix in
-    if run(dest_side, container, 'test -e "$1"', dest) == 0:
+    if run(dest_side, sandbox, 'test -e "$1"', dest) == 0:
         try:
             answer = input(f"{dest_side}:{dest}/ already exists. Overwrite it? [y/N] ")
         except EOFError:
             answer = ""
         if answer.strip().lower() not in ("y", "yes"):
             sys.exit("transcript: not copied")
-        run(dest_side, container, 'rm -rf "$1"', dest)
+        run(dest_side, sandbox, 'rm -rf "$1"', dest)
 
     stream(
         src_side,
         dest_side,
-        container,
+        sandbox,
         'cat "$1"',
         [src],
         'mkdir -p "$1" && cat > "$1/main-session.jsonl"',
@@ -402,11 +394,11 @@ def copy(row, container):
     )
     if row["contents"]:
         # COPYFILE_DISABLE and --no-xattrs keep the macOS metadata out of the archive,
-        # which GNU tar in the container warns about
+        # which GNU tar in the sandbox warns about
         stream(
             src_side,
             dest_side,
-            container,
+            sandbox,
             'COPYFILE_DISABLE=1 tar --no-xattrs -C "$1" -cf - . 2>/dev/null || tar -C "$1" -cf - .',
             [src.removesuffix(".jsonl")],
             'mkdir -p "$1" && tar -C "$1" -xf -',
@@ -415,7 +407,7 @@ def copy(row, container):
     if row["renames"]:
         run(
             dest_side,
-            container,
+            sandbox,
             'cd "$1" && shift && while [ $# -gt 1 ]; do mv -- "$1" "$2"; shift 2; done',
             f"{dest}/subagents",
             *row["renames"],
@@ -427,11 +419,11 @@ def copy(row, container):
     return f"copied to {dest_side}:{dest}/\n  {listing}"
 
 
-def main(container, pattern):
+def main(sandbox, pattern):
     rows = [dict(r, side="host") for r in matches(Path.home(), pattern)]
     listed = subprocess.run(
         [
-            *remote(container),
+            *remote(sandbox),
             "python3",
             "-c",
             Path(__file__).read_text(),
@@ -444,7 +436,7 @@ def main(container, pattern):
     )
     if listed.returncode:
         print(
-            f"transcript: could not search {container}, showing host sessions only",
+            f"transcript: could not search {sandbox}, showing host sessions only",
             file=sys.stderr,
         )
     else:
@@ -453,13 +445,13 @@ def main(container, pattern):
         ]
     if not rows:
         sys.exit(
-            f"transcript: no session on the host or in {container} holds {pattern!r}"
+            f"transcript: no session on the host or in {sandbox} holds {pattern!r}"
         )
     rows.sort(key=lambda r: r["mtime"], reverse=True)
     row = pick(rows)
     if row is None:
         return
-    message = copy(row, container)
+    message = copy(row, sandbox)
     print(message)
     # shortcut: pbcopy is macOS only; on a Linux host the message is only printed
     if (
@@ -474,7 +466,7 @@ def main(container, pattern):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(
-            "usage: transcript.py <container> <pattern> | transcript.py --list <pattern>"
+            "usage: transcript.py <sandbox> <pattern> | transcript.py --list <pattern>"
         )
     if not sys.argv[2]:
         sys.exit("transcript: the pattern is empty, and would match every session")

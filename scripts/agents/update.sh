@@ -2,18 +2,17 @@
 set -euo pipefail
 
 # --- Platform and package paths ---
-if [[ "${DEVCONTAINER:-}" == true ]]; then
-  # Use the container's CLI bin directory; preserve the host's pnpm settings.
+# sbx sets SANDBOX_VM_ID in a sandbox.
+if [[ -n "${SANDBOX_VM_ID:-}" ]]; then
+  # Use the CLI bin directory of the image; preserve the host's pnpm settings.
   export PNPM_HOME=/usr/local/share/npm-global
-  platform=devcontainer
-  # The image sets DEVCONTAINER in a sandbox of Docker Sandboxes too. sbx sets this variable.
-  [[ -z "${SANDBOX_VM_ID:-}" ]] || platform=sandbox
+  platform=sandbox
 else
   platform=host
 fi
 
 # --- Output colors ---
-# Carry the host terminal's color choice through non-interactive docker exec.
+# Carry the host terminal's color choice through non-interactive sbx exec.
 color=${UPDATE_AGENTS_COLOR:-auto}
 if [[ "$color" == auto ]]; then
   color=0
@@ -62,7 +61,7 @@ status=0
 report RUN 'Agent updates'
 run_step 'Pi / CLI + extensions' pi update --all
 run_step 'OMP / CLI' omp update
-if [[ "${DEVCONTAINER:-}" == true ]]; then
+if [[ "$platform" == sandbox ]]; then
   run_step 'Codex / CLI (pnpm)' pnpm add -g @openai/codex@latest
 elif codex_bin=$(type -ap codex | head -n 1) && pnpm_bin=$(pnpm bin -g) && [[ "$codex_bin" -ef "$pnpm_bin/codex" ]]; then
   run_step 'Codex / CLI (pnpm)' pnpm add -g @openai/codex@latest

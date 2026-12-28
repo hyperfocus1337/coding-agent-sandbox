@@ -3,12 +3,11 @@
 
 # --- Contents ---
 # Imports
-# Docker, hc and caffeinate stubs
+# sbx, hc and caffeinate stubs
 # Exit status and hangup tests
-# Sandbox runtime tests
 # Herdr resume tests
 # Sleep prevention tests
-# Container probe tests
+# Sandbox probe tests
 # Test entry point
 
 # --- Imports ---
@@ -24,7 +23,7 @@ from pathlib import Path
 from typing import ClassVar
 
 EXEC = Path(__file__).parents[1] / "agents" / "exec.sh"
-# The probe tests run probe_script here instead of in the container, with HOME in a temporary
+# The probe tests run probe_script here instead of in the sandbox, with HOME in a temporary
 # directory
 found = re.search(
     r"^probe_script='(.*?)^true'$", EXEC.read_text(), re.MULTILINE | re.DOTALL
@@ -32,10 +31,10 @@ found = re.search(
 assert found is not None, "exec.sh has no probe_script"
 PROBE = found.group(1)
 
-# --- Docker, hc and caffeinate stubs ---
+# --- sbx, hc and caffeinate stubs ---
 # Logs its arguments. The interactive client runs until a signal stops it, or exits
 # with STUB_STATUS when that is set. The state probe prints the file STUB_SESSION,
-# and inspect prints STUB_RUNNING.
+# and ls gives the sandbox the status STUB_RUNNING.
 STUB = """#!/usr/bin/env python3
 import json, os, sys, time
 with open(os.environ["STUB_LOG"], "a") as log:
@@ -44,9 +43,9 @@ if "-it" in sys.argv:
     if "STUB_STATUS" in os.environ:
         sys.exit(int(os.environ["STUB_STATUS"]))
     time.sleep(30)
-elif sys.argv[1] == "inspect":
-    print(os.environ.get("STUB_RUNNING", "true"))
-elif "-d" not in sys.argv and "STUB_SESSION" in os.environ:
+elif sys.argv[1] == "ls":
+    print(json.dumps([{"name": "example", "status": os.environ.get("STUB_RUNNING", "running")}]))
+elif "STUB_SESSION" in os.environ:
     print(open(os.environ["STUB_SESSION"]).read())
 """
 
@@ -72,7 +71,6 @@ class ExecTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         for name, text in (
-            ("docker", STUB),
             ("sbx", STUB),
             ("hc", HC_STUB),
             ("caffeinate", CAFFEINATE_STUB),
@@ -96,6 +94,8 @@ class ExecTests(unittest.TestCase):
             "STUB_LOG": str(self.log),
             "STUB_HC_LOG": str(self.hc_log),
             "STUB_CAFFEINATE_LOG": str(self.caffeinate_log),
+            "COLORTERM": "truecolor",
+            "TERM_PROGRAM": "ghostty",
         }
         found = subprocess.run(
             ["bash", "-c", "command -v hc"],
@@ -127,58 +127,19 @@ class ExecTests(unittest.TestCase):
 
     def start(self, **env):
         return subprocess.Popen(
-            ["bash", str(EXEC), "sandbox", "cd p; claude", "-e", "EXTRA=1"],
+            ["bash", str(EXEC), "example", "/data/example", "claude", "--continue"],
             stdin=subprocess.DEVNULL,
             env={**self.env, **env},
         )
 
+    def probes(self):
+        """The calls that run the state probe."""
+        return [call for call in self.calls() if "sessionId" in call[-3]]
+
     # --- Exit status and hangup tests ---
-    def test_passes_exit_status_and_options(self):
+    def test_starts_the_program_in_the_folder_and_passes_the_exit_status(self):
         self.assertEqual(self.start(STUB_STATUS="7").wait(timeout=10), 7)
-        [call] = self.calls()
-        self.assertEqual(
-            call[:8],
-            ["exec", "-it", "-u", "agent", "-e", "TERM_PROGRAM", "-e", "COLORTERM"],
-        )
-        self.assertRegex(call[9], r"^AGENT_EXEC_ID=[0-9A-Fa-f-]{36}$")
-        self.assertEqual(
-            call[10:], ["-e", "EXTRA=1", "sandbox", "fish", "-C", "cd p; claude"]
-        )
-
-    def test_hangup_stops_the_marked_session(self):
-        wrapper = self.start()
-        while not self.calls():
-            time.sleep(0.05)
-        started = time.monotonic()
-        wrapper.send_signal(signal.SIGHUP)
-        self.assertEqual(wrapper.wait(timeout=10), 129)
-        self.assertLess(time.monotonic() - started, 5)
-        launch, stop = self.calls()
-        self.assertEqual(stop[:6], ["exec", "-d", "-u", "agent", "sandbox", "sh"])
-        self.assertEqual(stop[6], "-c")
-        self.assertIn("kill -HUP", stop[7])
-        self.assertEqual(stop[8:], ["sh", launch[9].removeprefix("AGENT_EXEC_ID=")])
-
-    # --- Sandbox runtime tests ---
-    def test_sbx_runtime_starts_the_program_in_the_folder_and_stops_it_at_a_hangup(
-        self,
-    ):
-        wrapper = subprocess.Popen(
-            ["bash", str(EXEC), "example", "/data/example", "claude", "--continue"],
-            stdin=subprocess.DEVNULL,
-            env={
-                **self.env,
-                "AGENT_RUNTIME": "sbx",
-                "COLORTERM": "truecolor",
-                "TERM_PROGRAM": "ghostty",
-            },
-        )
-        self.wait_for(lambda: self.calls())
-        wrapper.send_signal(signal.SIGHUP)
-        self.assertEqual(wrapper.wait(timeout=10), 129)
-        # sbx exec has no -d, so the stop goes on after the wrapper is gone
-        self.wait_for(lambda: len(self.calls()) == 2)
-        launch, stop = self.calls()
+        launch = self.calls()[0]
         self.assertEqual(
             launch[:6],
             ["exec", "-it", "-e", "COLORTERM=truecolor", "-e", "TERM_PROGRAM=ghostty"],
@@ -187,6 +148,17 @@ class ExecTests(unittest.TestCase):
         self.assertEqual(
             launch[8:], ["-w", "/data/example", "example", "claude", "--continue"]
         )
+
+    def test_hangup_stops_the_marked_session(self):
+        wrapper = self.start()
+        self.wait_for(self.calls)
+        started = time.monotonic()
+        wrapper.send_signal(signal.SIGHUP)
+        self.assertEqual(wrapper.wait(timeout=10), 129)
+        self.assertLess(time.monotonic() - started, 5)
+        # sbx exec has no -d, so the stop goes on after the wrapper is gone
+        self.wait_for(lambda: len(self.calls()) == 2)
+        launch, stop = self.calls()
         self.assertEqual(stop[:4], ["exec", "example", "sh", "-c"])
         self.assertIn("kill -HUP", stop[4])
         self.assertEqual(stop[5:], ["sh", launch[7].removeprefix("AGENT_EXEC_ID=")])
@@ -194,8 +166,8 @@ class ExecTests(unittest.TestCase):
     # --- Herdr resume tests ---
     HERDR: ClassVar[dict[str, str]] = {
         "HC_TERMINAL_ID": "t7",
-        "AGENT_RESUME": "cas resume claude p",
-        "AGENT_RESUME_ID": "cas resume claude {} p",
+        "AGENT_RESUME": "cbx resume claude p",
+        "AGENT_RESUME_ID": "cbx resume claude {} p",
     }
     UUID = "0e015fb1-3d05-45bd-b882-51b4b4d120d7"
     LABEL = "coding-agent-sandbox.resume="
@@ -204,21 +176,19 @@ class ExecTests(unittest.TestCase):
         return [call[2].removeprefix(self.LABEL) for call in self.hc_calls()]
 
     def test_herdr_labels_the_launch_command_then_the_saved_session(self):
-        # A container that names anything but a UUID gets nothing into the host command
+        # A sandbox that names anything but a UUID gets nothing into the host command
         self.session.write_text("idle\nx; touch /tmp/pwned")
         wrapper = self.start(**self.HERDR, STUB_SESSION=str(self.session))
-        self.wait_for(
-            lambda: any("-c" in call and "-d" not in call for call in self.calls())
-        )
+        self.wait_for(self.probes)
         self.assertEqual(
-            self.hc_calls(), [["label", "t7", self.LABEL + "cas resume claude p"]]
+            self.hc_calls(), [["label", "t7", self.LABEL + "cbx resume claude p"]]
         )
         self.session.write_text(f"idle\n{self.UUID}")
         self.wait_for(lambda: len(self.labels()) == 2)
-        self.assertEqual(self.labels()[1], f"cas resume claude {self.UUID} p")
-        # The probe has the options of the session, but not its mark, which stop() kills
-        probe = next(call for call in self.calls() if "-c" in call and "-d" not in call)
-        self.assertEqual(probe[:5], ["exec", "-u", "agent", "-e", "EXTRA=1"])
+        self.assertEqual(self.labels()[1], f"cbx resume claude {self.UUID} p")
+        # The probe does not have the mark of the session, which stop() kills
+        probe = self.probes()[0]
+        self.assertEqual(probe[:4], ["exec", "example", "sh", "-c"])
         self.assertFalse(any(arg.startswith("AGENT_EXEC_ID=") for arg in probe))
         # A hangup is a closed tab: the label stays for reopen-tab
         wrapper.send_signal(signal.SIGHUP)
@@ -230,10 +200,10 @@ class ExecTests(unittest.TestCase):
         self.assertEqual(self.start(**self.HERDR, STUB_STATUS="0").wait(timeout=10), 0)
         self.assertEqual(self.hc_calls()[-1], ["label", "t7", self.LABEL])
 
-    def test_herdr_stopped_container_keeps_the_label(self):
-        status = self.start(**self.HERDR, STUB_STATUS="1", STUB_RUNNING="false")
+    def test_herdr_stopped_sandbox_keeps_the_label(self):
+        status = self.start(**self.HERDR, STUB_STATUS="1", STUB_RUNNING="stopped")
         self.assertEqual(status.wait(timeout=10), 1)
-        self.assertEqual(self.labels(), ["cas resume claude p"])
+        self.assertEqual(self.labels(), ["cbx resume claude p"])
 
     def test_herdr_new_session_drops_an_earlier_label(self):
         env = {k: v for k, v in self.HERDR.items() if k != "AGENT_RESUME"}
@@ -278,7 +248,7 @@ class ExecTests(unittest.TestCase):
         self.wait_for(lambda: self.gone(pid))
         self.assertEqual(self.hc_calls(), [])
 
-    # --- Container probe tests ---
+    # --- Sandbox probe tests ---
 
     def probe(self, home, mark):
         return subprocess.run(

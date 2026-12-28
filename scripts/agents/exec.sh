@@ -1,20 +1,15 @@
 #!/usr/bin/env bash
-# Run an agent in the container, and stop it when the host terminal closes. In Herdr, keep on
+# Run an agent in the sandbox, and stop it when the host terminal closes. In Herdr, keep on
 # the terminal the command that gets back into the session, which the reopen-tab mod runs when
 # you reopen a closed tab.
 #
-# Usage: exec.sh <container> <fish-command> [docker-exec-option...]
-#        AGENT_RUNTIME=sbx exec.sh <sandbox> <folder> <program> [argument...]
+# Usage: exec.sh <sandbox> <folder> <program> [argument...]
 #
-# With AGENT_RUNTIME=sbx, the session is in a sandbox of Docker Sandboxes: sbx exec takes the
-# place of docker exec, and the program starts in the folder, without fish around it. sbx exec
-# leaves the program running after a hangup, as docker exec does. See
+# The program starts in the folder, in a sandbox of Docker Sandboxes. See
 # docs/sandboxes/README.md.
 #
-# When a terminal window closes, the docker exec client gets SIGHUP and exits, but
-# Docker does not pass the signal to the process it started in the container (moby
-# #9098). That process keeps its own pty, which the daemon holds open, so the agent
-# runs on with no one attached. This marks every process of the session with a unique
+# When a terminal window closes, the sbx exec client gets SIGHUP and exits, but the program that
+# it started in the sandbox runs on with no one attached. This marks every process of the session with a unique
 # AGENT_EXEC_ID in its environment, which its children inherit. On SIGHUP or SIGTERM,
 # it sends SIGHUP to every process with that mark, and SIGKILL 5 seconds later to the
 # ones that are still there.
@@ -26,52 +21,40 @@
 # resume command of the tab when you open it again, so the caller names that command:
 #
 #   AGENT_RESUME     the command kept from the start, such as
-#                    `cas resume claude projects/chezmoi` for a resumed session. Unset
+#                    `cbx resume claude <folder>` for a resumed session. Unset
 #                    for a new session, which has nothing to resume yet.
 #   AGENT_RESUME_ID  the command for one saved session, with {} for its id, such as
-#                    `cas resume claude {} projects/chezmoi`
+#                    `cbx resume claude {} <folder>`
 #
 # Both are host shell commands. In Herdr (HC_TERMINAL_ID), the command goes in the terminal
 # label coding-agent-sandbox.resume. With neither set, or outside Herdr, nothing is kept. See
 # docs/guides/agent-resume.md.
 #
 # While the agent works, a caffeinate on the Mac holds off idle sleep, which would pause the
-# Docker VM and the agent with it. See docs/guides/agent-sleep.md.
+# sandbox and the agent with it. See docs/guides/agent-sleep.md.
 set -u
 
-container="${1?usage: exec.sh <container> <fish-command> [docker-exec-option...]}"
-command="${2?usage: exec.sh <container> <fish-command> [docker-exec-option...]}"
+usage="usage: exec.sh <sandbox> <folder> <program> [argument...]"
+sandbox="${1?$usage}"
+folder="${2?$usage}"
+: "${3?$usage}"
 shift 2
 # A Linux host can be without uuidgen. An empty mark would be the mark of each session.
 id="$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)"
 
-# --- Runtime ---
+# --- Sandbox ---
 
-# The command that runs a probe, and the command of the session in the terminal. For a sandbox,
-# <fish-command> holds the folder, and the other arguments are the program and its arguments.
-sbx=
-[[ "${AGENT_RUNTIME:-}" == sbx ]] && sbx=1
-if [[ -n "$sbx" ]]; then
-  short=(sbx exec "$container")
-  launch=(sbx exec -it -e "COLORTERM=${COLORTERM:-}" -e "TERM_PROGRAM=${TERM_PROGRAM:-}"
-    -e "AGENT_EXEC_ID=$id" -w "$command" "$container" "$@")
-else
-  short=(docker exec -u agent "$@" "$container")
-  launch=(docker exec -it -u agent -e TERM_PROGRAM -e COLORTERM -e "AGENT_EXEC_ID=$id" "$@"
-    "$container" fish -C "$command")
-fi
+# The command of the session in the terminal
+launch=(sbx exec -it -e "COLORTERM=${COLORTERM:-}" -e "TERM_PROGRAM=${TERM_PROGRAM:-}"
+  -e "AGENT_EXEC_ID=$id" -w "$folder" "$sandbox" "$@")
 
-# True while the container, or the sandbox, runs.
+# True while the sandbox runs.
 running() {
-  if [[ -n "$sbx" ]]; then
-    sbx ls --format json 2>/dev/null |
-      jq -e --arg name "$container" 'any(.[]; .name == $name and .status == "running")' >/dev/null
-  else
-    [[ "$(docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null)" == true ]]
-  fi
+  sbx ls --format json 2>/dev/null |
+    jq -e --arg name "$sandbox" 'any(.[]; .name == $name and .status == "running")' >/dev/null
 }
 
-# Runs in the container. $1 is the id. The sh that runs it does not have the mark.
+# Runs in the sandbox. $1 is the id. The sh that runs it does not have the mark.
 # shellcheck disable=SC2016
 stop_script='
 marked() {
@@ -89,8 +72,7 @@ true'
 
 # --- Session state: sleep prevention, and resume after a reopened Herdr tab ---
 
-# Runs in the container, with the exec options of the session. $1 is the mark. Prints
-# two lines: "working" while the agent works, else "idle"; then the id of the saved session
+# Runs in the sandbox. $1 is the mark. Prints two lines: "working" while the agent works, else "idle"; then the id of the saved session
 # that the agent is in now, else nothing. A session with no message has nothing to resume, so
 # after a /clear or a /new the binding keeps the old session until the next message.
 #
@@ -159,12 +141,12 @@ hold_awake() {
   fi
 }
 
-# Every 5 seconds, asks the container what the agent does: holds the Mac awake while it works,
+# Every 5 seconds, asks the sandbox what the agent does: holds the Mac awake while it works,
 # and keeps the binding up to date, because the session id changes on /clear, and when the
 # agent switches to another session.
 #
-# The id comes from the container, and Herdr runs the binding on the host. So only a
-# strict UUID gets into the command: anything else would let the container choose what
+# The id comes from the sandbox, and Herdr runs the binding on the host. So only a
+# strict UUID gets into the command: anything else would let the sandbox choose what
 # the host runs.
 watch() {
   # Exit at the next safe point, so no binding is written after forget() cleared it
@@ -179,7 +161,7 @@ watch() {
     # No output, so the sleep that stays after a kill of this function holds no pipe of the caller
     sleep 5 >/dev/null 2>&1 &
     wait $!
-    probe="$("${short[@]}" sh -c "$probe_script" sh "$id" 2>/dev/null)"
+    probe="$(sbx exec "$sandbox" sh -c "$probe_script" sh "$id" 2>/dev/null)"
     {
       read -r state
       read -r found
@@ -196,8 +178,8 @@ watch() {
 
 # After the agent ended with status $1, remove its binding, unless the session was lost
 # rather than ended. A hangup is a closed Herdr tab, and goes through stop()
-# instead. A container that is not running is a stop, a restart, or a Mac shutdown that stopped
-# the Docker VM before the terminal app quit. The session must come back after all three.
+# instead. A sandbox that is not running is a stop, a restart, or a Mac shutdown that stopped
+# the sandbox before the terminal app quit. The session must come back after all three.
 forget() {
   [[ -n "${watcher-}" ]] || return 0
   kill "$watcher" 2>/dev/null
@@ -215,14 +197,9 @@ forget() {
 stop() {
   trap '' HUP TERM
   kill "${client-}" "${watcher-}" 2>/dev/null
-  if [[ -n "$sbx" ]]; then
-    # sbx exec has no -d. In the background, with the hangup ignored as the trap above sets it,
-    # the cleanup goes on after this host process is gone.
-    sbx exec "$container" sh -c "$stop_script" sh "$id" </dev/null >/dev/null 2>&1 &
-  else
-    # -d: the cleanup goes on in the container after this host process is gone.
-    docker exec -d -u agent "$container" sh -c "$stop_script" sh "$id" >/dev/null 2>&1
-  fi
+  # sbx exec has no -d. In the background, with the hangup ignored as the trap above sets it,
+  # the cleanup goes on after this host process is gone.
+  sbx exec "$sandbox" sh -c "$stop_script" sh "$id" </dev/null >/dev/null 2>&1 &
   exit "$1"
 }
 

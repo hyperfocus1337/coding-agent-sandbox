@@ -4,7 +4,7 @@ A closed terminal tab hangs up the agent, so [`scripts/agents/exec.sh`](../../sc
 
 Herdr keeps its terminals running when it quits, so a Herdr quit does not hang up the agent. Outside Herdr (`HC_TERMINAL_ID` is not set), `exec.sh` keeps nothing.
 
-[`cbx`](cbx.md#herdr) sets the commands that `exec.sh` keeps, and they start with `cbx resume`. The same `exec.sh` keeps the label for the devcontainer, with commands of `cas`: the coding-agent-container repository has that guide.
+[`cbx`](cbx.md#herdr) sets the commands that `exec.sh` keeps, and they start with `cbx resume`.
 
 ## What the label keeps
 
@@ -41,6 +41,6 @@ After a stop, ⌘⇧T runs the command for a sandbox that is down, and `cbx` sta
 
 ## Security
 
-`exec.sh` runs on the Mac and sets the label there. `reopen-tab` runs only a label that starts with `cas resume ` or `cbx resume `. The one part of the command that comes from the sandbox is the session id, which `exec.sh` takes only as a strict UUID.
+`exec.sh` runs on the Mac and sets the label there. `reopen-tab` runs only a label that starts with `cbx resume `. The one part of the command that comes from the sandbox is the session id, which `exec.sh` takes only as a strict UUID.
 
 The image has `hc` (herdr-core). A host Herdr that adds the sandbox as a machine (`just sbx herdr-add`) gives the programs in the sandbox a connection to the host core. What that connection permits was checked for the devcontainer only: the Herdr guide of the coding-agent-container repository has the results.

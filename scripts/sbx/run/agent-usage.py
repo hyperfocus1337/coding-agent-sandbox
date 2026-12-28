@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Count the agent processes in the container and the CPU and memory they use.
+"""Count the agent processes in the sandbox and the CPU and memory they use.
 
-Run from the repository root via: just agent-usage (totals per agent), or
-just agent-sessions (one row per session, with its name, which passes --sessions).
+Run from the repository root via: just sbx top (totals per agent), or
+just sbx top --sessions (one row per session, with its name).
 """
 
 # --- Contents ---
@@ -43,7 +43,7 @@ AGENTS = {
 
 
 def kind(comm, args):
-    # A monitor (this one, another `just agent-usage`, and the watch that starts each) holds
+    # A monitor (this one, another `just sbx top`, and the watch that starts each) holds
     # this script in its command line, so the patterns above would match it as claude.
     if __doc__ in args:
         return None
@@ -132,9 +132,9 @@ def memory(pid):
         return 0
 
 
-# Docker does not give a container its own /proc/stat and /proc/meminfo, so these hold
-# the whole VM: the kernel, the Docker daemon, and every container. htop reads them for
-# its header meters.
+# The sandbox is a container in its microVM, without a /proc/stat and /proc/meminfo of its
+# own. So these hold the whole VM: the kernel, the Docker daemon, and every container. htop
+# reads them for its header meters.
 def vm_busy(stat):
     """CPU ticks the VM has spent busy since boot, from the text of /proc/stat. guest
     and guest_nice are left out: user and nice already hold them."""
@@ -256,8 +256,8 @@ def totals_view(interval):
         return [len(pids), sum(cpu[p] for p in pids), sum(mem[p] for p in pids)]
 
     # Each process is measured once, so the agents and system rows add up to the
-    # container row. Everything outside the agent trees is the container itself: PID 1,
-    # the shells docker exec starts, and this monitor.
+    # sandbox row. Everything outside the agent trees is the sandbox itself: PID 1,
+    # the shells sbx exec starts, and this monitor.
     totals = defaultdict(lambda: [0, 0, 0.0, 0])  # sessions, processes, cpu %, memory
     in_agents = set()
     for name, pids in agent_trees(table).values():
@@ -267,7 +267,7 @@ def totals_view(interval):
         ]
     agents = [sum(col) for col in zip(*totals.values())] or [0, 0, 0.0, 0]
     system = [""] + usage([p for p in table if p not in in_agents])
-    container = [""] + usage(list(table))
+    sandbox = [""] + usage(list(table))
     # The other namespaces are not visible from here, so the VM has no process count.
     vm = ["", "", vm_cpu, vm_memory(Path("/proc/meminfo").read_text())]
 
@@ -282,16 +282,16 @@ def totals_view(interval):
     print("-" * 49)
     row("agents", *agents)
     row("system", *system)
-    row("container", *container)
+    row("sandbox", *sandbox)
     row("vm", *vm)
     print(
         f"\nCPU: share of one core over {interval:.0f} s ({os.cpu_count()} cores). Memory: PSS, vm: used as in htop."
     )
     print(
-        "agents: each agent with all its child processes. system: PID 1, the shells docker exec starts, this monitor."
+        "agents: each agent with all its child processes. system: PID 1, the shells sbx exec starts, this monitor."
     )
     print(
-        "vm: the whole Docker VM, as in the htop header: the kernel, the Docker daemon, all containers."
+        "vm: the whole microVM, as in the htop header: the kernel, the Docker daemon, all containers."
     )
 
 
@@ -313,9 +313,7 @@ def session_rows(table, cpu, mem, now, uptime, hz):
             [
                 name,
                 root,
-                cwd.removeprefix("/workspaces/groups/").removeprefix(
-                    "/workspaces/projects/"
-                ),
+                re.sub(r"^/Users/[^/]+/Repositories/", "", cwd),
                 session.get("name", ""),
                 status,
                 # The VM clock stops while the host sleeps, so /proc ages run short. Claude

@@ -6,11 +6,11 @@
 # <folder> is a folder on the Mac, and the agent starts there: the sandbox mounts each folder at
 # its host path. Exits 1 when the sandbox does not mount the folder.
 #
-# Each agent gets the flag that skips its approval prompts, as in the agent recipes of the
-# devcontainer: the microVM is the isolation boundary. Freehand has no approval prompts, so it
+# Each agent gets the flag that skips its approval prompts, because the microVM is the isolation
+# boundary. Freehand has no approval prompts, so it
 # gets no flag. Another name, such as fish, runs as it is. The arguments go to the agent.
 #
-# scripts/agents/exec.sh starts the session, as it does for the devcontainer: it gives the agent
+# scripts/agents/exec.sh starts the session: it gives the agent
 # the COLORTERM and TERM_PROGRAM of the host terminal, for its colors and notifications, stops
 # the agent when the terminal closes, and keeps the Mac awake while the agent works.
 #
@@ -52,4 +52,4 @@ case "$agent" in
 esac
 # `just sbx agents` finds the sessions of the agents by this mark, and reads the agent from it.
 [[ -z "$agent" ]] || set -- env "AGENT_NAME=$agent" "$@"
-AGENT_RUNTIME=sbx exec bash "$here/../../agents/exec.sh" "$name" "$folder" "$@"
+exec bash "$here/../../agents/exec.sh" "$name" "$folder" "$@"

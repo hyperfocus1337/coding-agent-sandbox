@@ -3,9 +3,8 @@
 #
 # Usage: top.sh <sandbox> [--sessions | --htop | --ps | --stats]
 #
-# The views are those of the monitor recipes of the devcontainer, with the same script. That
-# script runs as root, for the reason given at `agent-usage` in the Justfile. Its rows
-# "container" and "vm" are the processes of the sandbox and its microVM. sbx has no command like
+# agent-usage.py measures the agents. It runs as root, which can read the memory of each process.
+# Its rows "sandbox" and "vm" are the processes of the sandbox and its microVM. sbx has no command like
 # `docker stats`, so --stats is vmstat in the sandbox: the totals of the microVM, one line each
 # 2 seconds, memory in MiB.
 #

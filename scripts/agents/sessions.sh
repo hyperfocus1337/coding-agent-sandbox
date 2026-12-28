@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# List the Claude sessions running in the container, one line each: where it runs, what
+# List the Claude sessions running in the sandbox, one line each: where it runs, what
 # it is about, and the command that gets back into it.
 #
-# Usage: sessions.sh <container> <resume-command>
+# Usage: sessions.sh <sandbox> <resume-command>
 #
-# <resume-command> is prefixed to the session id, so each line ends in a command the
-# caller's own users can paste: `just resume-session` from a recipe, `cas resume claude`
-# from cas.
+# <resume-command> is prefixed to the session id, such as `cbx resume claude`, and the
+# folder of the session comes after it, because cbx starts each session in a folder. So each
+# line ends in a command that the caller's own users can paste.
 #
-# No session running prints nothing: a caller that asks before it kills the container
+# No session running prints nothing: a caller that asks before it stops the sandbox
 # has to tell "nothing is running" from "could not ask", and gets that from empty output
 # against a non-zero exit. A caller that wants a message for the empty case adds it.
 #
@@ -16,21 +16,17 @@
 # status), so this needs no process scanning and no guessing at how transcript paths are
 # encoded. It has no Codex counterpart, so a running Codex session is not listed.
 #
-# With AGENT_RUNTIME=sbx, <container> is a sandbox of Docker Sandboxes. cbx starts each session
-# in a folder, so there each command also ends in the folder of the session.
-#
-# Run from the repository root via: just sessions, just sbx sessions
+# Run from the repository root via: just sbx sessions
 set -euo pipefail
 
-usage="usage: sessions.sh <container> <resume-command>"
-container="${1?$usage}"
+usage="usage: sessions.sh <sandbox> <resume-command>"
+sandbox="${1?$usage}"
 resume="${2?$usage}"
 
-run=(docker exec -u agent "$container")
-[[ "${AGENT_RUNTIME:-}" != sbx ]] || run=(sbx exec "$container")
+run=(sbx exec "$sandbox")
 
 sessions="$("${run[@]}" claude agents --json 2>/dev/null </dev/null)" || {
-  echo "sessions: could not list the Claude sessions in $container" >&2
+  echo "sessions: could not list the Claude sessions in $sandbox" >&2
   exit 1
 }
 
@@ -80,9 +76,5 @@ while IFS=$'\t' read -r id project cwd name status; do
   if [[ -n "$about_text" && "$about_text" != "$name" ]]; then
     about="$about, \"$about_text\""
   fi
-  # Resuming by id ignores the cwd, so the printed command needs no project. It also
-  # works for a session in a subdirectory, or in a cwd outside /workspaces.
-  command="$resume $id"
-  [[ "${AGENT_RUNTIME:-}" != sbx ]] || command+=" $(printf '%q' "$cwd")"
-  echo "$project ($about): $command"
-done < <(jq -r --arg repositories "$HOME/Repositories/" '.[] | [.sessionId, (.cwd | ltrimstr("/workspaces/groups/") | ltrimstr("/workspaces/projects/") | ltrimstr($repositories)), .cwd, .name, .status] | @tsv' <<<"$sessions")
+  echo "$project ($about): $resume $id $(printf '%q' "$cwd")"
+done < <(jq -r --arg repositories "$HOME/Repositories/" '.[] | [.sessionId, (.cwd | ltrimstr($repositories)), .cwd, .name, .status] | @tsv' <<<"$sessions")

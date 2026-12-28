@@ -9,7 +9,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 SCRIPT = Path(__file__).parents[1] / "agents" / "transcript.py"
 spec = importlib.util.spec_from_file_location("transcript", SCRIPT)
@@ -123,7 +122,7 @@ class TranscriptTests(unittest.TestCase):
             / f".codex/sessions/2026/09/26/rollout-2026-09-26T16-53-56-{sid}.jsonl",
             {
                 "type": "session_meta",
-                "payload": {"id": sid, "cwd": "/workspaces/sandbox"},
+                "payload": {"id": sid, "cwd": "/data/sandbox"},
             },
             {"type": "response_item", "payload": {"text": "needle"}},
         )
@@ -141,11 +140,11 @@ class TranscriptTests(unittest.TestCase):
         self.assertEqual(row["prompt"], "First prompt")
         self.assertEqual(row["project"], "sandbox")
 
-    def test_container_listing_finds_a_session_by_its_name(self):
+    def test_sandbox_listing_finds_a_session_by_its_name(self):
         session = self.home / f".pi/agent/sessions/-x/time_{PI_ID}.jsonl"
         write(
             session,
-            {"type": "session", "id": PI_ID, "cwd": "/workspaces/notes"},
+            {"type": "session", "id": PI_ID, "cwd": "/data/notes"},
             {"type": "session_info", "name": "Denote for Meeting Notes"},
         )
         result = subprocess.run(
@@ -160,13 +159,11 @@ class TranscriptTests(unittest.TestCase):
         self.assertEqual(rows[0]["path"], str(session))
         self.assertEqual(rows[0]["about"], "Denote for Meeting Notes")
 
-    def test_the_other_side_is_a_sandbox_with_the_sbx_runtime(self):
+    def test_the_other_side_gets_stdin_only_with_a_pipe(self):
+        self.assertEqual(transcript.remote("example"), ["sbx", "exec", "example"])
         self.assertEqual(
-            transcript.remote("example", stdin=True),
-            ["docker", "exec", "-i", "-u", "user", "example"],
+            transcript.remote("example", stdin=True), ["sbx", "exec", "-i", "example"]
         )
-        with mock.patch.object(transcript, "REMOTE", "sandbox"):
-            self.assertEqual(transcript.remote("example"), ["sbx", "exec", "example"])
 
     def test_no_match(self):
         write(

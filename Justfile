@@ -44,18 +44,18 @@ default:
 # Updates
 # ──────────────────────────────────────────────────────────────────────────────
 
-# Each recipe does its work in the sandbox, where DEVCONTAINER is true. From the host it runs
+# Each recipe does its work in the sandbox, where sbx sets SANDBOX_VM_ID. From the host it runs
 # the sbx recipe of the same name, which starts it there.
 
 # Update Pi, Oh My Pi, Claude Code, and Codex: in the sandbox, and from the host also on the host.
 [group('setup')]
 update-agents:
-    @if [ "${DEVCONTAINER:-}" = true ]; then bash scripts/agents/update.sh; else just sbx update-agents; fi
+    @if [ -n "${SANDBOX_VM_ID:-}" ]; then bash scripts/agents/update.sh; else just sbx update-agents; fi
 
 # Bump the mise.toml pins and update the agents, in the sandbox (rebuild afterwards).
 [group('setup')]
 update:
-    @if [ "${DEVCONTAINER:-}" = true ]; then just bump && just update-agents; else just sbx update; fi
+    @if [ -n "${SANDBOX_VM_ID:-}" ]; then just bump && just update-agents; else just sbx update; fi
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Projects (the mount list of the sandbox)
@@ -68,7 +68,7 @@ update:
 # are prefixed with `@`: `cbx` calls them and shows what they print, so the echoed command
 # line would be noise in its output.
 
-# ARGS are `[--dry-run] [--group | --project] <path> [consistency]`. A path under
+# ARGS are `[--dry-run] [--group | --project] <path>`. A path under
 # ~/Repositories (`acme`, `acme/renovate`) mounts its org as the group <org>; any other
 # absolute path mounts as the project <name>. --group and --project name the kind instead,
 # so --project mounts one repo from ~/Repositories on its own. Exits 3 when a mount already
@@ -132,7 +132,7 @@ build: build-base build-node build-tooling build-python build-extras build-agent
 
 # Tags :latest for the node stage FROM. No personal state baked in: git identity, ssh config
 # and keys come at runtime: `just sbx seed` writes them into the shared folders of the sandbox.
-# Base devcontainer image (OS apt packages + shell/identity + mise, no Node, no developer tooling).
+# Base image (OS apt packages + shell/identity + mise, no Node, no developer tooling).
 [group('build')]
 build-base:
     docker build \
@@ -218,14 +218,14 @@ outdated:
 
 # `mise upgrade --bump` installs each new version before it rewrites the pin, and
 # keeps the pin's precision (`26` becomes `27`). From the host it re-runs itself in the
-# sandbox (DEVCONTAINER, set in Dockerfile.base, tells the two apart), so those installs
+# sandbox (SANDBOX_VM_ID, which sbx sets, tells the two apart), so those installs
 # never land on the host, and k3s, which ships Linux binaries only, always has a platform.
 # ARGS go to mise, e.g. `just bump --dry-run` or `just bump pnpm yarn`.
 # Bump the mise.toml pins to their newest release, in the sandbox (rebuild afterwards).
 [group('mise')]
 [no-exit-message]
 bump *ARGS:
-    @if [ "${DEVCONTAINER:-}" = true ]; then set -x; mise upgrade --bump --local {{ ARGS }}; else just sbx bump {{ ARGS }}; fi
+    @if [ -n "${SANDBOX_VM_ID:-}" ]; then set -x; mise upgrade --bump --local {{ ARGS }}; else just sbx bump {{ ARGS }}; fi
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Registry

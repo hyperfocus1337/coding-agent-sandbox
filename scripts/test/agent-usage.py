@@ -96,7 +96,7 @@ class AgentUsageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             usage.CLAUDE_DIR = Path(tmp)
             (usage.CLAUDE_DIR / "sessions").mkdir()
-            (usage.CLAUDE_DIR / "projects" / "-workspaces-groups-org-a").mkdir(
+            (usage.CLAUDE_DIR / "projects" / "-Users-example-Repositories-org-a").mkdir(
                 parents=True
             )
 
@@ -110,7 +110,7 @@ class AgentUsageTests(unittest.TestCase):
                 11,
                 500,
                 "s1",
-                cwd="/workspaces/groups/org/a",
+                cwd="/Users/example/Repositories/org/a",
                 name="a-01",
                 status="idle",
                 statusUpdatedAt=40_000,
@@ -120,13 +120,16 @@ class AgentUsageTests(unittest.TestCase):
                 21,
                 700,
                 "s2",
-                cwd="/workspaces/projects/notes/src",
+                cwd="/data/notes/src",
                 name="a-02",
                 status="busy",
             )
             session(31, 1, "stale", name="old")  # a reused pid: the start time differs
             (
-                usage.CLAUDE_DIR / "projects" / "-workspaces-groups-org-a" / "s1.jsonl"
+                usage.CLAUDE_DIR
+                / "projects"
+                / "-Users-example-Repositories-org-a"
+                / "s1.jsonl"
             ).write_text(
                 '{"type":"ai-title","aiTitle":"First"}\n{"type":"user"}\n'
                 '{"type":"custom-title","customTitle":"Renamed"}\n{"type":"ai-title","aiTitle":"Later"}\n'
@@ -152,7 +155,7 @@ class AgentUsageTests(unittest.TestCase):
         )
         self.assertEqual(
             by_pid[21],
-            ["claude", 21, "notes/src", "a-02", "busy", 13.0, 0.5, 10, "hello"],
+            ["claude", 21, "/data/notes/src", "a-02", "busy", 13.0, 0.5, 10, "hello"],
         )
         self.assertEqual(
             by_pid[31][3:5], ["", ""]
