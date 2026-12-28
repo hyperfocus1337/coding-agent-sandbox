@@ -103,7 +103,7 @@ Agents run tests with `emacs --batch -l ert -l foo-test.el -f ert-run-tests-batc
 
 ### ACP adapters
 
-The adapters run Codex, Claude Code and Pi as agents of the Agent Client Protocol. agent-shell in Emacs on the Mac starts them with `docker exec`. Nothing does that in a cloud sandbox, so they are in this layer. If agent-shell reaches a cloud sandbox later, through `sbx exec`, move them to `Dockerfile.node`.
+The adapters run Codex, Claude Code and Pi as agents of the Agent Client Protocol. agent-shell in Emacs on the Mac starts them with `sbx exec -i` when it resumes a session of the local sandbox. Nothing does that in a cloud sandbox, so they are in this layer. If agent-shell reaches a cloud sandbox later, move them to `Dockerfile.node`.
 
 ## Agent (`Dockerfile.agent`)
 
