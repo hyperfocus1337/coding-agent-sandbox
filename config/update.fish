@@ -1,6 +1,6 @@
 # The update function of the chezmoi source (dot_config/fish/functions/update.fish), cut down to
-# what the devcontainer installs: no Homebrew, gem, gup, GUI apps or host mise config.
-function update --description "Update the CLI tools and agent resources of the devcontainer"
+# what the sandbox has: no Homebrew, gem, gup, GUI apps or host mise config.
+function update --description "Update the CLI tools and agent resources of the sandbox"
     argparse --max-args=1 h/help n/dry-run -- $argv
     or return 2
 
@@ -9,8 +9,10 @@ function update --description "Update the CLI tools and agent resources of the d
         return 0
     end
 
-    set -l sandbox /workspaces/groups/agents/coding-agent-sandbox
-    set -l config /workspaces/groups/agents/coding-agent-config
+    # The sandbox has each repository at its path on the Mac
+    set -l repos /Users/*/Repositories/agents
+    set -l sandbox $repos[1]/coding-agent-sandbox
+    set -l config $repos[1]/coding-agent-config
     set -l cli pnpm uv mise
     set -l agents extensions pi-packages agent-binaries
     set -l targets
@@ -43,7 +45,7 @@ function update --description "Update the CLI tools and agent resources of the d
                 set cmd uv tool upgrade --all
             case mise
                 set cmd just --justfile $sandbox/Justfile bump
-                set run _update_mise
+                set run _update_mise $sandbox
             case extensions
                 set cmd just --justfile $config/Justfile extensions
             case pi-packages
@@ -87,12 +89,13 @@ function update --description "Update the CLI tools and agent resources of the d
     test $failed -eq 0; and test $missing -eq 0
 end
 
-# Runs the bump of the mise.toml pins of this repository, then commits the file. The original on the
-# host commits there, because git in the container rewrites the index of the bind mount. The index
-# holds stat data, which differs between the host and the container, so the next git command on the
-# host only checks the files again and writes the index once. The commit itself does not change.
+# Runs the bump of the mise.toml pins, then commits the file. The first argument is this repository,
+# and the others are the bump command. The original on the host commits there, because git in the
+# sandbox rewrites the index of the mounted repository. The index holds stat data, which differs
+# between the host and the sandbox, so the next git command on the host only checks the files again
+# and writes the index once. The commit itself does not change.
 function _update_mise
-    set -l repo /workspaces/groups/agents/coding-agent-sandbox
+    set -l repo $argv[1]
     set -l commit 0
     # A local edit would end up in the bump commit, so do not commit.
     if command git -C $repo diff --quiet HEAD -- mise.toml
@@ -102,7 +105,7 @@ function _update_mise
     end
 
     # mise writes the bumps that worked also when it fails, so commit them.
-    command $argv
+    command $argv[2..]
     set -l code $status
     if test $commit = 1; and not command git -C $repo diff --quiet HEAD -- mise.toml
         command git -C $repo commit -q -m 'chore(mise): update tool versions' -- mise.toml
