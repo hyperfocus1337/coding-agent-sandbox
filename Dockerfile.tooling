@@ -71,6 +71,9 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
 # ===== git, from conda-forge through mise =====
 # Its version is in mise.toml. In a step of its own, because later steps use git.
 # See docs/tooling/install-notes.md#git.
+# The check of a pull request builds on the published base image, which has the old pins. So this
+# layer copies the pins again. In a build of the whole chain, the file is the same.
+COPY --chown=$USERNAME:$USERNAME mise.toml /usr/local/share/mise/config.toml
 USER $USERNAME
 RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
     mise install conda:git
