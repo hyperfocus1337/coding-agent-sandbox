@@ -48,6 +48,9 @@ go = "1.27.5"
 "npm:neonctl" = "9.25.0"
 # Cloudflare CLI, also installed as cloudflare. Its workerd dependency runs with no build script.
 "npm:cf" = "1.4.0"
+# Gives secrets to a command and redacts them from its output. The agent rules and the dcg pack
+# env-files from coding-agent-config name it. Keep the version equal to the host and cloud pins.
+"npm:varlock" = "1.26.0"
 # Chrome DevTools MCP server and CLI; drives the apt chromium of Dockerfile.tooling.
 "npm:chrome-devtools-mcp" = "1.17.0"
 # Microsoft Playwright agent CLI and skills bundle (Dockerfile.extras).

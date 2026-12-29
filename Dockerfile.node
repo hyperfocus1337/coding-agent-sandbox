@@ -33,7 +33,7 @@ RUN mkdir -p "$pnpm_config_store_dir"
 
 # Versions and the reason for each tool: mise.toml.
 RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
-    mise install npm:typescript npm:prettier npm:markdownlint-cli2 npm:eslint npm:oxlint npm:@biomejs/biome npm:knip npm:depcheck npm:ts-prune npm:neonctl npm:cf npm:chrome-devtools-mcp
+    mise install npm:typescript npm:prettier npm:markdownlint-cli2 npm:eslint npm:oxlint npm:@biomejs/biome npm:knip npm:depcheck npm:ts-prune npm:neonctl npm:cf npm:varlock npm:chrome-devtools-mcp
 
 # Mermaid CLI (mmdc): renders .mmd diagrams with the apt Chromium of Dockerfile.tooling.
 # See docs/tooling/install-notes.md#mermaid-cli.
