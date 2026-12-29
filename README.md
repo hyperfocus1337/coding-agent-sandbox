@@ -96,8 +96,8 @@ The image is a stack of six layers (`base` → `node` → `tooling` → `python`
 
 Investigations with the numbers behind a decision, kept so that the same question is not researched two times.
 
-| Doc                                                                                            | Covers                                                                 |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [devcontainer-vs-sandbox-performance.md](docs/research/devcontainer-vs-sandbox-performance.md) | What the devcontainer and the sandbox cost on the Mac                  |
-| [base-image-git-version.md](docs/research/base-image-git-version.md)                           | Which base image has git 2.48 or newer, and why the source build stays |
-| [brew-research.md](docs/research/brew-research.md)                                             | Why Homebrew on Linux does not replace the apt and mise installs       |
+| Doc                                                                                            | Covers                                                              |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [devcontainer-vs-sandbox-performance.md](docs/research/devcontainer-vs-sandbox-performance.md) | What the devcontainer and the sandbox cost on the Mac               |
+| [base-image-git-version.md](docs/research/base-image-git-version.md)                           | Which base image has git 2.48 or newer, and why git comes from mise |
+| [brew-research.md](docs/research/brew-research.md)                                             | Why Homebrew on Linux does not replace the apt and mise installs    |

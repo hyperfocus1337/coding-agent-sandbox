@@ -68,56 +68,27 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=lo
         "$tool" --version | grep -Eq ' 18\.'; \
     done
 
-# ===== git, built from the official upstream release tarball =====
-# From source, because apt trixie is too old for worktree.useRelativePaths, and trixie-backports
-# (2.53.0) lacks six security fixes. Use backports when its git has them: a higher version number is
-# not enough, because 2.54.0, 2.55.0 and 2.56.0 lack them too.
-# To bump, change GIT_VERSION and both hashes together. The greps after ./configure stop a build
-# that has no https transport. Git 3.0 needs Rust, so NO_RUST=1 must go then.
+# ===== git, from conda-forge through mise =====
+# Its version is in mise.toml. In a step of its own, because later steps use git.
 # See docs/tooling/install-notes.md#git.
-ARG GIT_VERSION=2.56.1
-ARG GIT_SHA256=f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f
-ARG GIT_MANPAGES_SHA256=6ea093f15745a9ac85fe1b1d4fe488413d54e68d0fcb10bab62f047f362cf6de
-RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
-    set -eux; \
-    retry apt-get update; \
-    apt-get install -y --no-install-recommends \
-        gettext \
-        libcurl4-openssl-dev \
-        libexpat1-dev \
-        zlib1g-dev \
-        libssl-dev \
-        libpcre2-dev; \
-    apt-mark manual libcurl4t64 libexpat1 zlib1g libssl3t64 libpcre2-8-0; \
-    mirror="https://cdn.kernel.org/pub/software/scm/git"; \
-    cd /tmp; \
-    curl -fsSLO --retry 5 --retry-all-errors "$mirror/git-${GIT_VERSION}.tar.xz"; \
-    curl -fsSLO --retry 5 --retry-all-errors "$mirror/git-manpages-${GIT_VERSION}.tar.xz"; \
-    echo "${GIT_SHA256}  git-${GIT_VERSION}.tar.xz" | sha256sum -c -; \
-    echo "${GIT_MANPAGES_SHA256}  git-manpages-${GIT_VERSION}.tar.xz" | sha256sum -c -; \
-    tar -xf "git-${GIT_VERSION}.tar.xz"; \
-    cd "git-${GIT_VERSION}"; \
-    ./configure --prefix=/usr/local --without-tcltk --with-libpcre2; \
-    grep -q '^USE_LIBPCRE2=' config.mak.autogen; \
-    ! grep -qE '^(NO_CURL|NO_EXPAT|NO_OPENSSL)=' config.mak.autogen; \
-    make -j"$(nproc)" NO_RUST=1; \
-    make install NO_RUST=1; \
-    mkdir -p /usr/local/share/man; \
-    tar -xf "/tmp/git-manpages-${GIT_VERSION}.tar.xz" -C /usr/local/share/man; \
-    cd /; \
-    rm -rf "/tmp/git-${GIT_VERSION}" /tmp/git-*.tar.xz; \
-    apt-get purge -y --auto-remove \
-        gettext \
-        libcurl4-openssl-dev \
-        libexpat1-dev \
-        zlib1g-dev \
-        libssl-dev \
-        libpcre2-dev; \
-    test "$(command -v git)" = /usr/local/bin/git; \
-    test "$(git --version)" = "git version ${GIT_VERSION}"; \
-    test -x /usr/local/libexec/git-core/git-remote-https; \
-    test -f /usr/local/share/man/man1/git-init.1
+USER $USERNAME
+RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_GID} \
+    mise install conda:git
+
+# The links stand before the mise shims on PATH: a shim makes each git call slower and fails in a
+# folder with an untrusted mise config. `latest` is the newest version that mise installed.
+USER root
+RUN set -eux; \
+    prefix="$MISE_DATA_DIR/installs/conda-git/latest"; \
+    ln -s "$prefix/.mise-bins/git" /usr/local/bin/git; \
+    ln -s /usr/local/bin/git "/home/$USERNAME/.local/bin/git"; \
+    echo "MANPATH_MAP /usr/local/bin $prefix/man" >> /etc/manpath.config; \
+    touch /etc/gitconfig; \
+    git config --system http.sslCAInfo /etc/ssl/certs/ca-certificates.crt; \
+    test "$(command -v git)" = "/home/$USERNAME/.local/bin/git"; \
+    test "$(git config --file /etc/gitconfig http.sslCAInfo)" = /etc/ssl/certs/ca-certificates.crt; \
+    git ls-remote https://github.com/git/git HEAD; \
+    man --path git-init
 
 # Github CLI (apt from custom keyring).
 # https://github.com/cli/cli/blob/trunk/docs/install_linux.md#debian

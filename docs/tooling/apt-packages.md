@@ -23,9 +23,7 @@ Only what the base's own build steps and the shell need:
 
 `yq` and `starship` are also installed in the base image, via mise (not apt).
 
-`git` is deliberately **not** an apt package: Debian trixie caps at 2.47.3. `Dockerfile.tooling` builds it from the official upstream tarball instead, in one self-contained block (build deps, sha256-pinned download, build, man pages, dep purge). The base and node images therefore have no `git`.
-
-That block installs `gettext`, `libcurl4-openssl-dev`, `libexpat1-dev`, `zlib1g-dev`, `libssl-dev` and `libpcre2-dev`, then purges them again in the same layer, so they do not reach the final image. `apt-mark manual` keeps the five runtime libraries git links against, which `--auto-remove` would otherwise take with the headers. Man pages come from the upstream `git-manpages` tarball, so `man git` works.
+`git` is deliberately **not** an apt package: Debian trixie caps at 2.47.3. `Dockerfile.tooling` installs it with mise instead, see [install-notes.md](install-notes.md#git). The base and node images therefore have no `git`.
 
 ## Developer + AI-agent tooling (`Dockerfile.tooling`)
 
