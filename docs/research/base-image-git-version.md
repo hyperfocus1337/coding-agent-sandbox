@@ -1,8 +1,17 @@
 # Investigation: is there a base image with a newer git than debian:trixie-slim?
 
-The devcontainer needs git 2.48 or newer for `worktree.useRelativePaths`. Without it, a worktree created on a macOS host is unusable in the container: its `.git` file points at `/Users/...` instead of a path under `/workspaces`. Debian trixie ships git 2.47.3, so [Dockerfile.tooling](../../Dockerfile.tooling) builds git from the official kernel.org source tarball (see [apt-packages.md](../tooling/apt-packages.md) and the git block in that Dockerfile).
+The devcontainer needs git 2.48 or newer for `worktree.useRelativePaths`. Without it, a worktree created on a macOS host is unusable in the container: its `.git` file points at `/Users/...` instead of a path under `/workspaces`. Debian trixie ships git 2.47.3, so [Dockerfile.tooling](../../Dockerfile.tooling) installs git from another source.
 
-This note records whether another base image could supply a new enough git from its package manager and let the source build go away.
+This note records whether another base image could supply a new enough git from its package manager. The older sections below compare with a source build in `Dockerfile.tooling` that is gone since 2026-12-29.
+
+## Update of 2026-12-29
+
+`conda:git` through mise replaced the source build. The two reasons against it do not hold:
+
+- **CA certificates:** `http.sslCAInfo` in the system config points git to the certificates of the system, which include the CA of a proxy. HTTPS works with that.
+- **Size:** the package takes 256 MB unpacked and 84 MB compressed, and the source build took 145 MB and 70 MB. In return, the install takes 2 to 5 seconds, and the source build took 849 seconds for arm64 in CI.
+
+conda-forge had 2.56.1, with the six security fixes, while `trixie-backports` still had 2.53.0 without them. For the setup, see [install-notes.md](../tooling/install-notes.md#git).
 
 ## Update of 2026-12-24
 
@@ -59,9 +68,9 @@ This is the Debian time64 transition. trixie has `libcurl3t64-gnutls` 8.14, sid 
 
 **Ubuntu has no usable chromium package.** On Ubuntu 26.04 the only source package is `chromium-browser 2:1snap1-0ubuntu4` in `universe`, a transitional package that installs the chromium snap. There is no snapd in the container, so it fails. [Dockerfile.tooling](../../Dockerfile.tooling) installs the Debian `chromium` deb for two reasons: it is arch-correct (puppeteer's own download once fetched an amd64 binary on arm64 and crashed with `Dynamic loader not found: /lib64/ld-linux-x86-64.so.2`), and it ships a SUID `chrome-sandbox`, so headless runs need no `--no-sandbox`. Replacing it with a browser downloaded by puppeteer or playwright loses the sandbox.
 
-## Why mise does not supply git either
+## Why mise did not supply git before 2026-12-29
 
-The `conda` backend can install git: `conda:git` had 2.56.1 on 2026-12-24. It was rejected because it takes 280 MB, and its system gitconfig points to its own CA bundle. With that bundle, HTTPS to GitHub failed in the container with `self-signed certificate in certificate chain`. The other backends have nothing to install:
+The `conda` backend can install git: `conda:git` had 2.56.1 on 2026-12-24. It was rejected then because it takes 280 MB, and its system gitconfig points to its own CA bundle. With that bundle, HTTPS to GitHub failed in the container with `self-signed certificate in certificate chain`. The other backends have nothing to install:
 
 Recorded here because it is the same question from the other side. git publishes no release binaries: `git/git` has zero GitHub release assets, so `ubi:` and `github:` return HTTP 404 on the releases API, and there is no aqua registry entry for it. git is not a mise core tool either (those are bun, deno, dotnet, elixir, erlang, go, java, node, python, ruby, rust, swift, zig). A third-party asdf plugin could also work, but every such plugin compiles from source anyway, with an unpinned and unverified download. See the git note in [version-management.md](../guides/version-management.md).
 

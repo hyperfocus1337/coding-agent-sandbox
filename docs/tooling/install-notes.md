@@ -6,7 +6,7 @@ This page gives the reasons behind the install steps of the Dockerfiles: why a s
 
 ### Man pages and locale
 
-`debian:*-slim` ships `/etc/dpkg/dpkg.cfg.d/docker`, which excludes `/usr/share/man` from every apt install. The build removes that line, so the packages of the later steps have man pages. Packages of the Debian image itself stay without them: for `man ls`, install the package again with `--reinstall`. The man pages of git come from the upstream tarball, see [git](#git).
+`debian:*-slim` ships `/etc/dpkg/dpkg.cfg.d/docker`, which excludes `/usr/share/man` from every apt install. The build removes that line, so the packages of the later steps have man pages. Packages of the Debian image itself stay without them: for `man ls`, install the package again with `--reinstall`. The man pages of git come from its conda-forge package, see [git](#git).
 
 The slim image has only the locales C, C.utf8 and POSIX. Editors and terminals set `LC_CTYPE`, so a tool that asks for `en_US.UTF-8` fails to set it, and perl prints `Setting locale failed` on every run. `locale-gen` compiles that one locale into `/usr/lib/locale`. To add a locale, uncomment it in `/etc/locale.gen` in the same step. The dpkg file still excludes `/usr/share/locale`, so tools have no translated messages.
 
@@ -54,20 +54,16 @@ The bump to pnpm 12.28.0 shipped an image in which no global CLI started. So the
 
 ### git
 
-For the reasons against apt, Debian sid and mise, see [version-management.md](../guides/version-management.md#what-is-deliberately-not-on-mise). For the base images with a newer git, see [base-image-git-version.md](../research/base-image-git-version.md). For the build packages and their removal, see [apt packages](apt-packages.md#baseline-dockerfilebase).
+git comes from the `conda:git` package through mise, with its version in `mise.toml`. For the reasons against apt and other base images, see [base-image-git-version.md](../research/base-image-git-version.md).
 
-To bump git, change `GIT_VERSION` and both hashes together:
+The setup has these reasons:
 
-1. Take the hashes from `https://cdn.kernel.org/pub/software/scm/git/sha256sums.asc`. The checksum autosigner of kernel.org signs this file with the key `632D3A06589DA6B1`.
-2. To check a tarball itself, use `git-<version>.tar.sign`. The maintainer, Junio C Hamano, signs it with the key `20D04E5A713660A7`. Both keys are in the `pgpkeys.git` repository of kernel.org.
+- `/usr/local/bin/git` and `~/.local/bin/git` are links to the binary, so that a call does not go through a mise shim. The shim adds about 22 ms to each call and fails in a folder with an untrusted `mise.toml`. Both links go through the `latest` link of mise, so they also follow a version that `just bump` installs.
+- The package has its own system config in its install folder. The `postinstall` in `mise.toml` replaces that file with a link to `/etc/gitconfig`, so each new version keeps the git-lfs filter and `http.sslCAInfo`.
+- `http.sslCAInfo` points to the CA certificates of the system. The certificates of the package do not include the CA of a proxy, and then HTTPS fails with `self-signed certificate in certificate chain`.
+- The `MANPATH_MAP` line lets `man git` find the man pages of the package.
 
-The build settings have these reasons:
-
-- `--with-libpcre2` is necessary for `git grep -P`.
-- `--without-tcltk` leaves out gitk and git-gui, so the image needs no Tcl/Tk.
-- When a header is missing, `./configure` exits 0 and sets `NO_CURL`, `NO_EXPAT` or `NO_OPENSSL`, or drops `USE_LIBPCRE2`. The result can be a git without https. The `grep` checks on `config.mak.autogen` fail the build in that case.
-- `NO_RUST=1` keeps cargo out of the build. Both `make` calls need it, or `make install` builds the Rust library. In git 2.56 the Rust code is only varint and wrappers for hash, loose and csum_file, and the C version of varint takes its place.
-- Git 3.0 makes Rust mandatory. For that version, add `cargo` to the build packages and remove both `NO_RUST=1`.
+The step does a call to GitHub over HTTPS and looks for a man page, so a package without one of them fails the build.
 
 ### Chromium
 
@@ -77,7 +73,7 @@ The apt package always has the correct architecture. The download of puppeteer o
 
 ### git-lfs
 
-Each new sandbox writes its own `~/.gitconfig`, without a filter that `git lfs install` writes for the user. So the step writes the 4 values of `git lfs install --system` to `/usr/local/etc/gitconfig`. mise installs the `git-lfs` binary in a later step.
+Each new sandbox writes its own `~/.gitconfig`, without a filter that `git lfs install` writes for the user. So the step writes the 4 values of `git lfs install --system` to `/etc/gitconfig`. mise installs the `git-lfs` binary in a later step.
 
 ### worktrunk
 

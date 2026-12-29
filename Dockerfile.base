@@ -30,13 +30,13 @@ RUN sed -i '\|path-exclude /usr/share/man/\*|d' /etc/dpkg/dpkg.cfg.d/docker
 # above goes through it, because one apt repository that changes during the build fails the step.
 COPY --chmod=0755 scripts/image/retry.sh /usr/local/bin/retry
 
-# Minimal shell and OS baseline. Other tools go in Dockerfile.tooling, which also builds git.
+# Minimal shell and OS baseline. Other tools go in Dockerfile.tooling, which also installs git.
 # See docs/tooling/apt-packages.md.
 RUN --mount=type=cache,target=/var/cache/apt,id=apt-cache-$TARGETARCH,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,id=apt-lists-$TARGETARCH,sharing=locked \
     retry apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     less \
-#   git  -> built from source in Dockerfile.tooling, see the git block there
+#   git  -> installed with mise in Dockerfile.tooling, see the git block there
     procps \
     sudo \
     fzf \
