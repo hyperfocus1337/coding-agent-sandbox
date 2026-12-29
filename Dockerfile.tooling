@@ -83,13 +83,14 @@ RUN --mount=type=cache,target=/home/$USERNAME/.cache,uid=${USER_UID},gid=${USER_
 USER root
 RUN set -eux; \
     prefix="$MISE_DATA_DIR/installs/conda-git/latest"; \
-    ln -s "$prefix/.mise-bins/git" /usr/local/bin/git; \
+    ln -s "$prefix/bin/git" /usr/local/bin/git; \
     ln -s /usr/local/bin/git "/home/$USERNAME/.local/bin/git"; \
     echo "MANPATH_MAP /usr/local/bin $prefix/man" >> /etc/manpath.config; \
     touch /etc/gitconfig; \
     git config --system http.sslCAInfo /etc/ssl/certs/ca-certificates.crt; \
     test "$(command -v git)" = "/home/$USERNAME/.local/bin/git"; \
     test "$(git config --file /etc/gitconfig http.sslCAInfo)" = /etc/ssl/certs/ca-certificates.crt; \
+    test -z "$(git -c alias.conda='!printenv CONDA_PREFIX' conda)"; \
     git ls-remote https://github.com/git/git HEAD; \
     man --path git-init
 

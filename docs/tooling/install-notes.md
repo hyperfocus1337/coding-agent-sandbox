@@ -60,6 +60,7 @@ The setup has these reasons:
 
 - `/usr/local/bin/git` and `~/.local/bin/git` are links to the binary, so that a call does not go through a mise shim. The shim adds about 22 ms to each call and fails in a folder with an untrusted `mise.toml`. Both links go through the `latest` link of mise, so they also follow a version that `just bump` installs.
 - The package has its own system config in its install folder. The `postinstall` in `mise.toml` replaces that file with a link to `/etc/gitconfig`, so each new version keeps the git-lfs filter and `http.sslCAInfo`.
+- mise puts a wrapper script in front of each binary of a conda package. The script puts the `bin` folder of the package first on `PATH`, so a hook, an alias, or `git rebase --exec` would get its perl and openssl. The `postinstall` replaces the wrapper of git with a link to the binary, for a shell with `mise activate` too.
 - `http.sslCAInfo` points to the CA certificates of the system. The certificates of the package do not include the CA of a proxy, and then HTTPS fails with `self-signed certificate in certificate chain`.
 - The `MANPATH_MAP` line lets `man git` find the man pages of the package.
 

@@ -72,9 +72,11 @@ k3s = { version = "1.37.4+k3s1", os = ["linux"] }
 # git itself: apt trixie is too old, and trixie-backports lacks security fixes. The prebuilt
 # conda-forge package. The link makes /etc/gitconfig its system config, also after a bump: the
 # package has its own file, without the LFS filter and with CA certificates that miss a proxy.
+# mise also puts a wrapper script in front of the binary, which gives each hook and alias the perl
+# and openssl of conda. The second link replaces it with the binary.
 "conda:git" = { version = "2.56.1", os = [
   "linux",
-], postinstall = 'ln -sf /etc/gitconfig "$MISE_TOOL_INSTALL_PATH/etc/gitconfig"' }
+], postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && ln -sf /etc/gitconfig etc/gitconfig && ln -sf ../bin/git .mise-bins/git' }
 # Git extension for large files. Dockerfile.tooling sets its filter in the system git config,
 # because a mounted ~/.gitconfig replaces the user config.
 git-lfs = "3.8.1"
